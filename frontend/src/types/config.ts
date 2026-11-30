@@ -1,6 +1,8 @@
 export type HomeDeckTheme = "glass" | "minimal" | "dark";
 export type HomeDeckDensity = "compact" | "comfortable";
 export type HomeDeckBackgroundPreset =
+  /** The sky over the home right now, from the sun and the weather (Pro). */
+  | "live_sky"
   | "adaptive_ember"
   | "adaptive_aurora"
   | "adaptive_sunset"
@@ -252,6 +254,8 @@ export interface HomeDeckConfig {
     todo_no_date: boolean;
     /** A Today card on Home with the day's events and the reminders due. */
     today_card: boolean;
+    /** The calendar's first day of the week; unset follows the Home Assistant profile and language. */
+    week_start?: "monday" | "sunday";
   };
   screensaver: {
     enabled: boolean;
@@ -321,6 +325,8 @@ export interface HomeDeckEntityOptions {
   pill_text?: string;
   /** Media players: the player opens as a window over the panel instead of full screen. */
   player_window?: boolean;
+  /** Media players: a volume bar on the card and in the player instead of − and + (off by default). */
+  player_volume_bar?: boolean;
   /** Media players: parts of the player and its card left out (art, track, modes, volume, sources, power). */
   player_hide?: string[];
   /** Media players: extra buttons in the player (scripts, scenes, switches, buttons...), in this order. */
@@ -347,6 +353,8 @@ export interface HomeDeckEntityOptions {
   cover_no_highlight?: boolean;
   /** Covers: no open/closed caption on the card (for covers that never report their state). */
   cover_no_status?: boolean;
+  /** Thermostats: the preset (comfort, eco, standby...) is neither shown nor offered (shown by default). */
+  climate_no_presets?: boolean;
   /** Covers: "buttons" only or the position "slider" only; both when not set. */
   cover_control?: "buttons" | "slider";
   /** Alarm panels: arm and disarm buttons on the card and on Home's Security card. */

@@ -1,7 +1,7 @@
 import { useConfirmGate } from "../confirmGate";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
-import { hvacLabel, type TranslationKey } from "../i18n";
+import { hvacLabel, presetLabel, type TranslationKey } from "../i18n";
 import type { DiscoveredEntity } from "../types/discovery";
 import type { HassEntity, HomeAssistant } from "../types/home-assistant";
 import { HDIcon } from "./HDIcon";
@@ -180,10 +180,13 @@ function CoverControls({ entity, state, t, call }: WideProps & { call: Call }) {
   const position = reported == null ? null : flip(reported);
   const canSet = position != null && Boolean(Number(state.attributes.supported_features) & COVER_SET_POSITION);
   const gate = useConfirmGate(Boolean(entity.confirm));
+  const tilt = Number(state.attributes.supported_features) & 128 ? num(state.attributes.current_tilt_position) : null;
   // The cover's choice in Card options: only the buttons, only the position, or both (the default).
   const control = entity.cover_control;
   return <div className="tile-wide__controls tile-cover">
     {position != null && control !== "buttons" && <VerticalSlider disabled={!canSet} label={`${t("setPosition")}: ${entity.name}`} onCommit={(value) => gate.gate("position", () => call("cover", "set_cover_position", { position: flip(value) }))} value={position} />}
+    {/* Venetian blinds: a second bar for the slats' angle, when the cover can set it. */}
+    {tilt != null && <VerticalSlider disabled={false} label={`${t("coverTilt")}: ${entity.name}`} onCommit={(value) => gate.gate("tilt", () => call("cover", "set_cover_tilt_position", { tilt_position: value }))} value={tilt} />}
     {!(control === "slider" && canSet) && <div className="tile-buttons tile-buttons--vertical">
       <button aria-label={t("openCover")} className={gate.pending === "up" ? "is-confirming" : undefined} onClick={() => gate.gate("up", () => call("cover", coverMove(entity, "up")))} type="button"><span className="rotate-up"><HDIcon name="chevron" size={18} /></span></button>
       <button aria-label={t("stopCover")} className={gate.pending === "stop" ? "is-confirming" : undefined} onClick={() => gate.gate("stop", () => call("cover", "stop_cover"))} type="button"><HDIcon name="stop" size={14} /></button>
@@ -193,13 +196,14 @@ function CoverControls({ entity, state, t, call }: WideProps & { call: Call }) {
 }
 
 /** Like the climate card of the main dashboard: target on a ring, modes and − / +. */
-function ClimateControls({ language, state, t, call }: WideProps & { call: Call }) {
+function ClimateControls({ entity, language, state, t, call }: WideProps & { call: Call }) {
   const target = num(state.attributes.temperature);
   const min = num(state.attributes.min_temp) ?? 7;
   const max = num(state.attributes.max_temp) ?? 35;
   const step = num(state.attributes.target_temp_step) ?? 0.5;
   const available = (state.attributes.hvac_modes ?? []).map(String);
   const modes = [...CLIMATE_MODES.filter((mode) => available.includes(mode)).slice(0, 2), ...(available.includes("off") ? ["off"] : [])];
+  const presets = !entity.climate_no_presets && (Number(state.attributes.supported_features) & 16) && Array.isArray(state.attributes.preset_modes) ? state.attributes.preset_modes.map(String).filter((preset) => preset !== "none") : [];
   const off = state.state === "off";
   const fraction = off || target == null ? 0 : Math.min(1, Math.max(0, (target - min) / (max - min || 1)));
   const set = (value: number) => call("climate", "set_temperature", { temperature: Math.min(max, Math.max(min, Math.round(value / step) * step)) });
@@ -211,6 +215,10 @@ function ClimateControls({ language, state, t, call }: WideProps & { call: Call 
       </svg>
       <strong>{off || target == null ? "—" : <>{target}<small>°</small></>}</strong>
     </div>
+    {/* A thermostat with one mode but presets (KNX: comfort, standby, economy) offers its presets here instead. */}
+    {modes.length <= 1 && presets.length > 1 && <div aria-label={t("climatePreset")} className="tile-seg" role="group">
+      {presets.slice(0, 3).map((preset) => <button aria-pressed={state.attributes.preset_mode === preset} key={preset} onClick={() => call("climate", "set_preset_mode", { preset_mode: preset })} type="button">{presetLabel(preset, language)}</button>)}
+    </div>}
     {modes.length > 1 && <div aria-label={t("mode")} className="tile-seg" role="group">
       {modes.map((mode) => <button aria-pressed={state.state === mode} key={mode} onClick={() => call("climate", "set_hvac_mode", { hvac_mode: mode })} type="button">{mode === "off" ? t("climateOff") : hvacLabel(mode, language)}</button>)}
     </div>}

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.2
+
+- Live sky (Pro, a new background in Settings → Appearance): the background shows the sky over your home right now, from Home Assistant's sun and weather: dawn, day, dusk and night with moon and stars, the sun where it really is, drifting clouds, rain, snow, fog and lightning; the sky's colors tint the cards' glass, and the motion follows each device's animated background option.
+- Turn all on and Turn all off (on Home and in rooms) also switch lights added by hand, such as a light group helper with no area in Home Assistant; a group whose lights are already on the panel isn't counted twice in the status.
+- Calendar: first day of the week (in Settings → Calendar): Automatic, Monday or Sunday; Automatic follows your Home Assistant profile and language (the week always started on Sunday before).
+- Venetian blinds: the cover's details show the slats' tilt, with a bar when the cover can set the angle and buttons to open, stop and close the slats; on the large card (2×) the slats get a second bar beside the position.
+- Media player: "Open as a window" (the player card's options) now also works with "Player for every media player" off; before, those players opened the plain details and the option did nothing.
+- Room bar per device (in Settings → This device): turned off, a room's screen starts right at its title, without the row of rooms, to save space on a phone; the Rooms tab still leads to every room.
+- Sensors at the top of a room: the phone's own sensors (the Companion app) no longer join on their own, even with the phone in the room's area; they can still be added by hand in Edit mode.
+- Screensaver: the agenda no longer covers the temperatures; the clock, readings and agenda stack one under the other and shrink together when they don't fit; on landscape screens today, tomorrow and reminders sit in columns side by side, taking half the height.
+- Thermostats with presets (comfort, standby, eco... from KNX, Netatmo, tado and others): the card and the details show the current preset, translated ("Heating · Standby · 19°"); the details offer buttons to change it, and so does the large card when the thermostat has a single mode; "Hide presets" in the card's options; and the Turn off button only shows when the thermostat can really turn off.
+- A device's own background: Settings show the same background as that device's screen, and the Background section says the device has its own, with a "Use the general background here" button.
+- Media player: a "Volume as a bar" option (the player card's options, in Edit mode): a volume bar with the percentage on the media card and in the player, instead of − and +.
+
 ## 0.19.1
 
 - Assist button (optional, in Settings → Home): a microphone at the top that opens Home Assistant's Assist, to talk or type to your home; in the companion app it opens the app's own Assist; only shows when Assist is set up.

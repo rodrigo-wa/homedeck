@@ -198,7 +198,7 @@ export function AgendaButtons({ config, hass, language, t }: AgendaProps) {
         <HDIcon name="list" size={20} />{due.length > 0 && <b className={late ? "hd-agenda__late" : undefined}>{due.length > 9 ? "9+" : due.length}</b>}
       </button>}
     </div>
-    {open === "calendar" && shell && createPortal(<CalendarSheet calendars={calendars} hass={hass} language={language} onClose={() => setOpen(null)} t={t} />, shell)}
+    {open === "calendar" && shell && createPortal(<CalendarSheet calendars={calendars} hass={hass} language={language} onClose={() => setOpen(null)} t={t} weekStart={firstWeekday(config, hass, language)} />, shell)}
     {open === "todo" && todo && shell && createPortal(<TodoSheet due={due} entityId={todo} hass={hass} loaded={loaded} onClose={() => setOpen(null)} onReload={loadTodo} t={t} />, shell)}
   </>;
 }
@@ -263,7 +263,7 @@ export function TodayCard({ config, hass, language, t }: AgendaProps) {
         <p>{first ? `${first.when}${rows.length > 1 ? ` · +${rows.length - 1}` : ""}` : date}</p>
       </>}
     </div>
-    {open === "calendar" && hasCalendar && shell && createPortal(<CalendarSheet calendars={calendars} hass={hass} language={language} onClose={() => setOpen(null)} t={t} />, shell)}
+    {open === "calendar" && hasCalendar && shell && createPortal(<CalendarSheet calendars={calendars} hass={hass} language={language} onClose={() => setOpen(null)} t={t} weekStart={firstWeekday(config, hass, language)} />, shell)}
     {open === "todo" && todo && shell && createPortal(<TodoSheet due={due} entityId={todo} hass={hass} loaded={loaded} onClose={() => setOpen(null)} onReload={reload} t={t} />, shell)}
   </>;
 }
@@ -322,15 +322,30 @@ function TodoSheet({ due, entityId, hass, loaded, onClose, onReload, t }: { due:
   </div>;
 }
 
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** The week's first day (0 Sunday … 6 Saturday): the one chosen in Settings, else the Home Assistant
+ * profile's, else the language's (Monday in most of Europe, Sunday in the US), else Sunday. */
+export function firstWeekday(config: HomeDeckConfig, hass: HomeAssistant, language?: string): number {
+  const chosen = config.agenda.week_start ?? hass.locale?.first_weekday;
+  if (chosen && DAYS.includes(chosen)) return DAYS.indexOf(chosen);
+  try {
+    const locale = new Intl.Locale(language || "en") as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const day = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+    if (typeof day === "number") return day % 7;
+  } catch { /* falls back to Sunday */ }
+  return 0;
+}
+
 /** The calendars shown are the ones chosen in Settings → Home. */
-function CalendarSheet({ calendars, hass, language, onClose, t }: { calendars: Calendar[]; hass: HomeAssistant; language?: string; onClose: () => void; t: (key: TranslationKey) => string }) {
+function CalendarSheet({ calendars, hass, language, onClose, t, weekStart = 0 }: { calendars: Calendar[]; hass: HomeAssistant; language?: string; onClose: () => void; t: (key: TranslationKey) => string; weekStart?: number }) {
   const now = new Date();
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const [selected, setSelected] = useState(() => startOfDay(now));
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const colors = new Map(calendars.map((calendar) => [calendar.id, calendar]));
-  // Six weeks starting on the Sunday on or before the 1st.
-  const start = new Date(month.getFullYear(), month.getMonth(), 1 - new Date(month.getFullYear(), month.getMonth(), 1).getDay());
+  // Six weeks starting on the week's first day on or before the 1st.
+  const start = new Date(month.getFullYear(), month.getMonth(), 1 - ((new Date(month.getFullYear(), month.getMonth(), 1).getDay() - weekStart + 7) % 7));
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 42);
 
   useEffect(() => { const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
@@ -357,7 +372,7 @@ function CalendarSheet({ calendars, hass, language, onClose, t }: { calendars: C
 
   const shown = (events ?? []).filter((event) => colors.has(event.calendar));
   const today = dayKey(now);
-  const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(language, { weekday: "short" }).format(new Date(2026, 0, 4 + index)));
+  const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(language, { weekday: "short" }).format(new Date(2026, 0, 4 + weekStart + index)));
   const monthTitle = new Intl.DateTimeFormat(language, { month: "long" }).format(month);
   const time = new Intl.DateTimeFormat(language, { ...hourOptions(), hour: "2-digit", minute: "2-digit" });
   const goMonth = (delta: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + delta, 1));
@@ -444,7 +459,9 @@ export function SaverAgenda({ config, hass, language, showEvents, showTodo, show
   const reminders = showTodo ? due : [];
   if (left.length === 0 && tomorrow.length === 0 && reminders.length === 0) return null;
   const more = (count: number, one: TranslationKey, many: TranslationKey) => count > max ? <div className="hd-saver__more">+{count - max} {t(count - max === 1 ? one : many)}</div> : null;
-  return <div className={`hd-saver__agenda ${left.length + tomorrow.length + reminders.length >= 3 ? "hd-saver__agenda--many" : ""}`} onClick={(event) => event.stopPropagation()}>
+  // Today, tomorrow and reminders side by side on a wide screen, so the agenda takes half the height.
+  const sections = [left.length, tomorrow.length, reminders.length].filter((count) => count > 0).length;
+  return <div className={`hd-saver__agenda ${left.length + tomorrow.length + reminders.length >= 3 ? "hd-saver__agenda--many" : ""}${sections > 1 ? " hd-saver__agenda--cols" : ""}`} onClick={(event) => event.stopPropagation()} style={{ "--agenda-cols": sections } as CSSProperties}>
     {left.length > 0 && <section>
       <div className="hd-saver__head"><HDIcon name="calendar" size={16} /><span>{t("today")}</span></div>
       {left.slice(0, max).map((event, index) => <div className="hd-saver__row" key={`e${index}`}><i style={{ background: colors.get(event.calendar), boxShadow: "none" }} /><span>{event.title}</span><small>{event.allDay ? t("allDay") : time.format(event.start)}</small></div>)}

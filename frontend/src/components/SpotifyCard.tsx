@@ -2,7 +2,9 @@ import type { TranslationKey } from "../i18n";
 import { spotifyPlayPause } from "../devicePrefs";
 import { MEDIA, formatTime, isSpotify, mediaActive, mediaCan, mediaSeconds, playerLabel, usePlaybackClock } from "../spotify";
 import type { DiscoveredEntity } from "../types/discovery";
-import type { HomeAssistant } from "../types/home-assistant";
+import type { HassEntity, HomeAssistant } from "../types/home-assistant";
+import { useState } from "react";
+import type { CSSProperties } from "react";
 import { mediaSources } from "../devices";
 import { useWideTile } from "./EditableGrid";
 import { HDSelect } from "./HDSelect";
@@ -112,6 +114,21 @@ function PlayingCard({ entity, hass, onOpen, t }: SpotifyCardProps) {
         {!powerOn && mediaCan(state, MEDIA.NEXT) && <button aria-label={t("next")} onClick={() => call("media_next_track")} type="button"><HDIcon name="next" size={18} /></button>}
         {wide && !hide.has("modes") && repeat && <button aria-label={t("repeat")} aria-pressed={repeat !== "off"} className={repeat !== "off" ? "spotify-card__toggle spotify-card__toggle--on" : "spotify-card__toggle"} onClick={() => call("repeat_set", { repeat: REPEAT_NEXT[repeat] ?? "off" })} type="button"><HDIcon name={repeat === "one" ? "repeat1" : "repeat"} size={16} /></button>}
       </span>
+      {entity.player_volume_bar && !hide.has("volume") && <VolumeBar entityId={entity.entity_id} hass={hass} label={t("volume")} state={state} />}
     </div>
   </div>;
+}
+
+/** A volume bar (option "Volume as a bar" of the player): drag to set; the player follows on release. */
+export function VolumeBar({ entityId, hass, label, state }: { entityId: string; hass: HomeAssistant; label: string; state?: HassEntity }) {
+  const level = typeof state?.attributes.volume_level === "number" ? Math.round(state.attributes.volume_level * 100) : null;
+  const [draft, setDraft] = useState<number | null>(null);
+  if (level == null) return null;
+  const shown = draft ?? level;
+  const commit = () => { if (draft == null) return; void hass.callService("media_player", "volume_set", { entity_id: entityId, volume_level: draft / 100 }); setDraft(null); };
+  return <label className="hd-volume-bar" onClick={(event) => event.stopPropagation()} style={{ "--value": `${shown}%` } as CSSProperties}>
+    <HDIcon name="volume" size={15} />
+    <input aria-label={label} max="100" min="0" onBlur={commit} onChange={(event) => setDraft(Number(event.target.value))} onKeyUp={commit} onPointerUp={commit} type="range" value={shown} />
+    <small>{shown}%</small>
+  </label>;
 }

@@ -203,6 +203,7 @@ export const theme = String.raw`
 
 /* Rooms screen: plain list on the left, tiles on the right */
 .app-shell .room-workspace { display: grid; grid-template-columns: minmax(calc(var(--u)*22), calc(var(--u)*26)) minmax(0, 1fr); gap: calc(var(--u)*4); align-items: start; min-height: 0; }
+.app-shell .room-workspace--nobar { grid-template-columns: minmax(0, 1fr) !important; }
 .app-shell .room-selector { position: sticky; top: calc(var(--u)*2); min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .app-shell .room-selector__list { display: flex; flex-direction: column; gap: calc(var(--u)*.6); max-height: none; overflow: visible; padding: 0; }
 @media (pointer: fine) { .app-shell :is(.room-selector__list, .navigation-dock) { user-select: none; } }

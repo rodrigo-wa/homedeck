@@ -19,6 +19,10 @@ function write(key: string, value: string | null): void {
   window.dispatchEvent(new Event(PREF_EVENT));
 }
 
+// The bar of rooms on a room's screen, hidden on this device (a phone, say); shown by default.
+const ROOM_BAR_KEY = "homedeck-room-bar-hidden";
+export const roomBarHidden = () => read(ROOM_BAR_KEY) === "1";
+export const setRoomBarHidden = (hidden: boolean) => write(ROOM_BAR_KEY, hidden ? "1" : null);
 export const editingLocked = () => read(LOCK_KEY) === "1";
 export const setEditingLocked = (locked: boolean) => write(LOCK_KEY, locked ? "1" : null);
 

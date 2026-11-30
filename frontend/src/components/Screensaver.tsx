@@ -1,6 +1,6 @@
 import { hourOptions } from "../clock";
 import type { CSSProperties } from "react";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { newYearCountdown } from "../seasons";
 import { OccasionContext } from "./SeasonLayer";
 import { weatherConditionLabel, type TranslationKey } from "../i18n";
@@ -63,9 +63,28 @@ export function Screensaver({ config, hass, language, onDismiss, rooms, t }: Scr
   const temperature = weather?.temperature != null ? Math.round(weather.temperature) : undefined;
 
   const large = config.screensaver.size === "large";
+  // Fits the block to the screen: with many readings and a long agenda it shrinks, never overlapping.
+  const stage = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const measure = () => {
+      const room = window.innerHeight - 120;
+      const needed = element.offsetHeight;
+      setFit(needed > room && needed > 0 ? Math.max(0.55, room / needed) : 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, []);
   const temperatures = roomTemperatures(config.screensaver.sensors ?? [], hass, rooms ?? [], language);
 
   return <div aria-label={t("tapToReturn")} className={`hd-saver${large ? " hd-saver--large" : ""}`} onClick={onDismiss} role="button" tabIndex={0}>
+    {/* The clock, readings and agenda stack in one block that shrinks as a whole when it would not fit. */}
+    <div className="hd-saver__stage" ref={stage} style={{ "--saver-fit": fit } as CSSProperties}>
     <div className="hd-saver__clock">
       <time className="hd-saver__time">{new Intl.DateTimeFormat(language, { ...hourOptions(), hour: "2-digit", minute: "2-digit" }).format(now)}</time>
       <div className="hd-saver__date">{new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long" }).format(now)}</div>
@@ -83,6 +102,7 @@ export function Screensaver({ config, hass, language, onDismiss, rooms, t }: Scr
       })()}
     </div>
     {(config.screensaver.show_events || config.screensaver.show_todo) && <SaverAgenda config={config} hass={hass} language={language} showEvents={Boolean(config.screensaver.show_events)} showTomorrow={Boolean(config.screensaver.show_tomorrow)} showTodo={Boolean(config.screensaver.show_todo)} t={t} />}
+    </div>
     <div className="hd-saver__hint">{t("tapToReturn")}</div>
   </div>;
 }

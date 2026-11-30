@@ -1,3 +1,4 @@
+import { roomBarHidden, useDevicePref } from "../devicePrefs";
 import { dragScroll } from "../dragScroll";
 import { inRoom, isRoomLight } from "../personalize";
 import { useMemo, useState } from "react";
@@ -39,19 +40,23 @@ export function RoomScreen(props: ScreenProps & { onSelectRoom: (roomId: string)
   const { visible, hidden } = arrange([...natural.map((entity) => entityKey(entity.entity_id)), ...added.map(entityKey)], layout, true);
   const setAdded = (ids: string[]) => onLayout(screen, { ...layout, added: ids });
   const dragRooms = useMemo(() => dragScroll(), []);
+  const barHidden = useDevicePref(roomBarHidden);
   const groups = useFloorGroups(hass, data.rooms, Boolean(config.rooms_by_floor), t("floorplanNoFloor"));
 
   const setRoomLights = async (service: "turn_on" | "turn_off") => {
     if (busy || lights.length === 0) return;
     setBusy(true);
-    try { await hass.callService("light", service, { entity_id: lights.map((entity) => entity.entity_id) }); } finally { setBusy(false); }
+    // Lights added to the room by hand (a light group helper with no area, say) are switched too.
+    const ids = [...new Set([...lights.map((entity) => entity.entity_id), ...added.filter((id) => id.startsWith("light."))])];
+    try { await hass.callService("light", service, { entity_id: ids }); } finally { setBusy(false); }
   };
 
   return (
     <main className={`screen room-screen ${editing ? "screen--editing" : ""}`}>
       <ContextHeader config={config} hass={hass} language={language} onSettings={props.onSettings} t={t} />
-      <div className="room-workspace">
-        <aside className="room-selector" aria-label={t("roomsNavigation")}>
+      <div className={barHidden ? "room-workspace room-workspace--nobar" : "room-workspace"}>
+        {/* The bar of rooms can be hidden on this device (Settings → This device): the Rooms tab still leads to every room. */}
+        {!barHidden && <aside className="room-selector" aria-label={t("roomsNavigation")}>
           {/* One bar per floor when rooms are grouped by floor (on a phone each floor is its own row). */}
           {groups.map((group) => <div className="room-selector__list" key={`floor-${group.id}`} role="tablist" {...dragRooms}>
             {[
@@ -62,7 +67,7 @@ export function RoomScreen(props: ScreenProps & { onSelectRoom: (roomId: string)
               }),
             ]}
           </div>)}
-        </aside>
+        </aside>}
 
         <section className="room-pane" key={room.id}>
           <header className="room-operational-header">

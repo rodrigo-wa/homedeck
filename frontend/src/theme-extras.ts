@@ -514,6 +514,7 @@ export const themeExtras = String.raw`
 /* Media: the artwork of what is playing, and the player's sources (Sonos favorites, Apple TV apps). */
 .app-shell :is(.device-tile__icon--art, .widget-card__icon--art) { background: center / cover no-repeat; border-radius: calc(var(--u)*1.2*var(--hd-r,1)); box-shadow: 0 calc(var(--u)*.4) calc(var(--u)*1.2) rgba(0,0,0,.25); }
 .app-shell .hd-detail__art { width: min(60%, calc(var(--u)*26)); aspect-ratio: 1; margin: 0 auto; border-radius: calc(var(--u)*2.4*var(--hd-r,1)); background: center / cover no-repeat; box-shadow: 0 calc(var(--u)*1.6) calc(var(--u)*4) rgba(0,0,0,.4); }
+.app-shell .hd-detail__presets { display: grid; gap: calc(var(--u)*1); }
 .app-shell .hd-detail__sources { display: grid; gap: calc(var(--u)*1); max-height: calc(var(--u)*30); overflow-y: auto; }
 .app-shell .hd-options button { flex: 1 1 calc(50% - var(--u)*.8); min-height: calc(var(--u)*5.2); padding: 0 calc(var(--u)*1.6); border: 1px solid rgba(255,255,255,.14); border-radius: calc(var(--u)*1.8*var(--hd-r,1)); background: rgba(255,255,255,.08); color: var(--ink); font: 600 calc(var(--u)*1.8)/1.2 var(--f-body); cursor: pointer; }
 .app-shell .hd-options button[aria-pressed="true"] { border-color: transparent; background: var(--on); color: var(--on-ink, #2a2110); }
@@ -721,6 +722,15 @@ export const themeExtras = String.raw`
 .app-shell .hd-saver__row--late small { color: #ffb0a8; opacity: .95; }
 .app-shell .hd-saver__more { padding-left: 26px; font: 500 14px/1.2 var(--f-body); opacity: .55; }
 .app-shell .hd-saver:has(.hd-saver__agenda) .hd-saver__hint { bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+/* One block for the clock, readings and agenda, stacked and centred; it shrinks as a whole to fit the
+   screen (Screensaver.tsx measures it), so the agenda never covers the temperatures. */
+.app-shell .hd-saver__stage { display: flex; flex-direction: column; align-items: center; gap: min(4vh, 30px); transform: scale(var(--saver-fit, 1)); transform-origin: 50% 50%; margin-top: -3vh; }
+.app-shell .hd-saver__stage .hd-saver__clock { transform: none !important; }
+.app-shell .hd-saver__stage .hd-saver__agenda { position: static; left: auto; bottom: auto; transform: none; max-height: none; }
+/* Wide screens: today, tomorrow and reminders in columns. */
+@media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+  .app-shell .hd-saver__stage .hd-saver__agenda--cols { display: grid; grid-template-columns: repeat(var(--agenda-cols, 2), minmax(0, 1fr)); column-gap: 32px; width: min(calc(360px * var(--agenda-cols, 2)), calc(100vw - 48px)); align-items: start; }
+}
 
 /* Separators inside a list group: inset like the rows. A separator inside an edited list (a room's
    rows on Home) neither jiggles nor blocks its title field, whatever grid it sits in. */
@@ -1500,4 +1510,13 @@ export const themeExtras = String.raw`
 @media (max-width: 720px) { .app-shell .st-textsize__body { grid-template-columns: minmax(0, 1fr); } .app-shell .st-textsize__preview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* A cover button armed by "Ask before switching": a second tap on it acts. */
 .app-shell :is(.device-controls--cover, .tile-cover) button.is-confirming { background: var(--on); color: var(--on-ink); box-shadow: 0 0 0 2px color-mix(in srgb, var(--on) 45%, transparent); }
+.app-shell .st-device-own-bg { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*1); }
+.app-shell .st-device-own-bg > span { flex: 1 1 calc(var(--u)*30); min-width: 0; }
+/* Volume as a bar (player option): on the media card and in the player. */
+.app-shell .hd-volume-bar { display: flex; align-items: center; gap: calc(var(--u)*1); width: 100%; margin-top: calc(var(--u)*1); color: inherit; }
+.app-shell .hd-volume-bar input { flex: 1; min-width: 0; height: calc(var(--u)*2.4); margin: 0; appearance: none; -webkit-appearance: none; background: linear-gradient(90deg, currentColor var(--value), rgba(255,255,255,.22) var(--value)); border-radius: 999px; cursor: pointer; }
+.app-shell .hd-volume-bar input::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--u)*2.8); height: calc(var(--u)*2.8); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.app-shell .hd-volume-bar input::-moz-range-thumb { width: calc(var(--u)*2.8); height: calc(var(--u)*2.8); border: 0; border-radius: 50%; background: #fff; }
+.app-shell .hd-volume-bar small { flex: none; min-width: 3.2em; text-align: right; font: 600 calc(var(--u)*1.4)/1 var(--f-body); font-variant-numeric: tabular-nums; opacity: .75; }
+.app-shell .hd-player .hd-volume-bar { max-width: calc(var(--u)*46); margin: 0 auto; }
 `;

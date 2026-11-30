@@ -2,7 +2,7 @@ import { hourOptions } from "../clock";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties, KeyboardEvent } from "react";
-import { domainLabel, hvacLabel, type TranslationKey } from "../i18n";
+import { domainLabel, hvacLabel, presetLabel, type TranslationKey } from "../i18n";
 import type { DiscoveredEntity } from "../types/discovery";
 import type { HassEntity, HomeAssistant } from "../types/home-assistant";
 import { DEVICE_ICONS, domainIcon, EntityIcon, HA_ICON, HDIcon, isIconName } from "./HDIcon";
@@ -102,10 +102,14 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   const brightness = state?.state === "on" ? Math.round(num(attrs.brightness, 255) / 2.55) : 0;
   const unit = attrs.unit_of_measurement ? ` ${String(attrs.unit_of_measurement)}` : "";
 
+  // Thermostat presets: shown and offered unless hidden in the thermostat's options.
+  const presetsOff = Boolean((customize?.lookup(entity.entity_id) ?? entity).climate_no_presets);
+  const presets = domain === "climate" && (num(attrs.supported_features, 0) & 16) !== 0 && Array.isArray(attrs.preset_modes) ? attrs.preset_modes.map(String).filter((preset) => preset !== "none") : [];
+  const showPresets = domain === "climate" && !presetsOff;
   const status = (() => {
     if (unavailable) return t("unavailable");
     if (domain === "light") return state.state === "on" ? (dimmable ? `${brightness}%` : t("stateOn")) : t("stateOff");
-    if (domain === "climate") return `${hvacLabel(state.state, language)}${typeof attrs.current_temperature === "number" ? ` · ${attrs.current_temperature}°` : ""}`;
+    if (domain === "climate") return `${hvacLabel(state.state, language)}${showPresets && typeof attrs.preset_mode === "string" && !["none", ""].includes(attrs.preset_mode) ? ` · ${presetLabel(attrs.preset_mode, language)}` : ""}${typeof attrs.current_temperature === "number" ? ` · ${attrs.current_temperature}°` : ""}`;
     if (domain === "cover") {
       if (coverPosition != null) return `${own.cover_invert_state ? 100 - coverPosition : coverPosition}%`;
       const open = state.state === "open";
@@ -129,7 +133,15 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   const primary = (() => {
     if (unavailable) return null;
     if (["light", "switch", "fan", "input_boolean"].includes(domain)) return { label: state.state === "on" ? t("turnOff") : t("turnOn"), run: () => call("homeassistant", "toggle") };
-    if (domain === "climate") return { label: state.state === "off" ? t("turnOn") : t("turnOff"), run: () => call("climate", state.state === "off" ? "turn_on" : "turn_off") };
+    if (domain === "climate") {
+      // Only when the thermostat can do it: many (KNX room controllers, say) set a target and a preset but never turn off.
+      const features = num(attrs.supported_features, 0);
+      const modes = Array.isArray(attrs.hvac_modes) ? attrs.hvac_modes.map(String) : [];
+      const canOff = (features & 128) !== 0 || modes.includes("off");
+      const canOn = (features & 256) !== 0 || modes.some((mode) => mode !== "off");
+      if (state.state === "off" ? !canOn : !canOff) return null;
+      return { label: state.state === "off" ? t("turnOn") : t("turnOff"), run: () => call("climate", state.state === "off" ? "turn_on" : "turn_off") };
+    }
     if (domain === "media_player") return { label: state.state === "off" ? t("turnOn") : t("turnOff"), run: () => call("media_player", state.state === "off" ? "turn_on" : "turn_off") };
     if (domain === "lock") return { label: state.state === "locked" ? t("unlock") : t("lock"), run: () => call("lock", state.state === "locked" ? "unlock" : "lock") };
     if (domain === "scene") return { label: t("activate"), run: () => call("scene", "turn_on") };
@@ -181,12 +193,30 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
             <span><small>{t("targetTemperature")}</small><strong>{target}°</strong></span>
             <button aria-label={t("increaseTemperature")} disabled={target >= num(attrs.max_temp, 35)} onClick={() => stepTarget(1)} type="button"><HDIcon name="plus" size={22} /></button>
           </div>
+          {/* Presets (comfort, standby, eco...), when the thermostat has them and they are not hidden in its options. */}
+          {showPresets && presets.length > 0 && <div className="hd-detail__presets"><span className="eyebrow">{t("climatePreset")}</span><div className="hd-options" role="group" aria-label={t("climatePreset")}>{presets.map((preset) => <button aria-pressed={attrs.preset_mode === preset} key={preset} onClick={() => void call("climate", "set_preset_mode", { preset_mode: preset })} type="button">{presetLabel(preset, language)}</button>)}</div></div>}
           {Array.isArray(attrs.hvac_modes) && attrs.hvac_modes.length > 1 && <div className="hd-segment" role="group" aria-label={t("mode")}>{attrs.hvac_modes.map(String).filter((mode) => mode !== "off").map((mode) => <button aria-pressed={state.state === mode} key={mode} onClick={() => void call("climate", "set_hvac_mode", { hvac_mode: mode })} type="button">{hvacLabel(mode, language)}</button>)}</div>}
         </>}
 
         {domain === "cover" && <>
           {coverBar && <Slider label={t("setPosition")} onCommit={(value) => void call("cover", "set_cover_position", { position: own.cover_invert_position ? 100 - value : value })} value={own.cover_invert_position ? 100 - num(attrs.current_position, 0) : num(attrs.current_position, 0)} />}
           {coverButtons && <div className="hd-segment"><button onClick={() => void call("cover", coverMove(customize?.lookup(entity.entity_id) ?? entity, "up"))} type="button">{t("openAction")}</button><button onClick={() => void call("cover", "stop_cover")} type="button">{t("stop")}</button><button onClick={() => void call("cover", coverMove(customize?.lookup(entity.entity_id) ?? entity, "down"))} type="button">{t("closeAction")}</button></div>}
+          {/* Venetian blinds: the slats' angle (a bar when the cover can set it, buttons when it only opens and closes them). */}
+          {(() => {
+            const features = num(attrs.supported_features, 0);
+            const setTilt = (features & 128) !== 0 && typeof attrs.current_tilt_position === "number";
+            const tiltButtons = (features & 48) !== 0;
+            if (!setTilt && !tiltButtons) return null;
+            return <div className="hd-detail__tilt">
+              {!setTilt && <span className="eyebrow">{t("coverTilt")}</span>}
+              {setTilt && <Slider label={t("coverTilt")} onCommit={(value) => void call("cover", "set_cover_tilt_position", { tilt_position: value })} value={num(attrs.current_tilt_position, 0)} />}
+              {tiltButtons && <div className="hd-segment">
+                {(features & 16) !== 0 && <button onClick={() => void call("cover", "open_cover_tilt")} type="button">{t("coverTiltOpen")}</button>}
+                {(features & 64) !== 0 && <button onClick={() => void call("cover", "stop_cover_tilt")} type="button">{t("stop")}</button>}
+                {(features & 32) !== 0 && <button onClick={() => void call("cover", "close_cover_tilt")} type="button">{t("coverTiltClose")}</button>}
+              </div>}
+            </div>;
+          })()}
         </>}
 
         {domain === "media_player" && <>
@@ -278,6 +308,7 @@ function DeviceOptions({ entity: opened, hass, state, t }: { entity: DiscoveredE
     </div>
     {!["sensor", "binary_sensor", "weather", "person", "calendar", "todo", "event"].includes(entity.domain) && <label className="hd-detail__confirm"><span><b>{t("childLockCard")}</b><small>{t("childLockCardDescription")}</small></span><input checked={Boolean(entity.child_lock)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { child_lock: event.target.checked })} type="checkbox" /></label>}
     {["scene", "script"].includes(entity.domain) && <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("sceneHighlight")}</b><small>{t("sceneHighlightDescription")}</small></span><HDSelect ariaLabel={t("sceneHighlight")} onChange={(id) => customize.setEntity(entity.entity_id, { highlight_entity: id || undefined })} options={[{ value: "", label: t("humidityNone") }, ...Object.values(hass.states).filter((item) => /^(light|switch|input_boolean|fan|media_player|climate|cover|lock|binary_sensor|person|alarm_control_panel|automation|script)\./.test(item.entity_id) && item.entity_id !== entity.entity_id).map((item) => ({ value: item.entity_id, label: String(item.attributes.friendly_name ?? item.entity_id) })).sort((a, b) => a.label.localeCompare(b.label))]} value={customize.lookup(entity.entity_id)?.highlight_entity ?? ""} /></div>}
+    {entity.domain === "climate" && Array.isArray(state?.attributes.preset_modes) && <label className="hd-detail__confirm"><span><b>{t("climateHidePresets")}</b><small>{t("climateHidePresetsDescription")}</small></span><input checked={Boolean(entity.climate_no_presets)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { climate_no_presets: event.target.checked || undefined })} type="checkbox" /></label>}
     {entity.domain === "media_player" && <PlayerOptions entity={entity} hass={hass} t={t} />}
     {entity.domain === "sensor" && <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("sensorPill")}</b><small>{t("sensorPillDescription")}</small></span>
       <HDSegmented ariaLabel={t("noticeStyle")} onChange={(value) => customize.setEntity(entity.entity_id, { pill_style: value === "icon" || value === "text" ? value : undefined })} options={[{ value: "", label: t("noticeStyleBoth") }, { value: "icon", label: t("noticeStyleIcon") }, { value: "text", label: t("noticeStyleText") }]} value={customize.lookup(entity.entity_id)?.pill_style ?? ""} />
@@ -471,6 +502,7 @@ function PlayerOptions({ entity, hass, t }: { entity: DiscoveredEntity; hass: Ho
   const nameOf = (id: string) => customize.lookup(id)?.name ?? String(hass.states[id]?.attributes.friendly_name ?? id);
   const setButtons = (next: string[]) => customize.setEntity(entity.entity_id, { player_buttons: next.length ? next : undefined });
   return <>
+    <label className="hd-detail__confirm"><span><b>{t("playerVolumeBar")}</b><small>{t("playerVolumeBarDescription")}</small></span><input checked={Boolean(current.player_volume_bar)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { player_volume_bar: event.target.checked || undefined })} type="checkbox" /></label>
     <label className="hd-detail__confirm"><span><b>{t("playerWindow")}</b><small>{t("playerWindowDescription")}</small></span><input checked={Boolean(current.player_window)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { player_window: event.target.checked || undefined })} type="checkbox" /></label>
     <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("playerParts")}</b><small>{t("playerPartsDescription")}</small></span>
       <div className="hd-player-parts">{PLAYER_PARTS.map(([part, label]) => <button aria-pressed={!hide.includes(part)} className="hd-pill" key={part} onClick={() => { const next = hide.includes(part) ? hide.filter((item) => item !== part) : [...hide, part]; customize.setEntity(entity.entity_id, { player_hide: next.length ? next : undefined }); }} type="button">{t(label)}</button>)}</div>

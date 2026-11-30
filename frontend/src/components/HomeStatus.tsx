@@ -16,8 +16,22 @@ interface HomeStatusProps {
 
 export function HomeStatus({ config, data, hass, t }: HomeStatusProps) {
   const [busy, setBusy] = useState(false);
-  const lightIds = useMemo(() => Array.from(new Set(data.rooms.flatMap((room) => room.entities.filter(isRoomLight).map((entity) => entity.entity_id)))), [data.rooms]);
-  const activeLights = lightIds.filter((id) => hass.states[id]?.state === "on").length;
+  // The rooms' lights, plus lights added by hand anywhere in the panel (rooms, Home, pages, folders and
+  // lists): light group helpers usually have no area, so discovery never puts them in a room.
+  const lightIds = useMemo(() => {
+    const added = JSON.stringify(config.layouts ?? {}).match(/"light\.[a-z0-9_]+"/g) ?? [];
+    return Array.from(new Set([
+      ...data.rooms.flatMap((room) => room.entities.filter(isRoomLight).map((entity) => entity.entity_id)),
+      ...added.map((item) => item.slice(1, -1)).filter((id) => hass.states[id]),
+    ]));
+  }, [data.rooms, config.layouts, Object.keys(hass.states).length]);
+  // A light group whose members are also here is counted through them, not as one more light.
+  const listed = new Set(lightIds);
+  const activeLights = lightIds.filter((id) => {
+    const state = hass.states[id];
+    const members = state?.attributes.entity_id;
+    return state?.state === "on" && !(Array.isArray(members) && members.some((member) => listed.has(String(member))));
+  }).length;
 
   const setLights = async (service: "turn_on" | "turn_off") => {
     if (busy || lightIds.length === 0) return;

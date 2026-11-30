@@ -13,6 +13,7 @@ from .models import ENERGY_FIELDS, HomeDeckConfig, default_config
 _CONFIG_DATA = "config"
 _STORE_DATA = "store"
 _ALLOWED_BACKGROUNDS = {
+    "live_sky",
     "adaptive_ember",
     "adaptive_aurora",
     "adaptive_sunset",
@@ -445,7 +446,7 @@ def _normalize_entity_options(value: Any) -> dict[str, dict[str, Any]]:
             clean["child_lock"] = True
         if options.get("light_accent") is True:
             clean["light_accent"] = True
-        for flag in ("not_security", "cover_no_tap", "cover_swap_buttons", "cover_invert_position", "cover_invert_state", "cover_side_buttons", "cover_no_highlight", "cover_no_status", "security_item", "alarm_buttons", "camera_mjpeg", "player_window"):
+        for flag in ("not_security", "cover_no_tap", "cover_swap_buttons", "cover_invert_position", "cover_invert_state", "cover_side_buttons", "cover_no_highlight", "cover_no_status", "climate_no_presets", "player_volume_bar", "security_item", "alarm_buttons", "camera_mjpeg", "player_window"):
             if options.get(flag) is True:
                 clean[flag] = True
         # Scenes and scripts in the strip: lit while this entity is on.
@@ -845,6 +846,9 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         for key in ("show_calendar", "show_todo", "todo_no_date", "today_card"):
             if isinstance(agenda.get(key), bool):
                 config["agenda"][key] = agenda[key]
+        # The calendar's first day of the week; absent follows the Home Assistant profile and language.
+        if agenda.get("week_start") in ("monday", "sunday"):
+            config["agenda"]["week_start"] = agenda["week_start"]
         config["agenda"]["calendars"] = [
             item for item in _unique_strings(agenda.get("calendars")) if item.startswith("calendar.")
         ][:50]

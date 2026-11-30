@@ -21,7 +21,7 @@ import { SeasonPreview } from "../components/SeasonLayer";
 import type { Room } from "../types/discovery";
 import type { HomeAssistant } from "../types/home-assistant";
 import { hideSidebarPreferred, setHideSidebarPreferred } from "../sidebar";
-import { setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
+import { roomBarHidden, setRoomBarHidden, setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
 import { isSilk } from "../keepAwake";
 import { deactivateLicense, getLicense, openPortal, type LicenseStatus } from "../api/license";
 import { LICENSE_ERRORS } from "../components/ProSheet";
@@ -57,6 +57,7 @@ const SUGGESTED: Record<string, string> = {
   "#c8d2c2": "#5fd68a", "#b8c1b5": "#5fd68a", "#b8a99b": "#ff9d4d", "#aeb7c2": "#7c8cff", "#c2b7a3": "#f5a524", "#b8b4c4": "#a78bfa", "#aebfbb": "#2fd1b5",
 };
 const BACKGROUNDS: Array<[HomeDeckBackgroundPreset, TranslationKey, string]> = [
+  ["live_sky", "backgroundLiveSky", "radial-gradient(circle at 72% 38%, #fff1c4 0 7%, #ffb35c 9%, transparent 16%), radial-gradient(ellipse 30% 9% at 30% 30%, rgba(255,255,255,.8), transparent 70%), linear-gradient(180deg,#221a4e,#5b2a6e 32%,#c4507a 60%,#f2894f 84%,#ffc36b)"],
   ["adaptive_ember", "backgroundEmber", "linear-gradient(135deg,#263d68,#5e477d 48%,#df8b3d)"],
   ["adaptive_aurora", "backgroundAurora", "linear-gradient(135deg,#173a53,#245d69 48%,#d59c50)"],
   ["adaptive_sunset", "backgroundSunset", "linear-gradient(135deg,#273554,#b4526f 55%,#ef9a62)"],
@@ -272,7 +273,9 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           </section>}
           {draft.view_mode !== "kids" && <section className="st-panel">
             <h2>{t("background")}</h2><p>{t("lightsOnly")}</p>
-            <div className="st-backgrounds">{BACKGROUNDS.map(([preset, label, preview]) => <button aria-pressed={draft.background.preset === preset} key={preset} onClick={() => (locked(!FREE_BACKGROUNDS.includes(preset)) ? plan.upsell("feature") : update({ background: { ...draft.background, preset } }))} type="button"><i style={{ background: preview }}>{locked(!FREE_BACKGROUNDS.includes(preset)) && <Lock />}</i><b>{t(label)}</b><small>{locked(!FREE_BACKGROUNDS.includes(preset)) ? "Pro" : preset.startsWith("adaptive_") ? t("automatic") : t("fixedBackground")}</small></button>)}</div>
+            {/* This device keeps its own background (Settings → This device): the choice below is for the others. */}
+            {devBackground && <div className="st-device-note st-device-own-bg"><HDIcon name="tablet" size={16} /><span>{t("deviceOwnBackground")}</span><button className="hd-pill" onClick={() => setDeviceBackground("")} type="button">{t("deviceUseGeneralBackground")}</button></div>}
+            <div className="st-backgrounds">{BACKGROUNDS.map(([preset, label, preview]) => <button aria-pressed={draft.background.preset === preset} key={preset} onClick={() => (locked(!FREE_BACKGROUNDS.includes(preset)) ? plan.upsell("feature") : update({ background: { ...draft.background, preset } }))} type="button"><i style={{ background: preview }}>{locked(!FREE_BACKGROUNDS.includes(preset)) && <Lock />}</i><b>{t(label)}</b><small>{locked(!FREE_BACKGROUNDS.includes(preset)) ? "Pro" : preset === "live_sky" ? t("backgroundLiveTag") : preset.startsWith("adaptive_") ? t("automatic") : t("fixedBackground")}</small></button>)}</div>
           </section>}
           <CardStylePanel cards={draft.cards} kids={draft.view_mode === "kids"} locked={!plan.pro} onChange={(cards) => update({ cards })} onUpsell={() => plan.upsell("feature")} t={t} />
           <section className="st-panel">
@@ -685,6 +688,7 @@ function DevicePrefsRows({ general, generalBackground, generalKids, hass, onUpse
   const motion = useDevicePref(motionPrefs);
   const setMotion = (patch: Partial<typeof motion>) => setMotionPrefs({ ...motion, ...patch });
   const locked = useDevicePref(editingLocked);
+  const roomBarOff = useDevicePref(roomBarHidden);
   const childLock = useDevicePref(childLockEnabled);
   const barUnlocked = useDevicePref(keyBarUnlocked);
   const view = useDevicePref(deviceViewMode);
@@ -711,6 +715,7 @@ function DevicePrefsRows({ general, generalBackground, generalKids, hass, onUpse
       ? <Row label={t("deviceKidsScene")}><HDSelect ariaLabel={t("deviceKidsScene")} onChange={setDeviceKidsScene} options={[{ value: "", label: t("useGeneral"), thumb: sceneThumb(generalKids) }, ...KIDS_SCENES.map(([scene, label]) => ({ value: scene, label: t(label), thumb: sceneThumb(scene) }))]} value={kidsScene} /></Row>
       : <Row label={t("deviceBackground")}><HDSelect ariaLabel={t("deviceBackground")} onChange={setDeviceBackground} options={[{ value: "", label: t("useGeneral"), thumb: backgroundThumb(generalBackground) }, ...BACKGROUNDS.map(([preset, label]) => ({ value: preset, label: `${t(label)}${pro_(FREE_BACKGROUNDS.includes(preset))}`, thumb: backgroundThumb(preset) }))]} value={background} /></Row>}
     <TextSizeRow t={t} value={textSize} />
+    <Row description={t("roomBarDescription")} label={t("roomBar")}><Switch checked={!roomBarOff} label={t("roomBar")} onChange={(on) => setRoomBarHidden(!on)} /></Row>
     <Row description={t("deviceUiSizeDescription")} label={t("deviceUiSize")}><HDSegmented ariaLabel={t("deviceUiSize")} onChange={(size) => setUiSize(size as SizeChoice)} options={sizes} value={interfaceSize} /></Row>
     <h3 className="st-category">{t("deviceCatMotion")}</h3>
     <Row description={t("motionUiDescription")} label={t("motionUi")}><Switch checked={motion.ui} label={t("motionUi")} onChange={(ui) => setMotion({ ui })} /></Row>
@@ -988,6 +993,11 @@ function AgendaPanel({ draft, hass, t, update }: { draft: HomeDeckConfig; hass: 
         <span className="st-sub__title">{t("calendars")}</span>
         {calendars.map((id) => <label className="st-sub__row" key={id}><span>{name(id)}</span><Switch checked={shown(id)} label={name(id)} onChange={(on) => toggleCalendar(id, on)} /></label>)}
       </div>}
+      {agenda.show_calendar && (() => {
+        // The month starts on this day; Automatic follows the Home Assistant profile and language.
+        const dayName = (date: number) => new Intl.DateTimeFormat(hass.locale?.language ?? hass.language, { weekday: "long" }).format(new Date(2026, 0, date));
+        return <Row description={t("weekStartDescription")} label={t("weekStart")}><HDSegmented ariaLabel={t("weekStart")} onChange={(value) => set({ week_start: value === "monday" || value === "sunday" ? value : undefined })} options={[{ value: "", label: t("automatic") }, { value: "monday", label: dayName(5) }, { value: "sunday", label: dayName(4) }]} value={agenda.week_start ?? ""} /></Row>;
+      })()}
     </div>}
     {lists.length > 0 && <div className="st-group">
       <Row label={t("showTodo")}><Switch checked={agenda.show_todo} label={t("showTodo")} onChange={(show_todo) => set({ show_todo })} /></Row>

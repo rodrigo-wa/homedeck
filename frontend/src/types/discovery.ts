@@ -18,6 +18,7 @@ export interface DiscoveredEntity {
   child_lock?: boolean;
   highlight_entity?: string;
   player_window?: boolean;
+  player_volume_bar?: boolean;
   pill_style?: "icon" | "text";
   pill_text?: string;
   player_hide?: string[];
@@ -41,6 +42,7 @@ export interface DiscoveredEntity {
   /** Covers: the card never takes the highlighted look, open or closed. */
   cover_no_highlight?: boolean;
   cover_no_status?: boolean;
+  climate_no_presets?: boolean;
   /** Covers: "buttons" only, the position "slider" only, or both (none set). */
   cover_control?: "buttons" | "slider";
   /** Alarm panels: arm and disarm buttons right on the card and on Home's Security card. */

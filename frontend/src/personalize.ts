@@ -25,7 +25,7 @@ export const isRoomLight = (entity: DiscoveredEntity) => entity.domain === "ligh
 
 /** The cover options copied onto each card (see HomeDeckEntityOptions). */
 /** On/off options copied onto the entity (covers, security, alarm and camera choices). */
-const COVER_FLAGS = ["cover_no_tap", "cover_swap_buttons", "cover_invert_position", "cover_invert_state", "cover_side_buttons", "cover_no_highlight", "cover_no_status", "security_item", "alarm_buttons", "camera_mjpeg"] as const;
+const COVER_FLAGS = ["cover_no_tap", "cover_swap_buttons", "cover_invert_position", "cover_invert_state", "cover_side_buttons", "cover_no_highlight", "cover_no_status", "climate_no_presets", "player_volume_bar", "security_item", "alarm_buttons", "camera_mjpeg"] as const;
 
 export function personalize(data: DiscoveryResponse, names: HomeDeckConfig["names"], rooms: HomeDeckConfig["rooms"] | undefined, entityOptions?: HomeDeckConfig["entity_options"], haIcons = false, layouts?: HomeDeckConfig["layouts"], haRoomIcons = false): DiscoveryResponse {
   const nicknames = names ?? {};

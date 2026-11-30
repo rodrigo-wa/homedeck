@@ -2,7 +2,7 @@ import { useConfirmGate } from "../confirmGate";
 import { useCustomize, useMinute } from "../personalize";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
-import { hvacLabel, type TranslationKey } from "../i18n";
+import { hvacLabel, presetLabel, type TranslationKey } from "../i18n";
 import type { DiscoveredEntity } from "../types/discovery";
 import type { HassEntity, HomeAssistant } from "../types/home-assistant";
 import { useTallTile, useWideTile } from "./EditableGrid";
@@ -53,7 +53,9 @@ export function displayState(state: HassEntity | undefined, entity: DiscoveredEn
   if (entity.domain === "media_player") return String(state.attributes.media_title ?? (state.state === "off" ? t("off") : state.state === "on" ? t("on") : state.state));
   if (entity.domain === "climate") {
     const current = state.attributes.current_temperature;
-    return typeof current === "number" ? `${current}° · ${hvacLabel(state.state, language)}` : hvacLabel(state.state, language);
+    // The preset says why the target is what it is (comfort, standby, eco...).
+    const preset = !entity.climate_no_presets && typeof state.attributes.preset_mode === "string" && !["none", ""].includes(state.attributes.preset_mode) ? ` · ${presetLabel(state.attributes.preset_mode, language)}` : "";
+    return typeof current === "number" ? `${current}° · ${hvacLabel(state.state, language)}${preset}` : `${hvacLabel(state.state, language)}${preset}`;
   }
   if (entity.domain === "cover") {
     const reported = state.attributes.current_position;

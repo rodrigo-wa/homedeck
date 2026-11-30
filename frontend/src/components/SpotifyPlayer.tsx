@@ -8,6 +8,7 @@ import type { DiscoveredEntity } from "../types/discovery";
 import type { HomeAssistant } from "../types/home-assistant";
 import { useCustomize } from "../personalize";
 import { EntityIcon, HDIcon } from "./HDIcon";
+import { VolumeBar } from "./SpotifyCard";
 
 interface SpotifyPlayerProps {
   entity: DiscoveredEntity;
@@ -98,13 +99,14 @@ export function SpotifyPlayer({ entity: given, hass, onClose, t }: SpotifyPlayer
           {!idle && mediaCan(state, MEDIA.NEXT) && <button aria-label={t("next")} onClick={() => call("media_next_track")} type="button"><HDIcon name="next" size={26} /></button>}
         </div>
         <div className="hd-player__side hd-player__side--end">
-          {volumeButtons && !off && !hide.has("volume") && <div aria-label={t("volume")} className="hd-player__volume" role="group">
+          {volumeButtons && !off && !hide.has("volume") && !(entity.player_volume_bar && volume != null) && <div aria-label={t("volume")} className="hd-player__volume" role="group">
             <button aria-label={t("volumeDown")} onClick={() => step(false)} type="button"><HDIcon name="minus" size={18} /></button>
             <button aria-label={t("volumeUp")} onClick={() => step(true)} type="button"><HDIcon name="plus" size={18} /></button>
           </div>}
           {power && !off && !hide.has("power") && <button aria-label={t("turnOff")} className="hd-player__small" onClick={() => call("turn_off")} type="button"><HDIcon name="power" size={20} /></button>}
         </div>
       </div>
+      {entity.player_volume_bar && volume != null && !off && !hide.has("volume") && <VolumeBar entityId={entity.entity_id} hass={hass} label={t("volume")} state={state} />}
       {(entity.player_buttons?.length ?? 0) > 0 && <PlayerButtons hass={hass} ids={entity.player_buttons!} />}
       {sources.length > 1 && !hide.has("sources") && <div aria-label={t("playOn")} className="hd-player__devices" role="group">
         {sources.map((source) => <button aria-pressed={source === attrs.source} key={source} onClick={() => call("select_source", { source })} type="button"><HDIcon name="speaker" size={17} /><span>{source}</span></button>)}

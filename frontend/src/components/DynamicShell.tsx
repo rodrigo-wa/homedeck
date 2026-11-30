@@ -13,6 +13,8 @@ import { SeasonDecor } from "./SeasonDecor";
 import { keyBar, motionPrefs, textScale, UI_SCALE, uiSize, useDevicePref } from "../devicePrefs";
 import { usePlan } from "../plan";
 import { KidsScene } from "./KidsScene";
+import { SkyScene } from "./SkyScene";
+import { currentSky } from "../sky";
 import { HassContext } from "./HDIcon";
 import type { Occasion } from "../seasons";
 
@@ -222,7 +224,9 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
   const kidsScene = config.kids_background ?? "sky";
   const level = activityLevel(config, data, hass);
   const highlight = /^#[0-9a-f]{6}$/i.test(config.highlight_color ?? "") ? config.highlight_color : "#ffc94d";
-  const palette = FIXED[config.background.preset] ?? paletteAt(ADAPTIVE[config.background.preset] ?? ADAPTIVE.adaptive_ember, level);
+  // Live sky: the sky over the home now (sun and weather); its colors tint the cards' glass.
+  const sky = !kids && config.background.preset === "live_sky" ? currentSky(hass, config) : null;
+  const palette = sky?.palette ?? FIXED[config.background.preset] ?? paletteAt(ADAPTIVE[config.background.preset] ?? ADAPTIVE.adaptive_ember, level);
   const style = {
     "--hd-font": textSize,
     "--hd-ui": UI_SCALE[interfaceSize],
@@ -240,9 +244,10 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
     ...(viewportUnit ? { "--hd-vh": viewportUnit } : {}),
   } as CSSProperties;
   return (
-    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""} ${motion.background ? "ambient-animated" : "ambient-still"} ${motion.cards && pro ? "hd-anim" : ""} ${motion.ui ? "hd-motion" : ""} ${config.cards?.shine && pro ? "hd-shine" : ""}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
+    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background ? "ambient-animated" : "ambient-still"} ${motion.cards && pro ? "hd-anim" : ""} ${motion.ui ? "hd-motion" : ""} ${config.cards?.shine && pro ? "hd-shine" : ""}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
       <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>
       {kids && <KidsScene scene={kidsScene} />}
+      {sky && <SkyScene sky={sky} />}
       {season && (season.occasion?.effect || season.fireworks) && <SeasonLayer effect={season.occasion?.effect ?? null} fireworks={season.fireworks} intensity={season.occasion?.phase === "lead" ? 0.45 : 1} />}
       {season?.occasion && (season.occasion.phase === "day" || season.occasion.id === "christmas") && <SeasonDecor id={season.occasion.id} />}
       <HassContext.Provider value={hass}><OccasionContext.Provider value={season?.occasion ?? null}><SparklinesContext.Provider value={Boolean(config.cards?.sparklines)}><SensorSinceContext.Provider value={Boolean(config.cards?.sensor_since)}><LiveCamerasContext.Provider value={config.live_cameras !== false}><PlayersContext.Provider value={config.cards?.players !== false}><CameraWholeContext.Provider value={Boolean(config.camera_whole)}><RoomPowerContext.Provider value={config.cards?.room_power !== false}>{children}</RoomPowerContext.Provider></CameraWholeContext.Provider></PlayersContext.Provider></LiveCamerasContext.Provider></SensorSinceContext.Provider></SparklinesContext.Provider></OccasionContext.Provider></HassContext.Provider>

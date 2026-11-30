@@ -18,6 +18,8 @@ export const roomSensorsScreen = (roomId: string) => `room-sensors:${roomId}`;
 const ENVIRONMENT = new Set(["temperature", "humidity", "carbon_dioxide", "carbon_monoxide", "pm25", "pm10", "pm1", "volatile_organic_compounds", "volatile_organic_compounds_parts", "aqi", "illuminance", "atmospheric_pressure", "pressure", "nitrogen_dioxide", "ozone", "sound_pressure"]);
 
 export function isEnvironmentSensor(entity: DiscoveredEntity, hass?: HomeAssistant): boolean {
+  // A phone's own sensors (Home Assistant's mobile app) describe the phone, not the room it is assigned to.
+  if (hass?.entities?.[entity.entity_id]?.platform === "mobile_app") return false;
   return entity.domain === "sensor" && ENVIRONMENT.has(String(entity.device_class ?? hass?.states[entity.entity_id]?.attributes.device_class ?? ""));
 }
 

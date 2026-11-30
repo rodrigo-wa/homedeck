@@ -13,7 +13,8 @@ export const usePlayers = () => useContext(PlayersContext);
 
 /** Whether this entity shows as the player card and opens the full-screen player. */
 export function showsPlayer(entity: DiscoveredEntity, pro: boolean, everyPlayer: boolean): boolean {
-  return pro && entity.domain === "media_player" && (isSpotify(entity) || everyPlayer);
+  // A player set to open as a window (its card's options) uses the player even with the setting off.
+  return pro && entity.domain === "media_player" && (isSpotify(entity) || everyPlayer || Boolean(entity.player_window));
 }
 
 // MediaPlayerEntityFeature bits.

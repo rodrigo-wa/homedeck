@@ -393,8 +393,9 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   }
 
   if (settingsOpen) {
-    // The settings preview the real panel background, lit by the same lights as Home.
-    const shellConfig = effectiveConfig(draft ?? config, pro);
+    // The settings preview the real panel background, lit by the same lights as Home, and this device's own
+    // background when it has one, so what Settings shows is what this screen shows.
+    const shellConfig = effectiveConfig(onThisDevice(draft ?? config, "", devBackground, devKids), pro);
     const previewRooms = panelRoomIds(draft ?? config, data.rooms, pro).map((id) => data.rooms.find((room) => room.id === id)).filter((room): room is DiscoveryResponse["rooms"][number] => Boolean(room));
     return withPlan(
       <DynamicShell config={shellConfig} data={draft ? { ...data, rooms: restrictRooms(previewRooms, allowed) } : visibleData} hass={hass}>

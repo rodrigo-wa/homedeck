@@ -18,6 +18,7 @@ import { energyCandidates } from "../components/ExtraWidgets";
 import { cameraIds, DoorbellPopup, doorbellCandidates, guessDoorbellCamera } from "../components/Doorbell";
 import { occasionsFor, RULES, SEASON_EFFECTS, type SeasonEffect } from "../seasons";
 import { SeasonPreview } from "../components/SeasonLayer";
+import { recapText } from "../recap-i18n";
 import type { Room } from "../types/discovery";
 import type { HomeAssistant } from "../types/home-assistant";
 import { hideSidebarPreferred, setHideSidebarPreferred } from "../sidebar";
@@ -308,6 +309,11 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
             <Row description={t("assistButtonDescription")} label={t("assistButton")}><Switch checked={Boolean(draft.home.assist_button)} label={t("assistButton")} onChange={(assist_button) => update({ home: { ...draft.home, assist_button } })} /></Row>
             <Row description={t("haNotificationsDescription")} label={t("haNotificationsSetting")}><Switch checked={Boolean(draft.home.ha_notifications)} label={t("haNotificationsSetting")} onChange={(ha_notifications) => update({ home: { ...draft.home, ha_notifications } })} /></Row>
           </section>
+          <section className="st-panel">
+            <h2>{recapText(language)("brand")}</h2>
+            <Row description={recapText(language)("buttonSettingDescription")} label={recapText(language)("buttonSetting")}><Switch checked={draft.home.recap_button !== false} label={recapText(language)("buttonSetting")} onChange={(recap_button) => update({ home: { ...draft.home, recap_button } })} /></Row>
+            <Row description={recapText(language)("keepSettingDescription")} label={recapText(language)("keepSetting")}>{plan.pro ? <Switch checked={draft.recap?.keep !== false} label={recapText(language)("keepSetting")} onChange={(keep) => update({ recap: { include: draft.recap?.include ?? [], exclude: draft.recap?.exclude ?? [], hidden: draft.recap?.hidden ?? [], keep } })} /> : <button className="hd-pill" onClick={() => plan.upsell("feature")} type="button"><HDIcon name="lock" size={14} />Pro</button>}</Row>
+          </section>
           <NoticesPanel hass={hass} home={draft.home} language={language} onChange={(patch) => update({ home: { ...draft.home, ...patch } })} t={t} />
           <section className="st-panel">
             <h2>{t("homeActions")}</h2>
@@ -552,6 +558,10 @@ function CardStylePanel({ cards, kids = false, locked, onChange, onUpsell, t }: 
       {!kids && <Row label={t("corners")}><Range ends={[t("cornersSquare"), t("cornersRound")]} label={t("corners")} max={150} onChange={(corners) => onChange({ ...cards, corners })} value={cards.corners} /></Row>}
       {!kids && <Row label={t("glass")}><Range ends={[t("glassSolid"), t("glassClear")]} label={t("glass")} max={100} onChange={(glass) => onChange({ ...cards, glass })} value={cards.glass} /></Row>}
       {!kids && <Row description={t("frameDescription")} label={t("frame")}><Switch checked={cards.frame} label={t("frame")} onChange={(frame) => onChange({ ...cards, frame })} /></Row>}
+      {!kids && <Row description={t("textColorDescription")} label={t("textColor")}><span className="st-textcolor">
+        <HDSegmented ariaLabel={t("textColor")} onChange={(choice) => onChange({ ...cards, text_color: choice === "custom" ? "#ffe6a8" : choice || undefined })} options={[{ value: "", label: t("automatic") }, { value: "shadow", label: t("textShadow") }, { value: "dark", label: t("textDark") }, { value: "custom", label: t("textCustom") }]} value={cards.text_color?.startsWith("#") ? "custom" : cards.text_color ?? ""} />
+        {cards.text_color?.startsWith("#") && <input aria-label={t("customColor")} className="st-textcolor__pick" onChange={(event) => onChange({ ...cards, text_color: event.target.value })} type="color" value={cards.text_color} />}
+      </span></Row>}
       {!kids && <Row description={t("shineDescription")} label={t("shine")}><Switch checked={Boolean(cards.shine)} label={t("shine")} onChange={(shine) => onChange({ ...cards, shine })} /></Row>}
       <Row description={t("sparklinesDescription")} label={t("sparklines")}><Switch checked={Boolean(cards.sparklines)} label={t("sparklines")} onChange={(sparklines) => onChange({ ...cards, sparklines })} /></Row>
       <Row description={t("roomPowerDescription")} label={t("roomPower")}><Switch checked={cards.room_power !== false} label={t("roomPower")} onChange={(room_power) => onChange({ ...cards, room_power })} /></Row>

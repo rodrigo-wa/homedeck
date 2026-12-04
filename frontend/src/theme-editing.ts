@@ -19,6 +19,17 @@ export const themeEditing = String.raw`
 .app-shell .hd-sections { flex: 1 0 auto; display: flex; flex-direction: column; gap: calc(var(--u)*1.8); min-width: 0; }
 .app-shell .hd-sections > .hd-item--section { position: relative; margin-top: calc(var(--u)*.6); }
 .app-shell .hd-sections > .hd-item--section:first-child { margin-top: 0; }
+/* Sections side by side (a separator's "Beside" option): two or three columns, each with its title
+   and its own cards, fitting as many cards as its width allows. Phones stack them again. */
+.app-shell .hd-sections__row { display: grid; gap: calc(var(--u)*1.8) calc(var(--u)*3); align-items: start; }
+.app-shell .hd-sections__row--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-shell .hd-sections__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app-shell .hd-sections__col { display: flex; flex-direction: column; gap: calc(var(--u)*1.8); min-width: 0; }
+.app-shell .hd-sections__col > .hd-item--section { position: relative; margin-top: calc(var(--u)*.6); }
+@media (min-width: 721px) { .app-shell .hd-sections__row .hd-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u)*17), 1fr)); } }
+.app-shell .hd-sections--editing .hd-sections__col > .hd-item--section { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.app-shell .hd-section__start--beside svg { transform: none; }
+@media (max-width: 720px) { .app-shell .hd-sections__row { display: flex; flex-direction: column; } }
 .app-shell .hd-section { display: flex; align-items: center; gap: calc(var(--u)*1.4); margin: 0; min-height: calc(var(--u)*3); color: var(--ink-2); font: 600 calc(var(--u)*1.55)/1.2 var(--f-body); letter-spacing: .1em; text-transform: uppercase; }
 .app-shell .hd-section > span { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell .hd-section::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.2); }

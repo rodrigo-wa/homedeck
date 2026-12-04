@@ -174,7 +174,25 @@ function cardVars(cards: HomeDeckCardStyle, palette: Palette): Record<string, st
     "--glass": glassColor(glass, 0.14),
     "--glass-strong": glassColor(glass, 0.18),
     ...(cards.frame ? {} : { "--hd-frame": "transparent" }),
+    ...textVars(cards.text_color),
   };
+}
+
+/** The text color chosen in Settings → Cards, as the panel's ink. The screensaver, always over a
+ * darkened background, takes a custom color but stays white for "dark". */
+export function textVars(choice?: string): Record<string, string> {
+  if (choice === "dark") return { "--hd-ink": "#1a1714", "--hd-ink-2": "rgba(26,23,20,.74)", "--hd-ink-3": "rgba(26,23,20,.56)" };
+  const custom = /^#[0-9a-f]{6}$/i.test(choice ?? "") ? choice! : null;
+  if (!custom) return {};
+  const [r, g, b] = [1, 3, 5].map((start) => parseInt(custom.slice(start, start + 2), 16));
+  return { "--hd-ink": custom, "--hd-ink-2": `rgba(${r},${g},${b},.78)`, "--hd-ink-3": `rgba(${r},${g},${b},.58)`, "--hd-saver-ink": custom, "--hd-saver-ink-2": `rgba(${r},${g},${b},.78)`, "--hd-saver-ink-3": `rgba(${r},${g},${b},.58)` };
+}
+
+/** The shell classes for that choice: hd-text (own ink) and hd-text--shadow. */
+export function textClasses(choice: string | undefined, allowed: boolean): string {
+  if (!allowed || !choice) return "";
+  if (choice === "shadow") return " hd-text--shadow";
+  return Object.keys(textVars(choice)).length ? " hd-text" : "";
 }
 
 function paletteAt(stops: Stop[], level: number): Palette {
@@ -244,7 +262,7 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
     ...(viewportUnit ? { "--hd-vh": viewportUnit } : {}),
   } as CSSProperties;
   return (
-    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background ? "ambient-animated" : "ambient-still"} ${motion.cards && pro ? "hd-anim" : ""} ${motion.ui ? "hd-motion" : ""} ${config.cards?.shine && pro ? "hd-shine" : ""}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
+    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background ? "ambient-animated" : "ambient-still"} ${motion.cards && pro ? "hd-anim" : ""} ${motion.ui ? "hd-motion" : ""} ${config.cards?.shine && pro ? "hd-shine" : ""}${textClasses(config.cards?.text_color, pro && !kids)}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
       <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>
       {kids && <KidsScene scene={kidsScene} />}
       {sky && <SkyScene sky={sky} />}

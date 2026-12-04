@@ -1519,4 +1519,21 @@ export const themeExtras = String.raw`
 .app-shell .hd-volume-bar input::-moz-range-thumb { width: calc(var(--u)*2.8); height: calc(var(--u)*2.8); border: 0; border-radius: 50%; background: #fff; }
 .app-shell .hd-volume-bar small { flex: none; min-width: 3.2em; text-align: right; font: 600 calc(var(--u)*1.4)/1 var(--f-body); font-variant-numeric: tabular-nums; opacity: .75; }
 .app-shell .hd-player .hd-volume-bar { max-width: calc(var(--u)*46); margin: 0 auto; }
+/* Text color (Settings → Cards, Pro): the panel's ink over the background and see-through cards.
+   Windows with their own dark background keep the usual white, and lit cards keep dark on light. */
+.app-shell.hd-text { --ink: var(--hd-ink); --ink-2: var(--hd-ink-2); --ink-3: var(--hd-ink-3); }
+.app-shell:is(.hd-text, .hd-text--shadow) :is(.settings-v2, .hd-sheet-backdrop, .hd-player, .hd-player-window, .hd-camera, .hd-cal, .hd-doorbell, .weather-modal, .hdx-select__backdrop, .hd-sizemenu, .hd-hidden-tray) { --ink: #fff; --ink-2: rgba(255,255,255,.72); --ink-3: rgba(255,255,255,.5); text-shadow: none; }
+.app-shell.hd-text .hd-saver { color: var(--hd-saver-ink, #fff); --ink: var(--hd-saver-ink, #fff); --ink-2: var(--hd-saver-ink-2, rgba(255,255,255,.72)); --ink-3: var(--hd-saver-ink-3, rgba(255,255,255,.5)); }
+.app-shell.hd-text .hd-saver__season { color: inherit; }
+/* White with a soft shadow behind the letters, for light backgrounds. */
+.app-shell.hd-text--shadow { text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 10px rgba(0,0,0,.35); }
+.app-shell.hd-text--shadow :is(.room-card--active, .device-tile--active, .hd-pill, .hd-add-tile, input, button.st-switch) { text-shadow: none; }
+/* Four choices don't fit beside the text: the row puts them on their own line below it. */
+.app-shell .st-row:has(> .st-textcolor) { flex-wrap: wrap; }
+.app-shell .st-row:has(> .st-textcolor) > span:first-child { flex: 1 1 100%; }
+.app-shell .st-textcolor { display: inline-flex; align-items: center; gap: calc(var(--u)*1); flex-wrap: wrap; max-width: 100%; }
+.app-shell .st-textcolor .hdx-segmented { max-width: 100%; overflow-x: auto; }
+.app-shell .st-textcolor__pick { width: calc(var(--u)*4.4); height: calc(var(--u)*4.4); padding: 0; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+.app-shell .st-textcolor__pick::-webkit-color-swatch-wrapper { padding: 0; }
+.app-shell .st-textcolor__pick::-webkit-color-swatch { border: 0; border-radius: 50%; }
 `;

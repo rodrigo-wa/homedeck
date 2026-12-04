@@ -29,7 +29,7 @@ export type HomeDeckBackgroundPreset =
   | "fixed_amber"
   | "fixed_lime";
 
-export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo";
+export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile";
 /** The animated scenes behind the Kids layout. */
 export type HomeDeckKidsScene = "sky" | "ocean" | "space" | "candy" | "fairy" | "road";
 
@@ -61,6 +61,8 @@ export interface ScreenLayout {
   sections?: Record<string, string>;
   /** Separators that start folded outside Edit mode (none by default). */
   sections_folded?: string[];
+  /** Separators whose section sits beside the one before it on wide screens, up to three in a row (none by default). */
+  sections_beside?: string[];
   /** List cards placed in the order (Pro), by key ("list:<id>"). */
   lists?: Record<string, HomeDeckEntityList>;
   /** Folder cards placed in the order (Pro), by key ("folder:<id>"). */
@@ -129,6 +131,8 @@ export interface HomeDeckConfig {
   room_sensors?: boolean;
   /** The rooms list of the Rooms tab grouped under Home Assistant's floors (off by default). */
   rooms_by_floor?: boolean;
+  /** The Recap: entities added to its stats or left out of them, and its sections hidden. */
+  recap?: { include: string[]; exclude: string[]; hidden: string[]; /** Pro: HomeDeck keeps a summary of each day (on unless turned off). */ keep?: boolean };
   /** The Photo layout: a picture per room id ("__home__" for Home), sent from the panel. */
   room_photos?: Record<string, HomeDeckRoomPhoto>;
   /** Per device, set in its details: its icon ("ha" or a HomeDeck icon) and whether a tap asks to confirm. */
@@ -167,6 +171,8 @@ export interface HomeDeckConfig {
     ha_notifications?: boolean;
     /** A microphone in the header that opens Home Assistant's Assist (off by default). */
     assist_button?: boolean;
+    /** The floating button that opens the Recap (shown unless turned off). */
+    recap_button?: boolean;
     /** A sensor of the person's own for the home status (how many devices are on); empty for the light count. */
     status_sensor?: string;
     /** The people shown in the header (person entities); everyone when empty. */
@@ -409,6 +415,9 @@ export interface HomeDeckCardStyle {
   sensor_since?: boolean;
   /** The lights button on room cards; on unless set to false. */
   room_power?: boolean;
+  /** Text over the background and see-through cards: "shadow" (white with a soft shadow), "dark" or a
+   * "#rrggbb" color. Unset keeps the usual white. Lit cards keep their dark text on light. */
+  text_color?: string;
 }
 
 export type HomeDeckBinColor = "black" | "brown" | "green" | "blue" | "yellow" | "grey" | "red";

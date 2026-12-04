@@ -1,3 +1,4 @@
+import { inRoom } from "../personalize";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContextHeader } from "../components/ContextHeader";
 import { EditableGrid, type GridItem } from "../components/EditableGrid";
@@ -104,7 +105,8 @@ export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (
       return { key, label: label(key), node: <HomeWidget config={config} data={data} hass={hass} kind={key as WidgetKey} language={language} onOpen={setModalEntity} t={t} /> };
     }
     if (key.startsWith("entity:")) {
-      const entity = byId.get(keyId(key)) as DiscoveredEntity;
+      // A name given "only on this screen" shows here and nowhere else.
+      const entity = inRoom(byId.get(keyId(key)) as DiscoveredEntity, HOME_SCREEN, config.room_names?.[HOME_SCREEN]);
       return { key, label: entity.name, removal: "remove", node: <EntityCard entity={entity} hass={hass} language={language} onLongPress={setModalEntity} t={t} /> };
     }
     const room = rooms.get(keyId(key))!;
@@ -122,6 +124,7 @@ export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (
       layout={layout}
       onAdd={() => setPicking(true)}
       onLayout={(next) => onLayout(HOME_SCREEN, next)}
+      roomScreen={HOME_SCREEN}
       onRemove={(key) => setHomeEntities(homeEntities.filter((id) => id !== keyId(key)))}
       sections
       t={t}

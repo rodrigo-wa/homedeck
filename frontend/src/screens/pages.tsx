@@ -1,3 +1,4 @@
+import { inRoom } from "../personalize";
 import { PageIconButton } from "../components/RoomOptions";
 import { useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -23,7 +24,7 @@ export type PageRef = { kind: "collection"; id: CollectionPage } | { kind: "cust
 const PAGE_DOMAINS: Record<CollectionPage, string[]> = {
   scenes: ["scene"],
   media: ["media_player"],
-  security: ["alarm_control_panel", "camera", "lock", "binary_sensor"],
+  security: ["alarm_control_panel", "camera", "lock", "binary_sensor", "cover"],
   cameras: ["camera"],
 };
 const ADD_LABELS: Record<CollectionPage, TranslationKey> = { scenes: "addScenes", media: "addMedia", security: "addSecurity", cameras: "addCameras" };
@@ -109,12 +110,13 @@ function useCollection(props: ScreenProps, page: CollectionPage): PageContent {
             editing={editing}
             hiddenItems={hidden.map((key) => ({ key, label: everywhere.byId.get(keyId(key))?.name ?? keyId(key) }))}
             items={visible.map((key) => {
-              const entity = everywhere.byId.get(keyId(key))!;
+              const entity = inRoom(everywhere.byId.get(keyId(key))!, page, props.config.room_names?.[page]);
               return { key, label: entity.name, removal: nativeSet.has(entity.entity_id) ? "hide" : "remove", node: isCameras && open ? <CameraCard entity={entity} hass={hass} onOpen={open} t={t} whole /> : render(entity) };
             })}
             layout={layout}
             onAdd={() => setPicking(true)}
             onLayout={(next) => onLayout(page, next)}
+            roomScreen={page}
             onRemove={(key) => onLayout(page, { ...layout, added: added.filter((id) => id !== keyId(key)) })}
             sizable={sizable || isCameras}
             t={t}
@@ -161,12 +163,13 @@ function useCustomPage(props: ScreenProps, page: HomeDeckPageConfig): PageConten
             trayDevices={automatic}
             hiddenItems={hidden.map((key) => ({ key, label: byId.get(keyId(key))?.name ?? keyId(key) }))}
             items={visible.map((key) => {
-              const entity = byId.get(keyId(key))!;
+              const entity = inRoom(byId.get(keyId(key))!, screen, config.room_names?.[screen]);
               return { key, label: entity.name, removal: automatic ? "hide" : "remove", node: isCameras && open ? <CameraCard entity={entity} hass={props.hass} onOpen={open} t={t} whole /> : render(entity) };
             })}
             layout={layout}
             onAdd={() => setPicking(true)}
             onLayout={(next) => onLayout(screen, next)}
+            roomScreen={screen}
             onRemove={(key) => setIds(page.entity_ids.filter((id) => id !== keyId(key)))}
             sizable={sizable || isCameras}
             t={t}

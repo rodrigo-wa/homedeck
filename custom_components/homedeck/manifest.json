@@ -1,6 +1,9 @@
 {
   "domain": "homedeck",
   "name": "HomeDeck",
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@rodrigo-wa"
   ],
@@ -17,5 +20,5 @@
   "issue_tracker": "https://github.com/rodrigo-wa/homedeck/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.19.2"
+  "version": "0.19.3"
 }

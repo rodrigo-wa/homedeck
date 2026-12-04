@@ -8,6 +8,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .frontend import async_register_frontend, async_unregister_frontend
 from .license import async_start_refresh
+from .recap import async_start_recap
 from .storage import async_load_config
 from .websocket import async_register_websocket_commands
 
@@ -27,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_load_config(hass)
     await async_register_frontend(hass)
     entry.async_on_unload(async_start_refresh(hass))
+    entry.async_on_unload(async_start_recap(hass))
     return True
 
 

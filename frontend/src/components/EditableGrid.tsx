@@ -140,6 +140,8 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
   // A separator can start folded (Edit mode, its chevron); a tap on this device flips it from there.
   const startFolded = new Set(layout.sections_folded ?? []);
   const isFolded = (key: string) => startFolded.has(key) !== deviceFolded.includes(key);
+  // A separator can put its section beside the one before it (wide screens, up to three in a row).
+  const beside = new Set(layout.sections_beside ?? []);
   // List cards (Pro) live where separators do; without Pro they stay saved but are not shown.
   const lists: Record<string, HomeDeckEntityList> = sections && hass && plan.pro ? layout.lists ?? {} : {};
   const setList = (key: string, list: HomeDeckEntityList) => onLayout({ ...layout, lists: { ...(layout.lists ?? {}), [key]: list } });
@@ -166,7 +168,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     label: titles[key],
     removal: "remove",
     // Outside Edit mode a separator folds and unfolds what follows it (remembered on this device).
-    node: editing ? <SectionTitle folded={startFolded.has(key)} onFolded={(on) => onLayout({ ...layout, sections_folded: on ? [...startFolded, key] : [...startFolded].filter((item) => item !== key) })} onTitle={(title) => setTitle(key, title)} t={t} title={titles[key]} /> : <h2 className={`hd-section${isFolded(key) ? " hd-section--folded" : ""}`}><button aria-expanded={!isFolded(key)} className="hd-section__fold" onClick={() => setSectionFolded(key, !deviceFolded.includes(key))} type="button"><span>{titles[key]}</span><HDIcon name="chevron" size={15} /></button></h2>,
+    node: editing ? <SectionTitle beside={beside.has(key)} folded={startFolded.has(key)} onBeside={(on) => onLayout({ ...layout, sections_beside: on ? [...beside, key] : [...beside].filter((item) => item !== key) })} onFolded={(on) => onLayout({ ...layout, sections_folded: on ? [...startFolded, key] : [...startFolded].filter((item) => item !== key) })} onTitle={(title) => setTitle(key, title)} t={t} title={titles[key]} /> : <h2 className={`hd-section${isFolded(key) ? " hd-section--folded" : ""}`}><button aria-expanded={!isFolded(key)} className="hd-section__fold" onClick={() => setSectionFolded(key, !deviceFolded.includes(key))} type="button"><span>{titles[key]}</span><HDIcon name="chevron" size={15} /></button></h2>,
   })), ...Object.keys(lists).map((key): GridItem => ({
     key,
     label: lists[key].title,
@@ -432,17 +434,34 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     else blocks[blocks.length - 1].keys.push(key);
   }
 
+  // Sections marked "beside" join the row of the one before them (three at most); a row of one is
+  // drawn exactly as before, so screens without the option keep their usual page.
+  const rows: number[][] = [];
+  blocks.forEach((block, index) => {
+    const last = rows[rows.length - 1];
+    const lastShown = last && (blocks[last[0]].section || blocks[last[0]].keys.length > 0);
+    if (block.section && beside.has(block.section) && last && lastShown && last.length < 3) last.push(index);
+    else rows.push([index]);
+  });
+  const renderBlock = (index: number) => {
+    const block = blocks[index];
+    return <Fragment key={block.section ?? "start"}>
+      {block.section && renderItem(block.section, 0)}
+      {(block.keys.length > 0 || index === blocks.length - 1) && !(block.section && !editing && isFolded(block.section)) && <div className={gridFor(block.keys)} style={gridStyle}>
+        {block.keys.map(renderItem)}
+        {index === blocks.length - 1 && addTiles}
+      </div>}
+    </Fragment>;
+  };
+
   return <>
     {!sectioned
       ? <div className={gridFor(shown)} style={gridStyle} {...pointer}>{shown.map(renderItem)}{addTiles}</div>
       : <div className={`hd-sections ${editing ? "hd-sections--editing" : ""}`} {...pointer}>
-        {blocks.map((block, index) => <Fragment key={block.section ?? "start"}>
-          {block.section && renderItem(block.section, 0)}
-          {(block.keys.length > 0 || index === blocks.length - 1) && !(block.section && !editing && isFolded(block.section)) && <div className={gridFor(block.keys)} style={gridStyle}>
-            {block.keys.map(renderItem)}
-            {index === blocks.length - 1 && addTiles}
-          </div>}
-        </Fragment>)}
+        {rows.map((row) => row.length === 1 ? renderBlock(row[0])
+          : <div className={`hd-sections__row hd-sections__row--${row.length}`} key={`row:${blocks[row[0]].section ?? "start"}`}>
+            {row.map((index) => <div className="hd-sections__col" key={blocks[index].section ?? "start"}>{renderBlock(index)}</div>)}
+          </div>)}
       </div>}
     {editingEntity && hass && rootRef.current?.closest(".app-shell") && createPortal(<EntityEditSheet entityId={editingEntity} hass={hass} roomScreen={roomScreen} linkable={sizable && layout.wide.includes(`entity:${editingEntity}`)} onClose={() => setEditingEntity(null)} t={t} />, rootRef.current.closest(".app-shell")!)}
     {editingRoom && rootRef.current?.closest(".app-shell") && hass && createPortal(<RoomCardSheet hass={hass} linkable={layout.wide.includes(`room:${editingRoom}`)} onClose={() => setEditingRoom(null)} roomId={editingRoom} t={t} />, rootRef.current.closest(".app-shell")!)}
@@ -457,7 +476,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
 }
 
 /** A separator's title in edit mode: typed freely, saved when the field is left or Enter is pressed. */
-function SectionTitle({ folded, onFolded, onTitle, t, title }: { folded: boolean; onFolded: (folded: boolean) => void; onTitle: (title: string) => void; t: (key: TranslationKey) => string; title: string }) {
+function SectionTitle({ beside, folded, onBeside, onFolded, onTitle, t, title }: { beside: boolean; folded: boolean; onBeside: (beside: boolean) => void; onFolded: (folded: boolean) => void; onTitle: (title: string) => void; t: (key: TranslationKey) => string; title: string }) {
   const [draft, setDraft] = useState(title);
   useEffect(() => setDraft(title), [title]);
   const commit = () => { if (draft.trim() !== title) onTitle(draft); };
@@ -465,6 +484,7 @@ function SectionTitle({ folded, onFolded, onTitle, t, title }: { folded: boolean
     <HDIcon name="grip" size={16} />
     <input aria-label={t("sectionTitle")} className="hd-section__input" maxLength={60} onBlur={commit} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} placeholder={t("newSection")} value={draft} />
     <button aria-label={t("sectionStartFolded")} aria-pressed={folded} className={folded ? "hd-section__start hd-section__start--on" : "hd-section__start"} onClick={() => onFolded(!folded)} onPointerDown={(event) => event.stopPropagation()} title={t("sectionStartFolded")} type="button"><HDIcon name="chevron" size={14} /><span>{t("sectionStartFoldedShort")}</span></button>
+    <button aria-label={t("sectionBeside")} aria-pressed={beside} className={beside ? "hd-section__start hd-section__start--beside hd-section__start--on" : "hd-section__start hd-section__start--beside"} onClick={() => onBeside(!beside)} onPointerDown={(event) => event.stopPropagation()} title={t("sectionBeside")} type="button"><HDIcon name="layout" size={14} /><span>{t("sectionBesideShort")}</span></button>
   </div>;
 }
 

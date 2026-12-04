@@ -15,6 +15,7 @@ import { FocusLayout } from "./screens/layouts/FocusLayout";
 import { ListLayout } from "./screens/layouts/ListLayout";
 import { SidebarLayout, type NavLink } from "./screens/layouts/SidebarLayout";
 import { PhotoLayout } from "./screens/layouts/PhotoLayout";
+import { MobileLayout } from "./screens/layouts/MobileLayout";
 import { Screensaver } from "./components/Screensaver";
 import { pauseCameras } from "./cameraPause";
 import { DoorbellPopup, useDoorbell } from "./components/Doorbell";
@@ -38,6 +39,7 @@ import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { PlanGateScreen } from "./screens/PlanGateScreen";
 import { RoomScreen } from "./screens/RoomScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { Recap, RecapButton } from "./components/Recap";
 import type { ScreenProps } from "./screens/types";
 import type { HomeDeckEntityOptions, HomeDeckConfig, ScreenLayout } from "./types/config";
 import type { DiscoveryResponse } from "./types/discovery";
@@ -51,7 +53,7 @@ const IDLE_HOME_MS = 60_000;
 function onThisDevice(config: HomeDeckConfig, view: string, background: string, kids: string): HomeDeckConfig {
   const mode = VIEW_MODES.find((item) => item.id === view)?.id;
   const scene = KIDS_SCENES.find(([id]) => id === kids)?.[0];
-  const preset = /^(adaptive|fixed)_[a-z]+$/.test(background) ? (background as HomeDeckConfig["background"]["preset"]) : undefined;
+  const preset = /^((adaptive|fixed)_[a-z]+|live_sky)$/.test(background) ? (background as HomeDeckConfig["background"]["preset"]) : undefined;
   if (!mode && !scene && !preset) return config;
   return { ...config, ...(mode ? { view_mode: mode } : {}), ...(scene ? { kids_background: scene } : {}), ...(preset ? { background: { ...config.background, preset } } : {}) };
 }
@@ -69,6 +71,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   const [upsellReason, setUpsellReason] = useState<UpsellReason | null>(null);
   const [error, setError] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
   const [draft, setDraft] = useState<HomeDeckConfig | null>(null);
   const [editing, setEditing] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
@@ -454,7 +457,8 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   // The floor plan (Pro) is its own screen in every layout; the Sidebar layout shows it beside its menu.
   const planOpen = activePage === "plan" && !selectedRoom && Boolean(view.navigation.plan);
   let screen;
-  if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
+  if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
+  else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
   else if (mode === "sidebar") screen = <SidebarLayout {...screenProps} custom={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} customId={planOpen ? "plan" : undefined} links={links} onNavigate={navigate} onSelectRoom={openRoom} page={pageRef} roomId={selectedRoom?.id ?? null} />;
   else if (planOpen) screen = <FloorPlan {...screenProps} onOpenRoom={openRoom} />;
   else if (mode === "list") screen = <ListLayout {...screenProps} onSelectRoom={(roomId) => openRoom(roomId)} page={pageRef} roomId={selectedRoom?.id ?? null} />;
@@ -467,14 +471,16 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // A new page fades in (transitions on): the key changes with the page, not with the room inside it, which
   // animates its own content; the Sidebar layout animates its right side itself.
-  const pageKey = mode === "sidebar" || mode === "photo" ? mode : selectedRoom ? "rooms" : activePage;
+  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" ? mode : selectedRoom ? "rooms" : activePage;
   return withPlan(
     <DynamicShell config={view} data={visibleData} hass={hass} mode={mode} season={season}>
       <Fragment key={pageKey}>{screen}</Fragment>
-      {mode !== "sidebar" && mode !== "photo" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
+      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
       {!locked && <button aria-label={editing ? t("doneEditing") : t("editScreen")} aria-pressed={editing} className={editing ? "edit-fab edit-fab--on" : "edit-fab"} onClick={() => setEditing((current) => !current)} type="button">
         <HDIcon name={editing ? "check" : "pencil"} size={20} />
       </button>}
+      {view.home.recap_button !== false && !editing && <RecapButton language={language} onOpen={() => setRecapOpen(true)} />}
+      {recapOpen && <Recap config={view} hass={hass} language={language} onChoices={(recap) => void updateConfig((current) => ({ ...current, recap: { ...current.recap, ...recap } }))} onClose={() => setRecapOpen(false)} rooms={visibleData.rooms} />}
       <KeyBar active hass={hass} label={t("keyBar")} />
       <span hidden ref={probe} />
       {lockNote && <div className="hd-lock-note" role="status"><HDIcon name="lock" size={16} />{lockNote === "blocked" ? t("childLockBlocked") : childOn ? t("childLockHoldOff") : t("childLockHoldOn")}</div>}

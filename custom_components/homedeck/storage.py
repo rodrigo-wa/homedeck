@@ -41,7 +41,7 @@ _ALLOWED_BACKGROUNDS = {
     "fixed_lime",
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
-_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo"}
+_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
 _MAX_LAYOUTS = 300
@@ -228,12 +228,13 @@ def _normalize_card_link_names(value: Any) -> dict[str, dict[str, str]]:
 
 
 def _normalize_room_names(value: Any) -> dict[str, dict[str, str]]:
-    """A device's name in one room only: room screen ("room:…") to entity id to name."""
+    """A device's name on one screen only: a room ("room:…"), Home, a built-in page or one of the
+    person's pages ("page:…"), to entity id to name."""
     if not isinstance(value, dict):
         return {}
     result: dict[str, dict[str, str]] = {}
     for key, names in list(value.items())[:_MAX_LAYOUT_ITEMS]:
-        if not (isinstance(key, str) and key.startswith("room:") and len(key) <= _MAX_KEY_LENGTH and isinstance(names, dict)):
+        if not (isinstance(key, str) and (key.startswith(("room:", "page:")) or key in ("home", "media", "security", "cameras", "scenes")) and len(key) <= _MAX_KEY_LENGTH and isinstance(names, dict)):
             continue
         clean = {
             entity_id: name.strip()[:40]
@@ -503,6 +504,10 @@ def _normalize_layout(layout: dict[str, Any], folders: bool = True) -> dict[str,
         folded = [key for key in _unique_strings(layout.get("sections_folded")) if key in sections]
         if folded:
             clean["sections_folded"] = folded
+        # Separators whose section sits beside the one before it (wide screens; none by default).
+        beside = [key for key in _unique_strings(layout.get("sections_beside")) if key in sections]
+        if beside:
+            clean["sections_beside"] = beside
     lists = _normalize_lists(layout.get("lists"))
     if lists:
         clean["lists"] = lists
@@ -685,6 +690,16 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         config["room_sensors"] = value["room_sensors"]
     if isinstance(value.get("rooms_by_floor"), bool):
         config["rooms_by_floor"] = value["rooms_by_floor"]
+    # The Recap: entities added to or left out of its stats, and the sections hidden from it.
+    recap = value.get("recap")
+    if isinstance(recap, dict):
+        config["recap"] = {
+            "include": [item for item in _unique_strings(recap.get("include")) if _BADGE_ENTITY.match(item)][:1000],
+            "exclude": [item for item in _unique_strings(recap.get("exclude")) if _BADGE_ENTITY.match(item)][:1000],
+            "hidden": [item for item in _unique_strings(recap.get("hidden")) if re.match(r"^[a-z]{2,20}$", item)][:40],
+            # Pro: HomeDeck keeps a summary of each day after the recorder forgets it (on unless turned off).
+            "keep": recap.get("keep") is not False,
+        }
 
     dashboard = value.get("dashboard")
     if isinstance(dashboard, dict):
@@ -701,7 +716,7 @@ def normalize_config(value: Any) -> HomeDeckConfig:
 
     home = value.get("home")
     if isinstance(home, dict):
-        for key in ("show_clock", "show_weather", "show_presence", "ha_notifications", "assist_button"):
+        for key in ("show_clock", "show_weather", "show_presence", "ha_notifications", "assist_button", "recap_button"):
             if isinstance(home.get(key), bool):
                 config["home"][key] = home[key]
         # A sensor of the person's own for the home status (devices on), instead of the light count.
@@ -865,6 +880,10 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         for key in ("frame", "animations", "sparklines", "players", "sensor_since", "room_power", "shine"):
             if isinstance(cards.get(key), bool):
                 config["cards"][key] = cards[key]
+        # Text over the background and see-through cards: "shadow", "dark" or a "#rrggbb" color.
+        text_color = cards.get("text_color")
+        if isinstance(text_color, str) and (text_color in ("shadow", "dark") or re.fullmatch(r"#[0-9a-fA-F]{6}", text_color)):
+            config["cards"]["text_color"] = text_color.lower()
 
     widgets = value.get("widgets")
     if isinstance(widgets, dict):

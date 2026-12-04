@@ -19,11 +19,17 @@ export const themeSky = String.raw`
 .app-shell :is(.sk--dawn, .sk--dusk) .sk-stars { opacity: .35; height: 40%; }
 .app-shell :is(.sk-w--cloudy, .sk-w--rain, .sk-w--storm, .sk-w--snow, .sk-w--fog) .sk-stars { opacity: .15; }
 
-/* The sun: a warm disc with a wide glow, where Home Assistant says it is. */
-.app-shell .sk-sun { left: var(--sk-x); top: var(--sk-y); width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
-  background: radial-gradient(circle, #fffbe6 0 30%, #ffe08a 52%, rgba(255,200,90,0) 72%);
-  box-shadow: 0 0 120px 60px rgba(255,214,120,.35); animation: sk-pulse 8s ease-in-out infinite; }
-.app-shell :is(.sk--dawn, .sk--dusk) .sk-sun { background: radial-gradient(circle, #fff1c4 0 28%, #ffb35c 52%, rgba(255,120,80,0) 72%); box-shadow: 0 0 140px 80px rgba(255,140,90,.35); }
+/* The sun: a bright disc with a soft rim (::after) inside one continuous glow (::before) that starts at
+   the disc itself, so there is no dark ring between them; warmer and larger near the horizon. */
+.app-shell .sk-sun { left: var(--sk-x); top: var(--sk-y); width: 0; height: 0; animation: sk-pulse 8s ease-in-out infinite;
+  --sun-core: #fffffa; --sun-mid: #fff6d6; --sun-glow: 255,232,170; --sun-size: 92px; --sun-halo: 520px; }
+.app-shell .sk-sun::before, .app-shell .sk-sun::after { content: ""; position: absolute; left: 0; top: 0; border-radius: 50%; translate: -50% -50%; }
+.app-shell .sk-sun::before { width: var(--sun-halo); height: var(--sun-halo);
+  background: radial-gradient(circle closest-side, rgba(var(--sun-glow),.8) 0 15%, rgba(var(--sun-glow),.5) 21%, rgba(var(--sun-glow),.24) 34%, rgba(var(--sun-glow),.08) 58%, rgba(var(--sun-glow),.025) 78%, rgba(var(--sun-glow),0) 100%); }
+.app-shell .sk-sun::after { width: var(--sun-size); height: var(--sun-size);
+  background: radial-gradient(circle closest-side, var(--sun-core) 0 56%, var(--sun-mid) 76%, rgba(var(--sun-glow),.6) 90%, rgba(var(--sun-glow),0) 100%);
+  box-shadow: 0 0 28px 10px rgba(var(--sun-glow),.45); }
+.app-shell :is(.sk--dawn, .sk--dusk) .sk-sun { --sun-core: #fff8e6; --sun-mid: #ffdca6; --sun-glow: 255,165,105; --sun-size: 108px; --sun-halo: 640px; }
 .app-shell :is(.sk-w--cloudy, .sk-w--rain, .sk-w--storm, .sk-w--snow, .sk-w--fog) .sk-sun { opacity: .35; filter: blur(6px); }
 /* The moon, with a soft halo and two shadows for its seas. */
 .app-shell .sk-moon { left: 52%; top: 12%; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%;

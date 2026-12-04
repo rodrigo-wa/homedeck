@@ -226,6 +226,13 @@ export function cameraUsesPlayer(hass: HomeAssistant, entity: { entity_id: strin
   return entity.camera_mjpeg ? cameraIsWebRtcOnly(hass, entity.entity_id) : cameraStreamTypes(hass, entity.entity_id).then((types) => types.includes("web_rtc"));
 }
 
+/** The camera's details (the big view): Home Assistant's own player for every camera it can play, WebRTC
+ * or HLS, as Home Assistant's camera card does. MJPEG of an RTSP camera (Tapo, Reolink...) is often a
+ * stream of stills that stops after a few seconds. "Use MJPEG first" keeps MJPEG unless WebRTC is all there is. */
+export function cameraDetailsUsePlayer(hass: HomeAssistant, entity: { entity_id: string; camera_mjpeg?: boolean }): Promise<boolean> {
+  return entity.camera_mjpeg ? cameraIsWebRtcOnly(hass, entity.entity_id) : cameraStreamTypes(hass, entity.entity_id).then((types) => types.includes("web_rtc") || types.includes("hls"));
+}
+
 export function loadCameraPlayer(): Promise<boolean> {
   if (typeof customElements === "undefined") return Promise.resolve(false);
   if (customElements.get("ha-camera-stream")) return Promise.resolve(true);

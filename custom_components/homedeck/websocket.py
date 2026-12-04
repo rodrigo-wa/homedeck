@@ -33,6 +33,7 @@ from .license import (
     async_signed_key,
 )
 from .notices import SIGNAL_DISMISSED, async_dismiss, async_dismissed
+from .recap import async_catch_up, async_recap_days
 from .frontend import PLANS_DIR, PLANS_URL
 from .storage import async_load_config, async_save_config, normalize_config
 
@@ -332,6 +333,26 @@ async def websocket_floorplan_upload(
     connection.send_result(msg["id"], {"url": f"{PLANS_URL}/{name}"})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/recap/days",
+        vol.Optional("start"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+        vol.Optional("end"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+    }
+)
+@websocket_api.async_response
+async def websocket_recap_days(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """The Recap's kept days (Pro), and a catch-up in the background when yesterday is missing."""
+    result = await async_recap_days(hass, msg.get("start"), msg.get("end"))
+    if result["keeping"]:
+        hass.async_create_background_task(async_catch_up(hass), "homedeck recap catch up")
+    connection.send_result(msg["id"], result)
+
+
 def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register HomeDeck commands once per Home Assistant process."""
     domain_data = hass.data.setdefault(DOMAIN, {})
@@ -352,4 +373,5 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_notices_subscribe)
     websocket_api.async_register_command(hass, websocket_notices_dismiss)
     websocket_api.async_register_command(hass, websocket_floorplan_upload)
+    websocket_api.async_register_command(hass, websocket_recap_days)
     domain_data[_COMMANDS_REGISTERED] = True

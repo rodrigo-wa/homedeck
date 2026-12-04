@@ -20,7 +20,7 @@ import { HistoryChart } from "./HistoryChart";
 import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
-import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraUsesPlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
+import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
 interface EntityModalProps {
   entity: DiscoveredEntity;
@@ -414,7 +414,7 @@ function EntityName({ entity: opened, t }: { entity: DiscoveredEntity; t: (key: 
   return <div className="hd-detail__naming">
     <input aria-label={t("renameDevice")} autoFocus id="hd-detail-title" onFocus={(event) => event.currentTarget.select()} maxLength={MAX_NAME} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") save(); if (event.key === "Escape") { event.stopPropagation(); setDraft(null); } }} placeholder={onlyHere ? entity.name : original} value={draft} />
     <button aria-label={t("save")} onClick={save} type="button"><HDIcon name="check" size={16} /></button>
-    {screen && <label className="hd-detail__only-here"><input checked={onlyHere} className="st-switch" onChange={(event) => setOnlyHere(event.target.checked)} type="checkbox" /><span>{t("nameOnlyHere")}</span></label>}
+    {screen && <label className="hd-detail__only-here"><input checked={onlyHere} className="st-switch" onChange={(event) => setOnlyHere(event.target.checked)} type="checkbox" /><span>{t(screen.startsWith("room:") ? "nameOnlyHere" : "nameOnlyThisScreen")}</span></label>}
     {onlyHere ? <small>{t("nameElsewhere")}: {entity.name}</small> : entity.original_name && <small>{t("nameInHomeAssistant")}: {original}</small>}
   </div>;
 }
@@ -455,7 +455,7 @@ export function CameraLive({ entity, hass, t }: { entity: DiscoveredEntity; hass
   useEffect(() => {
     if (mode !== "probe") return;
     let cancelled = false;
-    void cameraUsesPlayer(hass, entity).then((only) => { if (cancelled) return; if (only) fallBack(); else setMode("mjpeg"); });
+    void cameraDetailsUsePlayer(hass, entity).then((only) => { if (cancelled) return; if (only) fallBack(); else setMode("mjpeg"); });
     return () => { cancelled = true; };
   }, [entity.entity_id, mode]);
   useEffect(() => { if (!stream && mode === "mjpeg") fallBack(); }, [stream, mode]);
@@ -480,8 +480,10 @@ export function CameraLive({ entity, hass, t }: { entity: DiscoveredEntity; hass
     : source && mode === "mjpeg" ? <MjpegImage alt={entity.name} onError={fallBack} src={source} />
     : source ? <img alt={entity.name} src={source} />
       : mode === "mjpeg" || mode === "probe" ? <span className="mini-spinner" /> : <p>{t("cameraOffline")}</p>;
+  // In the panel-wide view the picture is drawn there only: two players would open two streams, and many
+  // cameras (Tapo among them) serve only one or two at a time.
   return <div className="hd-camera" ref={frame}>
-    {picture}
+    {!full && picture}
     {(source || live) && <button aria-label={t("fullScreen")} className="hd-camera__full" onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : enter())} type="button"><HDIcon name="expand" size={18} /></button>}
     {full && shell && createPortal(<div className="hd-camera hd-camera--full" onClick={() => setFull(false)} role="dialog" aria-label={entity.name}>
       {picture}

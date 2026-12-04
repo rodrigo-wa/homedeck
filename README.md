@@ -22,13 +22,45 @@ someone suggests them.
 
 ## A look inside
 
-### Five layouts, one home
+### Recap: your home's year (new)
+
+A glowing button opens the story of your home's year in animated slides: hours of light and the
+most used light, the busiest hour, energy against last year and what the sun made, the hottest and
+coldest day, automation runs, doors, music and who left home the most. Then it becomes a dashboard
+to follow the whole year: an activity map by weekday and hour, events per day, energy month by
+month, rankings and records. It counts what HomeDeck shows, and **Customize** hides sections or
+adds and leaves out anything. Home Assistant keeps detailed history for 10 days by default; with
+Pro, HomeDeck keeps a small summary of each day so the Recap stays complete, year after year.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/recap.jpg" alt="Recap dashboard with the year's numbers, activity map, events per day and energy by month"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/recap-lights.jpg" alt="Recap slide: hours of light and the most used light" width="30%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/recap-energy.jpg" alt="Recap slide: energy used, compared with last year, by month" width="30%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/recap-music.jpg" alt="Recap slide: hours of music and the most played song" width="30%"></p>
+
+### Live sky
+
+A background that follows the sun and the weather over your home: dawn, day, dusk and night with
+the moon and stars, clouds, rain, snow, fog and storms.
+
+| Dusk | Day |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky.jpg" alt="Live sky at dusk with pink clouds over the room cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky-day.jpg" alt="Live sky on a sunny day with the sun over the cards"> |
+
+### Seven layouts, one home
 
 | Grid | Sidebar |
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/grid.jpg" alt="Grid layout"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sidebar.jpg" alt="Sidebar layout"> |
 | **List** | **Focus** |
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/list.jpg" alt="List layout"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/focus.jpg" alt="Focus layout"> |
+| **Photo** | **Floor plan** |
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/photo.jpg" alt="Photo layout: a photo of the room beside its cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan.jpg" alt="Floor plan page with rooms lit up and devices in place"> |
+
+### Made for the phone (new)
+
+The Mobile layout: a big clock and a greeting, your rooms as bubbles that glow while a light is on,
+"Now" with what is on in the house (tap to turn it off, hold to open it) and the tabs on a floating
+island at your thumb. A room opens over Home: drag it down to close it, or sideways for the next one.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/mobile-home.jpg" alt="Mobile layout: big clock, room bubbles and what is on now" width="30%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/mobile-room.jpg" alt="Mobile layout: a room opened as a sheet over Home" width="30%"></p>
 
 ### Kids layout
 
@@ -75,6 +107,8 @@ Easter, Valentine's Day, Carnival, Thanksgiving and your own dates too.
 | Sensor charts | Plants and readings |
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sensor-charts.jpg" alt="Sensor cards with 24-hour charts"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plants.jpg" alt="Plant card with soil moisture, temperature, light and fertility"> |
+| **Media player** | **Vehicle card** |
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/player.jpg" alt="Full media player with artwork, progress and volume"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/vehicle.jpg" alt="Electric vehicle card with battery, range and charging"> |
 | **Calendar and reminders** | **Forecast** |
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/calendar.jpg" alt="Full-screen month calendar with today's agenda"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/forecast.jpg" alt="Forecast with the next hours and 7 days"> |
 
@@ -82,7 +116,7 @@ Easter, Valentine's Day, Carnival, Thanksgiving and your own dates too.
 
 <p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/screensaver.jpg" alt="Screensaver clock with today's events and reminders" width="62%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/phone.jpg" alt="HomeDeck on a phone" width="17%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/phone-list.jpg" alt="List layout on a phone" width="17%"></p>
 
-### HomeDeck Desktop: on your Mac and PC (new)
+### HomeDeck Desktop: on your Mac and PC
 
 An app for **macOS and Windows** that keeps HomeDeck in the menu bar or the system tray. One
 click on the icon, or <kbd>⌥⌘H</kbd> / <kbd>Ctrl+Alt+H</kbd>, opens your home in a compact or
@@ -120,8 +154,13 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 
 ## What you get
 
-- **Five layouts:** Grid, Sidebar, List, Focus and Kids. Every screen, including Media,
-  Security, Scenes and your own pages, follows the one you pick, and each tablet can have its own.
+- **Seven layouts:** Grid, Sidebar, List, Focus, Kids, Photo and Mobile. Every screen, including
+  Media, Security, Scenes and your own pages, follows the one you pick, and each tablet or phone can
+  have its own.
+- **Recap:** the story of your home's year in animated slides, and a dashboard of its history with
+  an activity map, energy by month, rankings and records, from Home Assistant's own history.
+- **Live sky** background, a **floor plan** of your home drawn from Home Assistant's floors and
+  areas, a **vehicle card** for EVs and cars, and **list and folder cards** to group devices.
 - **Bring your dashboard:** import a Home Assistant dashboard you already have, during setup or
   later. Each tab becomes a HomeDeck screen with the same devices in the same order, and the rooms
   can show only what's in it.
@@ -170,13 +209,17 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 - **Spotify player** (with a default speaker per device), a screensaver with today's events and reminders, scene strip,
   and, for a wall tablet, options to hide the Home Assistant sidebar, lock editing, a child lock for
   the cards you choose and keep the screen on (automatic on an Echo Show).
-- **English, Portuguese, Spanish, German and Polish**, following Home Assistant's language.
+- **Text color** for see-through cards on light backgrounds, an **Assist button** and **Home
+  Assistant notifications** in the header, and **sections side by side** in Edit mode.
+- **English, Portuguese, Spanish, German, Polish, French, Italian, Dutch, Swedish and Turkish**,
+  following Home Assistant's language.
 
 ## Plans
 
 - **Free:** up to 4 rooms and 10 controllable devices (lights, switches, fans, covers,
   climate, media and locks). Sensors and scenes don't count. Grid and List layouts.
-- **Pro:** unlimited rooms and devices, all five layouts (the Kids layout included), double and large cards, your own pages,
+- **Pro:** unlimited rooms and devices, all seven layouts (Kids, Photo and Mobile included), the
+  Recap's memory of every day, Live sky, the floor plan, the vehicle card, text color, double and large cards, your own pages,
   the energy card, animations, sensor charts on cards, the doorbell pop-up, special dates, the full media player, the small sensor size,
   camera pages and big camera sizes, devices inside cards, visibility rules, who can see, the waste
   collection card, the screensaver with
@@ -192,8 +235,11 @@ on the dashboard; nothing is deleted, and everything comes back with Pro.
 
 ## Privacy
 
-HomeDeck stores only interface choices, in `.storage/homedeck.config`. States, history,
-cameras, passwords and tokens are never saved. The dashboard talks only to your Home
+HomeDeck stores only interface choices, in `.storage/homedeck.config`. States, cameras,
+passwords and tokens are never saved. With Pro, the Recap keeps a small summary of each day (how
+long each device was on, how many times it switched on, songs played, automation runs) in
+`.storage/homedeck_recap_<year>`, inside Home Assistant; it can be turned off in Settings → Home →
+Recap. The dashboard talks only to your Home
 Assistant, plus the license server at `homedeck.pro` when you buy or renew Pro, and
 Open-Meteo when no weather service is available.
 

@@ -675,6 +675,8 @@ export const themeExtras = String.raw`
 .app-shell .hd-spark figcaption i { font-style: normal; }
 .app-shell .hd-spark__hover b { color: var(--ink); }
 .app-shell .hd-camera { position: relative; }
+/* Which way the camera is shown (HA player, MJPEG or stills), small in the corner: helps support. */
+.app-shell .hd-camera__mode { position: absolute; left: calc(var(--u)*1); bottom: calc(var(--u)*1); max-width: calc(100% - var(--u)*8); padding: calc(var(--u)*.5) calc(var(--u)*1); border-radius: 99px; background: rgba(0,0,0,.55); color: rgba(255,255,255,.88); font: 600 calc(var(--u)*1.35)/1.2 var(--f-body); pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-shell .hd-camera__full { position: absolute; right: calc(var(--u)*1); bottom: calc(var(--u)*1); width: calc(var(--u)*4.4); height: calc(var(--u)*4.4); display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
 .app-shell .hd-camera:fullscreen, .app-shell .hd-camera--full { position: fixed; inset: 0; z-index: 400; width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; display: grid; place-items: center; margin: 0; border-radius: 0; background: #000; }
 .app-shell .hd-camera:fullscreen img, .app-shell .hd-camera--full img { width: 100%; height: 100%; max-height: none; object-fit: contain; border-radius: 0; }

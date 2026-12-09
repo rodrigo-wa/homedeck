@@ -117,6 +117,9 @@ export const themeMobile = String.raw`
 .app-shell .mb-tab--on span { max-width: 150px; margin-left: 8px; opacity: 1; }
 
 /* ---------- A room as a sheet over Home ---------- */
+/* A details sheet or window opens inside the stage (it has a transform), under the island: while one is
+   open the island and the compact bar step aside, so nothing covers it. */
+.app-shell.view-mobile:has(.hd-sheet-backdrop, .hd-player, .weather-modal, .entity-modal) :is(.mb-island, .mb-bar) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; }
 .app-shell .mb-sheet { position: fixed; inset: 0; z-index: 40; }
 .app-shell .mb-sheet__scrim { position: absolute; inset: 0; background: rgba(4,3,8,.3); transition: opacity .26s ease; }
 .app-shell .mb-sheet__card {

@@ -81,7 +81,8 @@ def discover_home(hass: HomeAssistant) -> dict[str, Any]:
         room_entities[area_id].append(
             _entity_payload(state, registry_entry, area_id, device)
         )
-        if device is not None:
+        # Points, to-do lists and calendars only show where someone adds them: they don't make a room bigger.
+        if device is not None and domain not in ("counter", "input_number", "todo", "calendar", "person"):
             room_devices[area_id].add(device.id)
 
     rooms: list[dict[str, Any]] = []

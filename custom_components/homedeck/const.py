@@ -4,7 +4,7 @@ from typing import Final
 
 DOMAIN: Final = "homedeck"
 NAME: Final = "HomeDeck"
-VERSION: Final = "0.19.3"
+VERSION: Final = "0.19.4"
 
 PANEL_URL: Final = "/homedeck_static"
 PANEL_PATH: Final = "homedeck"
@@ -18,22 +18,29 @@ SUPPORTED_DOMAINS: Final = {
     "automation",
     "binary_sensor",
     "button",
+    "calendar",
     "camera",
     "climate",
+    # Family cards (points, to-do lists): only where the person adds them, like automations.
+    "counter",
     "cover",
     "fan",
     "input_boolean",
     "input_button",
+    "input_number",
     "input_select",
     "light",
     "lock",
     "media_player",
+    # People: only where someone adds them (a person card).
+    "person",
     "plant",
     "scene",
     "script",
     "select",
     "sensor",
     "switch",
+    "todo",
     "vacuum",
 }
 

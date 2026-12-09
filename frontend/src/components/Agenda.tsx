@@ -17,8 +17,8 @@ const PALETTE = ["#ff7a59", "#4fa3ff", "#38c793", "#b38cff", "#ffc24d", "#ff5c8a
 const EVENTS_TTL = 5 * 60 * 1000;
 const TODAY_REFRESH = 10 * 60 * 1000;
 
-interface Calendar { id: string; name: string; color: string }
-interface CalendarEvent { calendar: string; title: string; start: Date; end: Date; allDay: boolean; location: string; description: string }
+export interface Calendar { id: string; name: string; color: string }
+export interface CalendarEvent { calendar: string; title: string; start: Date; end: Date; allDay: boolean; location: string; description: string }
 interface RawEvent { summary?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; location?: string; description?: string }
 interface TodoItem { uid: string; summary: string; status: string; due?: string; description?: string }
 interface DueItem extends TodoItem { late: boolean; when: string; noDate: boolean; sort: number }
@@ -48,7 +48,7 @@ const onDay = (event: CalendarEvent, day: Date) => {
 
 const eventCache = new Map<string, { at: number; events: Promise<CalendarEvent[]> }>();
 
-function fetchEvents(hass: HomeAssistant, calendars: Calendar[], start: Date, end: Date): Promise<CalendarEvent[]> {
+export function fetchEvents(hass: HomeAssistant, calendars: Calendar[], start: Date, end: Date): Promise<CalendarEvent[]> {
   const key = `${calendars.map((calendar) => calendar.id).join(",")}|${start.toISOString()}|${end.toISOString()}`;
   const cached = eventCache.get(key);
   if (cached && Date.now() - cached.at < EVENTS_TTL) return cached.events;
@@ -83,7 +83,7 @@ const haColor = (value: unknown): string | undefined => {
   return /^#[0-9a-f]{3,8}$/i.test(color) || /^(rgb|hsl)a?\(/i.test(color) ? color : undefined;
 };
 /** A calendar without a color of its own keeps the same one, whatever other calendars come and go. */
-const fallbackColor = (id: string) => {
+export const fallbackColor = (id: string) => {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PALETTE[hash % PALETTE.length];
@@ -93,7 +93,7 @@ type RegistryEntry = { options?: { calendar?: { color?: unknown } } } | null;
 const colorCache = new Map<string, Promise<Record<string, string>>>();
 
 /** The colors chosen in Home Assistant for these calendars (read once per set of calendars). */
-function calendarColors(hass: HomeAssistant, ids: string[]): Promise<Record<string, string>> {
+export function calendarColors(hass: HomeAssistant, ids: string[]): Promise<Record<string, string>> {
   const key = ids.join(",");
   const cached = colorCache.get(key);
   if (cached) return cached;

@@ -233,18 +233,32 @@ export function cameraDetailsUsePlayer(hass: HomeAssistant, entity: { entity_id:
   return entity.camera_mjpeg ? cameraIsWebRtcOnly(hass, entity.entity_id) : cameraStreamTypes(hass, entity.entity_id).then((types) => types.includes("web_rtc") || types.includes("hls"));
 }
 
-export function loadCameraPlayer(): Promise<boolean> {
+/** Brings in Home Assistant's camera player. The frontend loads it only when a live picture card is
+ * actually drawn, so one is created with a real camera, given hass and put out of sight in the page
+ * until the player is defined (creating it without drawing it no longer loads the player). */
+export function loadCameraPlayer(hass?: HomeAssistant, entityId?: string): Promise<boolean> {
   if (typeof customElements === "undefined") return Promise.resolve(false);
   if (customElements.get("ha-camera-stream")) return Promise.resolve(true);
   cameraPlayer ??= (async () => {
+    let holder: HTMLDivElement | null = null;
     try {
-      const helpers = await (window as unknown as { loadCardHelpers?: () => Promise<{ createCardElement: (config: object) => unknown }> }).loadCardHelpers?.();
-      helpers?.createCardElement({ type: "picture-entity", entity: "camera.homedeck", camera_view: "live" });
+      const helpers = await (window as unknown as { loadCardHelpers?: () => Promise<{ createCardElement: (config: object) => HTMLElement & { hass?: unknown } }> }).loadCardHelpers?.();
+      const camera = entityId ?? Object.keys(hass?.states ?? {}).find((id) => id.startsWith("camera.")) ?? "camera.homedeck";
+      const card = helpers?.createCardElement({ type: "picture-entity", entity: camera, camera_view: "live", show_name: false, show_state: false });
+      if (card) {
+        if (hass) card.hass = hass;
+        holder = document.createElement("div");
+        holder.setAttribute("aria-hidden", "true");
+        holder.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none;";
+        holder.appendChild(card);
+        document.body.appendChild(holder);
+      }
     } catch { /* the wait below decides */ }
     const defined = await Promise.race([
       customElements.whenDefined("ha-camera-stream").then(() => true),
-      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 6000)),
+      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 8000)),
     ]);
+    holder?.remove();
     if (!defined) cameraPlayer = null;
     return defined;
   })();

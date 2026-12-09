@@ -40,6 +40,7 @@ import { PlanGateScreen } from "./screens/PlanGateScreen";
 import { RoomScreen } from "./screens/RoomScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Recap, RecapButton } from "./components/Recap";
+import { ADDED_ONLY_DOMAINS } from "./components/FamilyCards";
 import type { ScreenProps } from "./screens/types";
 import type { HomeDeckEntityOptions, HomeDeckConfig, ScreenLayout } from "./types/config";
 import type { DiscoveryResponse } from "./types/discovery";
@@ -87,7 +88,15 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   // Nicknames and room options apply to every screen through the discovery data, and "Who can see" (Pro) too.
   const named = useMemo(() => (rawData ? personalize(rawData, config?.names, config?.rooms, config?.entity_options, config?.ha_icons, config?.layouts, config?.ha_room_icons) : null), [rawData, config?.names, config?.rooms, config?.entity_options, config?.ha_icons, config?.layouts, config?.ha_room_icons]);
   const hiddenFor = pro ? config?.hidden_for : undefined;
-  const data = useMemo(() => (named ? applyAudience(named, hiddenFor, hass.user, editing) : null), [named, hiddenFor, hass.user?.id, hass.user?.is_admin, editing]);
+  // Areas with nothing but points, to-do lists or calendars (the family cards) never become rooms: they
+  // only feed the picker, so the panel, its plan limits and Settings stay as they were.
+  const familyOnly = (room: DiscoveryResponse["rooms"][number]) => room.entities.length > 0 && room.entities.every((entity) => ADDED_ONLY_DOMAINS.has(entity.domain));
+  const data = useMemo(() => {
+    if (!named) return null;
+    const audience = applyAudience(named, hiddenFor, hass.user, editing);
+    return audience.rooms.some(familyOnly) ? { ...audience, rooms: audience.rooms.filter((room) => !familyOnly(room)) } : audience;
+  }, [named, hiddenFor, hass.user?.id, hass.user?.is_admin, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const familyRooms = useMemo(() => (named ? applyAudience(named, hiddenFor, hass.user, editing).rooms.filter(familyOnly) : []), [named, hiddenFor, hass.user?.id, hass.user?.is_admin, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     setError(false);
@@ -328,7 +337,9 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     const selected = panelRoomIds(view, data.rooms, pro).map((roomId) => byId.get(roomId)).filter((room): room is DiscoveryResponse["rooms"][number] => Boolean(room));
     // Automations are never a room's own cards: they show only where they are added (Edit → Add devices),
     // so the rooms look as before for everyone with automations in an area.
-    const rooms = restrictRooms(selected, allowed).map((room) => (room.entities.some((entity) => entity.domain === "automation") ? { ...room, entities: room.entities.filter((entity) => entity.domain !== "automation") } : room));
+    // Points, to-do lists and calendars too (the family cards): they show where someone adds them.
+    const onlyAdded = (entity: { domain: string }) => entity.domain === "automation" || ADDED_ONLY_DOMAINS.has(entity.domain);
+    const rooms = restrictRooms(selected, allowed).map((room) => (room.entities.some(onlyAdded) ? { ...room, entities: room.entities.filter((entity) => !onlyAdded(entity)) } : room));
     return {
       ...data,
       rooms,
@@ -422,7 +433,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   const screenProps: ScreenProps = {
     allRooms: restrictRooms(data.rooms, allowed),
-    catalogRooms: data.rooms,
+    catalogRooms: familyRooms.length ? [...data.rooms, ...familyRooms] : data.rooms,
     config: view,
     data: visibleData,
     editing,

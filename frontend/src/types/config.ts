@@ -367,6 +367,8 @@ export interface HomeDeckEntityOptions {
   alarm_buttons?: boolean;
   /** Cameras: MJPEG first, even when the camera offers WebRTC. */
   camera_mjpeg?: boolean;
+  /** Family cards: the points goal, the counter tasks add points to (and how many each), the days a calendar shows. */
+  family?: { goal?: number; points?: string; each?: number; days?: number };
 }
 
 /** A tap that dismisses the notice until it changes, turns its entity off or runs a script, button, automation or scene. */

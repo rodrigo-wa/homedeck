@@ -20,6 +20,7 @@ import { HistoryChart } from "./HistoryChart";
 import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
+import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows } from "./FamilyCards";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
 interface EntityModalProps {
@@ -237,6 +238,7 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
         {domain === "fan" && typeof attrs.percentage === "number" && <Slider label={t("fanSpeed")} off={state?.state !== "on"} onCommit={(value) => void call("fan", "set_percentage", { percentage: value })} value={num(attrs.percentage, 0)} />}
 
         {domain === "camera" && <CameraLive entity={entity} hass={hass} t={t} />}
+        {FAMILY_DOMAINS.has(domain) && <FamilyDetails entity={entity} hass={hass} language={language} />}
 
         {domain === "vacuum" && (() => {
           const actions = vacuumActions(hass, state, t);
@@ -319,6 +321,7 @@ function DeviceOptions({ entity: opened, hass, state, t }: { entity: DiscoveredE
     {entity.domain === "cover" && <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("coverControl")}</b><small>{t("coverControlDescription")}</small></span><HDSegmented ariaLabel={t("coverControl")} onChange={(value) => customize.setEntity(entity.entity_id, { cover_control: value === "both" ? undefined : value as "buttons" | "slider" })} options={[{ value: "both", label: t("coverControlBoth") }, { value: "buttons", label: t("coverControlButtons") }, { value: "slider", label: t("coverControlSlider") }]} value={entity.cover_control ?? "both"} /></div>}
     {entity.domain === "cover" && ([["cover_no_tap", "coverNoTap", "coverNoTapDescription"], ["cover_swap_buttons", "coverSwapButtons", "coverSwapButtonsDescription"], ["cover_invert_position", "coverInvertPosition", "coverInvertPositionDescription"], ["cover_invert_state", "coverInvertState", "coverInvertStateDescription"], ["cover_side_buttons", "coverSideButtons", "coverSideButtonsDescription"], ["cover_no_highlight", "coverNoHighlight", "coverNoHighlightDescription"], ["cover_no_status", "coverNoStatus", "coverNoStatusDescription"]] as const).map(([flag, label, description]) => <label className="hd-detail__confirm" key={flag}><span><b>{t(label)}</b><small>{t(description)}</small></span><input checked={Boolean(entity[flag])} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { [flag]: event.target.checked })} type="checkbox" /></label>)}
     {entity.domain === "alarm_control_panel" && <label className="hd-detail__confirm"><span><b>{t("alarmButtons")}</b><small>{t("alarmButtonsDescription")}</small></span><input checked={Boolean(entity.alarm_buttons)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { alarm_buttons: event.target.checked })} type="checkbox" /></label>}
+    <FamilyOptionsRows entity={entity} hass={hass} language={languageOf(hass)} />
     {entity.domain === "camera" && <label className="hd-detail__confirm"><span><b>{t("cameraMjpeg")}</b><small>{t("cameraMjpegDescription")}</small></span><input checked={Boolean(entity.camera_mjpeg)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { camera_mjpeg: event.target.checked })} type="checkbox" /></label>}
     {isSecurityKind(entity, state)
       ? <label className="hd-detail__confirm"><span><b>{t("securityItem")}</b><small>{t("securityItemDescription")}</small></span><input checked={!entity.not_security} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { not_security: !event.target.checked })} type="checkbox" /></label>
@@ -451,15 +454,31 @@ export function CameraLive({ entity, hass, t }: { entity: DiscoveredEntity; hass
     return () => window.clearInterval(timer);
   }, [mode]);
   const stream = cameraStream(state);
-  const fallBack = () => { void loadCameraPlayer().then((ready) => setMode(ready ? "player" : "still")); };
+  // The order: Home Assistant's player (when the camera offers WebRTC or HLS), else MJPEG, else stills.
+  // A step that fails goes to the next; MJPEG gets one retry first, since some cameras (Tapo) take a
+  // moment to free the stream the card behind was using.
+  const tried = useRef({ player: false, mjpeg: false, retried: false });
+  const next = (from: "player" | "mjpeg") => {
+    if (from === "player" && !tried.current.mjpeg && stream) { tried.current.mjpeg = true; setMode("mjpeg"); return; }
+    if (from === "mjpeg" && !tried.current.retried) { tried.current.retried = true; setMode("probe"); window.setTimeout(() => setMode("mjpeg"), 1500); return; }
+    if (from === "mjpeg" && !tried.current.player) { tried.current.player = true; void loadCameraPlayer(hass, entity.entity_id).then((ready) => setMode(ready ? "player" : "still")); return; }
+    setMode("still");
+  };
+  const fallBack = () => next("mjpeg");
   useEffect(() => {
-    if (mode !== "probe") return;
+    if (mode !== "probe" || tried.current.player || tried.current.mjpeg) return;
     let cancelled = false;
-    void cameraDetailsUsePlayer(hass, entity).then((only) => { if (cancelled) return; if (only) fallBack(); else setMode("mjpeg"); });
+    // A short wait first, so the stream of the card behind (paused below) is closed before this one opens.
+    const wait = new Promise((resolve) => window.setTimeout(resolve, 700));
+    void Promise.all([cameraDetailsUsePlayer(hass, entity), wait]).then(([usePlayer]) => {
+      if (cancelled) return;
+      if (usePlayer) { tried.current.player = true; void loadCameraPlayer(hass, entity.entity_id).then((ready) => { if (!cancelled) { if (ready) setMode("player"); else next("player"); } }); }
+      else { tried.current.mjpeg = true; setMode("mjpeg"); }
+    });
     return () => { cancelled = true; };
   }, [entity.entity_id, mode]);
-  useEffect(() => { if (!stream && mode === "mjpeg") fallBack(); }, [stream, mode]);
-  const source = mode === "still" ? cameraSnapshot(state, tick) : mode === "mjpeg" ? stream : null;
+  useEffect(() => { if (!stream && mode === "mjpeg") next("mjpeg"); }, [stream, mode]);
+  const source = mode === "still" || mode === "probe" ? cameraSnapshot(state, tick) : mode === "mjpeg" ? stream : null;
   const frame = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   // The browser's full screen when it allows it (not in every webview); otherwise the picture covers
@@ -482,8 +501,10 @@ export function CameraLive({ entity, hass, t }: { entity: DiscoveredEntity; hass
       : mode === "mjpeg" || mode === "probe" ? <span className="mini-spinner" /> : <p>{t("cameraOffline")}</p>;
   // In the panel-wide view the picture is drawn there only: two players would open two streams, and many
   // cameras (Tapo among them) serve only one or two at a time.
+  const modeLabel = mode === "player" ? t("cameraModePlayer") : mode === "mjpeg" ? t("cameraModeMjpeg") : mode === "still" ? t("cameraModeStill") : "";
   return <div className="hd-camera" ref={frame}>
     {!full && picture}
+    {modeLabel && <span className="hd-camera__mode">{modeLabel}</span>}
     {(source || live) && <button aria-label={t("fullScreen")} className="hd-camera__full" onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : enter())} type="button"><HDIcon name="expand" size={18} /></button>}
     {full && shell && createPortal(<div className="hd-camera hd-camera--full" onClick={() => setFull(false)} role="dialog" aria-label={entity.name}>
       {picture}
@@ -516,4 +537,9 @@ function PlayerOptions({ entity, hass, t }: { entity: DiscoveredEntity; hass: Ho
       <HDSelect ariaLabel={t("playerAddButton")} onChange={(id) => { if (id && !buttons.includes(id)) setButtons([...buttons, id]); }} options={[{ value: "", label: t("playerAddButton") }, ...Object.values(hass.states).filter((item) => BUTTON_DOMAINS.test(item.entity_id) && item.entity_id !== entity.entity_id && !buttons.includes(item.entity_id)).map((item) => ({ value: item.entity_id, label: String(item.attributes.friendly_name ?? item.entity_id) })).sort((a, b) => a.label.localeCompare(b.label))]} value="" />
     </div>
   </>;
+}
+
+/** The panel's language, for parts that only get hass. */
+function languageOf(hass: HomeAssistant): string | undefined {
+  return hass.locale?.language ?? hass.language;
 }

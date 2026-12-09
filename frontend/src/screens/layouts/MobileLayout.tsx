@@ -66,6 +66,8 @@ const TOGGLES = new Set(["light", "switch", "fan", "input_boolean"]);
 
 /** What is on in the house right now: lights, switches and fans on, media playing, heating or cooling,
  * a vacuum at work, and doors, gates and locks that need attention. */
+const NOW_QUIET = new Set(["motion", "occupancy", "presence", "vibration"]);
+
 function activeNow(hass: HomeAssistant, rooms: Room[]): DiscoveredEntity[] {
   const seen = new Set<string>();
   const found: Array<{ entity: DiscoveredEntity; rank: number }> = [];
@@ -74,7 +76,9 @@ function activeNow(hass: HomeAssistant, rooms: Room[]): DiscoveredEntity[] {
     const state = hass.states[entity.entity_id];
     if (!state) continue;
     let rank = -1;
-    if (isSecurityAlert(state, entity)) rank = 0;
+    // Alerts are what needs a look (a door open, a lock unlocked, smoke): not motion or presence (someone
+    // in bed is not an alarm), and not a sensor left out of Security.
+    if (isSecurityAlert(state, entity) && !entity.not_security && !NOW_QUIET.has(String(state.attributes.device_class ?? ""))) rank = 0;
     else if (entity.domain === "media_player" && state.state === "playing") rank = 1;
     else if (entity.domain === "climate" && ["heating", "cooling", "drying"].includes(String(state.attributes.hvac_action ?? ""))) rank = 2;
     else if (entity.domain === "vacuum" && VACUUM_BUSY.has(state.state)) rank = 2;
@@ -96,6 +100,8 @@ export function MobileLayout(props: MobileLayoutProps) {
   const { activePage, allRooms, config, data, editing, hass, language, links, onGo, page, plan, roomId, t } = props;
   const [modalEntity, setModalEntity] = useState<DiscoveredEntity | null>(null);
   const roomList = useSidebarRoomList(props);
+  // The bubbles are the only way into a room here: if every room card is hidden on Home, they show them all.
+  const bubbleRooms = roomList.rooms.length > 0 ? roomList.rooms : props.data.rooms;
   const { roomName } = useMemo(() => entityIndex(allRooms), [allRooms]);
   const room = activePage === "rooms" && roomId ? roomList.rooms.find((item) => item.id === roomId) ?? data.rooms.find((item) => item.id === roomId) : undefined;
   const current = plan ? "plan" : page ? pageId(page) : "home";
@@ -150,8 +156,8 @@ export function MobileLayout(props: MobileLayoutProps) {
         <h1>{title}</h1>
       </header>}
 
-      {!editing && roomList.rooms.length > 0 && <nav aria-label={t("roomsPage")} className="mb-bubbles">
-        {roomList.rooms.map((item, index) => {
+      {!editing && bubbleRooms.length > 0 && <nav aria-label={t("roomsPage")} className="mb-bubbles">
+        {bubbleRooms.map((item, index) => {
           const { lights, on } = roomLights(hass, item);
           const lit = on.length > 0;
           return <button className={`mb-bubble${lit ? " mb-bubble--lit" : ""}${room?.id === item.id ? " mb-bubble--open" : ""}`} key={item.id} onClick={() => go("rooms", item.id)} style={{ "--i": index } as CSSProperties} type="button">
@@ -174,7 +180,7 @@ export function MobileLayout(props: MobileLayoutProps) {
       })}
     </nav>}
 
-    {room && <RoomSheet editButton={editButton} onClose={() => onGo("home")} onLongPress={setModalEntity} onRoom={(id) => go("rooms", id)} props={props} room={room} rooms={roomList.rooms} />}
+    {room && <RoomSheet editButton={editButton} onClose={() => onGo("home")} onLongPress={setModalEntity} onRoom={(id) => go("rooms", id)} props={props} room={room} rooms={bubbleRooms} />}
     {modalEntity && <EntityModal entity={modalEntity} hass={hass} language={language} onClose={() => setModalEntity(null)} roomName={roomName(modalEntity)} t={t} />}
   </main>;
 }

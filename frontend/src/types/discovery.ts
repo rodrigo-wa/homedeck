@@ -17,6 +17,8 @@ export interface DiscoveredEntity {
   /** Does nothing while the child lock is on (on the devices that use it). */
   child_lock?: boolean;
   highlight_entity?: string;
+  /** Family cards: the points goal, the counter tasks add points to (and how many each), the days a calendar shows. */
+  family?: { goal?: number; points?: string; each?: number; days?: number };
   player_window?: boolean;
   player_volume_bar?: boolean;
   pill_style?: "icon" | "text";

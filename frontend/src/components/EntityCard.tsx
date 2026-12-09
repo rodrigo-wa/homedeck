@@ -13,6 +13,8 @@ import { EntityIcon, HDIcon } from "./HDIcon";
 import { childLocked, childLockNote, useDevicePref } from "../devicePrefs";
 import { since, WideControls } from "./WideControls";
 import { CameraCard } from "./CameraCard";
+import { FAMILY_DOMAINS, FamilyCard } from "./FamilyCards";
+import { PersonCard } from "./PersonCard";
 import { HDSelect } from "./HDSelect";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, RUNNABLE, SELECTS, alarmStatus, mediaArt, plantStatus, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 import { MediaIdle, SpotifyCard } from "./SpotifyCard";
@@ -133,6 +135,8 @@ export function EntityCard(props: EntityCardProps) {
   const everyPlayer = usePlayers();
   if (showsPlayer(props.entity, plan.pro, everyPlayer)) return <SpotifyCard entity={props.entity} hass={props.hass} onOpen={props.onLongPress} t={props.t} />;
   if (props.entity.domain === "media_player" && !mediaActive(props.hass.states[props.entity.entity_id])) return <MediaIdle entity={props.entity} hass={props.hass} onOpen={props.onLongPress} t={props.t} />;
+  if (props.entity.domain === "person") return <PersonCard entity={props.entity} hass={props.hass} language={props.language} t={props.t} />;
+  if (FAMILY_DOMAINS.has(props.entity.domain)) return <FamilyCard entity={props.entity} hass={props.hass} language={props.language} onOpen={props.onLongPress} />;
   if (props.entity.domain === "camera") return <CameraCard entity={props.entity} hass={props.hass} onOpen={props.onLongPress} t={props.t} />;
   return <DeviceCard {...props} />;
 }

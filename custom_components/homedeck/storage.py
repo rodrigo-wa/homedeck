@@ -450,6 +450,19 @@ def _normalize_entity_options(value: Any) -> dict[str, dict[str, Any]]:
         for flag in ("not_security", "cover_no_tap", "cover_swap_buttons", "cover_invert_position", "cover_invert_state", "cover_side_buttons", "cover_no_highlight", "cover_no_status", "climate_no_presets", "player_volume_bar", "security_item", "alarm_buttons", "camera_mjpeg", "player_window"):
             if options.get(flag) is True:
                 clean[flag] = True
+        # Family cards: the points goal, the counter tasks add points to (and how many each), a calendar's days.
+        family = options.get("family")
+        if isinstance(family, dict):
+            clean_family: dict[str, Any] = {}
+            for key, limit in (("goal", 100000), ("each", 1000), ("days", 30)):
+                number = family.get(key)
+                if isinstance(number, int) and not isinstance(number, bool) and 0 < number <= limit:
+                    clean_family[key] = number
+            points = family.get("points")
+            if isinstance(points, str) and _BADGE_ENTITY.match(points) and points.split(".")[0] in ("counter", "input_number"):
+                clean_family["points"] = points
+            if clean_family:
+                clean["family"] = clean_family
         # Scenes and scripts in the strip: lit while this entity is on.
         highlight = options.get("highlight_entity")
         if isinstance(highlight, str) and _BADGE_ENTITY.match(highlight):

@@ -14,6 +14,7 @@ import type { HomeAssistant } from "../types/home-assistant";
 import { numeric, useWeather, type WeatherForecast, type WeatherNow } from "../weather";
 import { openSidebar, sidebarHidden } from "../sidebar";
 import { AgendaButtons } from "./Agenda";
+import { PersonSheet } from "./PersonCard";
 import { HDIcon, type IconName } from "./HDIcon";
 import { NotificationBell } from "./HaNotifications";
 import { childLocked, childLockEnabled, childLockNote, setChildLocked, useDevicePref } from "../devicePrefs";
@@ -69,6 +70,8 @@ export function ContextHeader({ config, hass, language, onSettings, part = "all"
   const chosenPeople = config.home.presence_people ?? [];
   const people = useMemo(() => Object.values(hass.states).filter((state) => state.entity_id.startsWith("person.") && (chosenPeople.length === 0 || chosenPeople.includes(state.entity_id))), [hass.states, chosenPeople.join()]);
   const presentPeople = people.filter((person) => person.state === "home");
+  // A tap on someone opens where they are (map, phone sensors); drawn over the whole panel.
+  const [personOpen, setPersonOpen] = useState<{ id: string; shell: Element } | null>(null);
   const date = new Intl.DateTimeFormat(language, { weekday: "long", day: "2-digit", month: "long" }).format(now);
   const time = new Intl.DateTimeFormat(language, { ...hourOptions(), hour: "2-digit", minute: "2-digit" }).format(now);
   const temperature = weather?.temperature;
@@ -81,7 +84,7 @@ export function ContextHeader({ config, hass, language, onSettings, part = "all"
         {part !== "status" && <div className="context-header__clock"><span>{date}{occasion && <b className={occasion.phase === "day" ? "hd-season-badge hd-season-badge--day" : "hd-season-badge"}>{occasion.badge}</b>}</span><div className="context-header__time">{config.home.show_clock && <strong>{time}</strong>}<AgendaButtons config={config} hass={hass} language={language} t={t} /></div></div>}
         {part !== "clock" && <div className="context-header__right">
           {(config.home.badges?.length ?? 0) > 0 && <HeaderBadges hass={hass} ids={config.home.badges!.filter((id) => !customize?.restricted(`entity:${id}`))} language={language} rules={config.home.badge_rules} styles={config.home.badge_styles} t={t} taps={config.home.badge_taps} texts={config.home.badge_texts} />}
-          {config.home.show_presence && people.length > 0 && <div className="presence-stack" aria-label={`${presentPeople.length} ${t("peopleHome")}`}>{people.slice(0, 4).map((person, index) => <span className={person.state === "home" ? "presence-avatar presence-avatar--home" : "presence-avatar"} key={person.entity_id} style={{ "--avatar": AVATAR_COLORS[index % AVATAR_COLORS.length] } as CSSProperties} title={`${person.attributes.friendly_name ?? person.entity_id}: ${person.state}`}>{person.attributes.entity_picture ? <img alt="" src={person.attributes.entity_picture} /> : initials(String(person.attributes.friendly_name ?? person.entity_id.split(".")[1]))}</span>)}</div>}
+          {config.home.show_presence && people.length > 0 && <div className="presence-stack" aria-label={`${presentPeople.length} ${t("peopleHome")}`}>{people.slice(0, 4).map((person, index) => <button aria-label={String(person.attributes.friendly_name ?? person.entity_id)} className={person.state === "home" ? "presence-avatar presence-avatar--home" : "presence-avatar"} key={person.entity_id} onClick={(event) => { const shell = event.currentTarget.closest(".app-shell"); if (shell) setPersonOpen({ id: person.entity_id, shell }); }} style={{ "--avatar": AVATAR_COLORS[index % AVATAR_COLORS.length] } as CSSProperties} title={`${person.attributes.friendly_name ?? person.entity_id}: ${person.state}`} type="button">{person.attributes.entity_picture ? <img alt="" src={person.attributes.entity_picture} /> : initials(String(person.attributes.friendly_name ?? person.entity_id.split(".")[1]))}</button>)}</div>}
           {config.home.show_weather && weather && (
             <button className="weather-chip" onClick={() => setForecastOpen(true)} title={t("weatherForecast")} type="button">
               <HDIcon name={conditionIcon(condition)} size={20} />
@@ -98,6 +101,7 @@ export function ContextHeader({ config, hass, language, onSettings, part = "all"
         </div>}
       </header>
       {forecastOpen && shell && <ForecastSheet daily={daily} hourly={hourly} language={language} onClose={() => setForecastOpen(false)} shell={shell} sunrise={sunrise} sunset={sunset} t={t} weather={weather} />}
+      {personOpen && <PersonSheet hass={hass} language={language} onClose={() => setPersonOpen(null)} personId={personOpen.id} shell={personOpen.shell} t={t} />}
     </>
   );
 }

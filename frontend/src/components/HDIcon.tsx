@@ -352,6 +352,11 @@ export function domainIcon(domain: string): IconName {
     vacuum: "vacuum",
     alarm_control_panel: "alarm",
     plant: "plant",
+    counter: "star",
+    input_number: "star",
+    todo: "check",
+    calendar: "calendar",
+    person: "people",
   };
   return icons[domain] ?? "sensor";
 }

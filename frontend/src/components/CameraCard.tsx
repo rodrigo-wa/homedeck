@@ -70,7 +70,7 @@ export function CameraCard({ entity, hass, onOpen, t, whole }: { entity: Discove
     if (!live) return;
     let cancelled = false;
     void cameraUsesPlayer(hass, entity)
-      .then((only) => (only ? loadCameraPlayer() : false))
+      .then((only) => (only ? loadCameraPlayer(hass, entity.entity_id) : false))
       .then((player) => { if (!cancelled) setUsePlayer(player); });
     return () => { cancelled = true; };
   }, [live, entity.entity_id, entity.camera_mjpeg]);

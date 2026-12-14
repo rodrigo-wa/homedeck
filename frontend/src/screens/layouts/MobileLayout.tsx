@@ -6,6 +6,7 @@ import { EntityCard } from "../../components/EntityCard";
 import { EntityModal } from "../../components/EntityModal";
 import { EntityIcon, HDIcon, RoomIcon, type IconName } from "../../components/HDIcon";
 import { SceneStrip } from "../../components/SceneStrip";
+import { entityKey, getLayout, keyId, NOW_KEY, NOW_SCREEN } from "../../layout";
 import { childLocked, editingLocked, useDevicePref } from "../../devicePrefs";
 import { VACUUM_BUSY } from "../../devices";
 import { homeStatusText } from "../../homeStatus";
@@ -17,7 +18,7 @@ import type { HomeAssistant } from "../../types/home-assistant";
 import { HomeGrid } from "../HomeScreen";
 import { pageId, usePageContent, type PageRef } from "../pages";
 import { entityIndex, type ScreenProps } from "../types";
-import { detachSidebar, RoomDevices, useSidebarRoomList } from "./RoomDevices";
+import { RoomDevices, useBubbleRooms } from "./RoomDevices";
 import { roomLights, setRoomLights } from "./shared";
 import type { NavLink } from "./SidebarLayout";
 
@@ -68,11 +69,11 @@ const TOGGLES = new Set(["light", "switch", "fan", "input_boolean"]);
  * a vacuum at work, and doors, gates and locks that need attention. */
 const NOW_QUIET = new Set(["motion", "occupancy", "presence", "vibration"]);
 
-function activeNow(hass: HomeAssistant, rooms: Room[]): DiscoveredEntity[] {
+function activeNow(hass: HomeAssistant, rooms: Room[], left: string[]): DiscoveredEntity[] {
   const seen = new Set<string>();
   const found: Array<{ entity: DiscoveredEntity; rank: number }> = [];
   for (const room of rooms) for (const entity of room.entities) {
-    if (entity.hidden || seen.has(entity.entity_id)) continue;
+    if (entity.hidden || seen.has(entity.entity_id) || left.includes(entityKey(entity.entity_id))) continue;
     const state = hass.states[entity.entity_id];
     if (!state) continue;
     let rank = -1;
@@ -99,11 +100,10 @@ function greeting(hour: number, t: ScreenProps["t"]): string {
 export function MobileLayout(props: MobileLayoutProps) {
   const { activePage, allRooms, config, data, editing, hass, language, links, onGo, page, plan, roomId, t } = props;
   const [modalEntity, setModalEntity] = useState<DiscoveredEntity | null>(null);
-  const roomList = useSidebarRoomList(props);
-  // The bubbles are the only way into a room here: if every room card is hidden on Home, they show them all.
-  const bubbleRooms = roomList.rooms.length > 0 ? roomList.rooms : props.data.rooms;
+  const bubbles = useBubbleRooms(props);
+  const bubbleRooms = bubbles.rooms;
   const { roomName } = useMemo(() => entityIndex(allRooms), [allRooms]);
-  const room = activePage === "rooms" && roomId ? roomList.rooms.find((item) => item.id === roomId) ?? data.rooms.find((item) => item.id === roomId) : undefined;
+  const room = activePage === "rooms" && roomId ? data.rooms.find((item) => item.id === roomId) : undefined;
   const current = plan ? "plan" : page ? pageId(page) : "home";
   const name = (item: Room) => (item.id === "__unassigned__" ? t("unassigned") : item.name);
   const now = useNow(15_000);
@@ -131,7 +131,7 @@ export function MobileLayout(props: MobileLayoutProps) {
     body = <MobilePage onOpen={setModalEntity} page={page} props={props} />;
     title = links.find((link) => link.id === current)?.label ?? "";
   } else {
-    body = <MobileHome props={props} />;
+    body = <MobileHome onHomeLayout={bubbles.onHomeLayout} props={props} />;
   }
 
   const editButton = !locked && <button aria-label={editing ? t("doneEditing") : t("editScreen")} aria-pressed={editing} className={editing ? "mb-round mb-round--on" : "mb-round"} onClick={() => { tick(); props.onToggleEdit(); }} type="button"><HDIcon name={editing ? "check" : "pencil"} size={18} /></button>;
@@ -167,6 +167,16 @@ export function MobileLayout(props: MobileLayoutProps) {
         })}
       </nav>}
 
+      {editing && current === "home" && <nav aria-label={t("roomsPage")} className="mb-bubbles mb-bubbles--editing">
+        {bubbles.all.map((item, index) => {
+          const off = bubbles.isHidden(item);
+          return <button aria-label={`${t(off ? "addItem" : "hideItem")}: ${name(item)}`} className={`mb-bubble${off ? " mb-bubble--off" : ""}`} key={item.id} onClick={() => { tick(); bubbles.toggle(item); }} style={{ "--i": index } as CSSProperties} type="button">
+            <span className="mb-bubble__ring"><span className="mb-bubble__face"><RoomIcon room={item} size={26} /></span><em><HDIcon name={off ? "plus" : "minus"} size={13} /></em></span>
+            <span className="mb-bubble__name">{name(item)}</span>
+          </button>;
+        })}
+      </nav>}
+
       {editing && <p className="edit-hint">{t("editHint")}</p>}
       <div className="mb-body" key={current}>{body}</div>
     </div>
@@ -186,26 +196,57 @@ export function MobileLayout(props: MobileLayoutProps) {
 }
 
 /** Home: what is on now, the scenes and the Home cards. */
-function MobileHome({ props }: { props: MobileLayoutProps }) {
+function MobileHome({ onHomeLayout, props }: { onHomeLayout: ScreenProps["onLayout"]; props: MobileLayoutProps }) {
   const { config, data, editing, hass, onGo, t } = props;
   const [modalEntity, setModalEntity] = useState<DiscoveredEntity | null>(null);
   const { roomName } = useMemo(() => entityIndex(props.allRooms), [props.allRooms]);
-  const active = activeNow(hass, data.rooms);
+  const left = getLayout(config, NOW_SCREEN).hidden;
+  const off = left.includes(NOW_KEY);
+  const setLeft = (hidden: string[]) => { tick(); props.onLayout(NOW_SCREEN, { order: [], hidden, wide: [] }); };
+  const active = activeNow(hass, data.rooms, left);
+  // The cards pop in with the screen only: later, one that comes or changes place would look like a flash.
+  const [entering, setEntering] = useState(true);
+  useEffect(() => { const timer = window.setTimeout(() => setEntering(false), 1700); return () => window.clearTimeout(timer); }, []);
+  const nameOf = (key: string) => {
+    if (key === NOW_KEY) return t("mbNow");
+    const id = keyId(key);
+    return props.allRooms.flatMap((room) => room.entities).find((entity) => entity.entity_id === id)?.name ?? String(hass.states[id]?.attributes.friendly_name ?? id);
+  };
   return <>
-    {!editing && config.visibility.home_cards.status && <section className="mb-now" aria-label={t("mbNow")}>
+    {!editing && !off && config.visibility.home_cards.status && <section className={`mb-now${entering ? " mb-now--enter" : ""}`} aria-label={t("mbNow")}>
       <h2 className="mb-label">{t("mbNow")}{active.length > 0 && <b>{active.length}</b>}</h2>
       {active.length === 0
         ? <p className="mb-calm"><HDIcon name="moon" size={18} />{t("mbCalm")}</p>
         : <div className="mb-now__row">{active.map((entity, index) => <NowCard entity={entity} hass={hass} index={index} key={entity.entity_id} onOpen={setModalEntity} room={roomName(entity)} t={t} />)}</div>}
     </section>}
+    {editing && config.visibility.home_cards.status && <section className="mb-now mb-now--editing" aria-label={t("mbNow")}>
+      {!off && <h2 className="mb-label">{t("mbNow")}<button aria-label={`${t("hideItem")}: ${t("mbNow")}`} className="mb-now__hide" onClick={() => setLeft([...left, NOW_KEY])} type="button"><HDIcon name="minus" size={13} /></button></h2>}
+      {!off && active.length > 0 && <div className="mb-now__row">{active.map((entity, index) => <NowCard entity={entity} hass={hass} index={index} key={entity.entity_id} onHide={() => setLeft([...left, entityKey(entity.entity_id)])} onOpen={setModalEntity} room={roomName(entity)} t={t} />)}</div>}
+      {left.length > 0 && <div className="hd-hidden-tray"><span className="eyebrow">{t("hiddenItems")}</span>
+        <div>{(off ? [NOW_KEY] : left).map((key) => <button key={key} onClick={() => setLeft(left.filter((item) => item !== key))} type="button"><HDIcon name="plus" size={14} />{nameOf(key)}</button>)}</div>
+      </div>}
+    </section>}
     {config.visibility.home_cards.scenes && <SceneStrip props={props} />}
-    <HomeGrid {...props} className="home-grid mb-grid" onLayout={detachSidebar(props)} onOpenRoom={(id) => onGo("rooms", id)} />
+    <HomeGrid {...props} className="home-grid mb-grid" onLayout={onHomeLayout} onOpenRoom={(id) => onGo("rooms", id)} />
     {modalEntity && <EntityModal entity={modalEntity} hass={hass} language={props.language} onClose={() => setModalEntity(null)} roomName={roomName(modalEntity)} t={t} />}
   </>;
 }
 
+/** A picture that replaces the one before only once it is loaded, so a new address doesn't blank the card. */
+function useLoadedPicture(url: string | null): string | null {
+  const [shown, setShown] = useState(url);
+  useEffect(() => {
+    if (!url) { setShown(null); return; }
+    const image = new Image();
+    image.onload = image.onerror = () => setShown(url);
+    image.src = url;
+    return () => { image.onload = image.onerror = null; };
+  }, [url]);
+  return url ? shown : null;
+}
+
 /** One thing that is on: a tap switches it (lights, switches, fans, a player), a hold opens it. */
-function NowCard({ entity, hass, index, onOpen, room, t }: { entity: DiscoveredEntity; hass: HomeAssistant; index: number; onOpen: (entity: DiscoveredEntity) => void; room?: string; t: ScreenProps["t"] }) {
+function NowCard({ entity, hass, index, onHide, onOpen, room, t }: { entity: DiscoveredEntity; hass: HomeAssistant; index: number; onHide?: () => void; onOpen: (entity: DiscoveredEntity) => void; room?: string; t: ScreenProps["t"] }) {
   const state = hass.states[entity.entity_id];
   const held = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -218,7 +259,12 @@ function NowCard({ entity, hass, index, onOpen, room, t }: { entity: DiscoveredE
   else if (entity.domain === "media_player") detail = String(state?.attributes.media_title ?? t("on"));
   else if (entity.domain === "climate") detail = state?.attributes.current_temperature != null ? `${Math.round(Number(state.attributes.current_temperature))}°` : t("on");
   else if (alert) detail = state?.state === "unlocked" ? t("vehicleUnlocked") : t("open");
-  const art = entity.domain === "media_player" && typeof state?.attributes.entity_picture === "string" ? state.attributes.entity_picture : null;
+  const art = useLoadedPicture(entity.domain === "media_player" && typeof state?.attributes.entity_picture === "string" ? state.attributes.entity_picture : null);
+  if (onHide) return <button aria-label={`${t("hideItem")}: ${entity.name}`} className={`mb-nowcard${alert ? " mb-nowcard--alert" : ""}`} onClick={onHide} style={{ "--i": index } as CSSProperties} type="button">
+    <span className="mb-nowcard__icon"><EntityIcon entity={entity} /></span>
+    <span className="mb-nowcard__copy"><b>{entity.name}</b><small>{[room, detail].filter(Boolean).join(" · ")}</small></span>
+    <span aria-hidden="true" className="mb-now__hide"><HDIcon name="minus" size={13} /></span>
+  </button>;
   const press = () => {
     if (held.current) return;
     if (!canTap) { onOpen(entity); return; }
@@ -315,7 +361,7 @@ function RoomSheet({ editButton, onClose, onLongPress, onRoom, props, room, room
         </div>
         <div className="mb-sheet__hero" key={room.id} data-enter={enter}>
           <span className="mb-sheet__icon"><RoomIcon room={room} size={34} /></span>
-          <div><h2>{room.id === "__unassigned__" ? t("unassigned") : room.name}</h2>{sub && <p>{sub}</p>}</div>
+          <div><h2 className={(room.id === "__unassigned__" ? t("unassigned") : room.name).length > 8 ? "mb-long" : undefined}>{room.id === "__unassigned__" ? t("unassigned") : room.name}</h2>{sub && <p>{sub}</p>}</div>
           {lights.length > 0 && !editing && <button aria-label={lit ? t("turnOff") : t("turnOn")} aria-pressed={lit} className={`mb-switch${lit ? " mb-switch--on" : ""}`} onClick={() => { tick(); setRoomLights(hass, room, !lit); }} type="button"><i><HDIcon name="light" size={16} /></i></button>}
         </div>
       </header>

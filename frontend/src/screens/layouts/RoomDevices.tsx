@@ -5,7 +5,7 @@ import { EntityPicker } from "../../components/EntityPicker";
 import { SceneStrip } from "../../components/SceneStrip";
 import { SensorStrip } from "../../components/SensorStrip";
 import { RoomOptions } from "../../components/RoomOptions";
-import { HOME_SCREEN, keyId, roomKey, SIDEBAR_SCREEN } from "../../layout";
+import { BUBBLES_SCREEN, HOME_SCREEN, keyId, roomKey, SIDEBAR_SCREEN } from "../../layout";
 import type { ScreenLayout } from "../../types/config";
 import { usePlan } from "../../plan";
 import type { DiscoveredEntity, Room } from "../../types/discovery";
@@ -86,6 +86,42 @@ export function detachSidebar(props: ScreenProps): ScreenProps["onLayout"] {
       onLayout(SIDEBAR_SCREEN, { order: [], hidden: home.hidden.filter((key) => key.startsWith("room:")), wide: [] });
     }
     onLayout(screen, next);
+  };
+}
+
+/** The Mobile layout's room bubbles. Until they are chosen they follow the sidebar's list plus every room
+ * with a card on Home: that list may have been kept aside while the cards were hidden, and here there is
+ * no sidebar to change it in. They are the only way into some rooms, so they never end up empty. */
+export function useBubbleRooms(props: ScreenProps) {
+  const { config, data, onLayout } = props;
+  const isRoom = (key: string) => key.startsWith("room:");
+  const keys = data.rooms.map((room) => roomKey(room.id));
+  const home = getLayout(config, HOME_SCREEN);
+  const own = config.layouts?.[BUBBLES_SCREEN];
+  const base = own ?? config.layouts?.[SIDEBAR_SCREEN] ?? home;
+  const order = base.order.filter(isRoom);
+  const chosen = base.hidden.filter((key) => isRoom(key) && (own || home.hidden.includes(key)));
+  const hidden = keys.every((key) => chosen.includes(key)) ? [] : chosen;
+  const save = (next: string[]) => onLayout(BUBBLES_SCREEN, { order, hidden: next, wide: [] });
+  const list = (show: string[]) => show.map((key) => data.rooms.find((room) => roomKey(room.id) === key)!).filter(Boolean);
+  const { visible } = arrange(keys, { order, hidden, wide: [] });
+  return {
+    rooms: list(visible),
+    /** Every room in the bubbles' order, for Edit mode. */
+    all: list(arrange(keys, { order, hidden: [], wide: [] }).visible),
+    isHidden: (room: Room) => hidden.includes(roomKey(room.id)),
+    toggle: (room: Room) => {
+      const key = roomKey(room.id);
+      if (hidden.includes(key)) save(hidden.filter((item) => item !== key));
+      else if (visible.length > 1) save([...hidden, key]);
+    },
+    /** Arranging Home here: a room card shown again brings its bubble, one hidden leaves its bubble alone. */
+    onHomeLayout: ((screen, next) => {
+      if (screen === HOME_SCREEN && home.hidden.filter(isRoom).sort().join() !== next.hidden.filter(isRoom).sort().join()) {
+        save(hidden.filter((key) => !home.hidden.includes(key) || next.hidden.includes(key)));
+      }
+      detachSidebar(props)(screen, next);
+    }) as ScreenProps["onLayout"],
   };
 }
 

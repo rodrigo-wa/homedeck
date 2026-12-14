@@ -461,6 +461,9 @@ def _normalize_entity_options(value: Any) -> dict[str, dict[str, Any]]:
             points = family.get("points")
             if isinstance(points, str) and _BADGE_ENTITY.match(points) and points.split(".")[0] in ("counter", "input_number"):
                 clean_family["points"] = points
+            # A counter or number helper as points or as a plain number (by its unit, unless chosen).
+            if family.get("style") in ("points", "number"):
+                clean_family["style"] = family["style"]
             if clean_family:
                 clean["family"] = clean_family
         # Scenes and scripts in the strip: lit while this entity is on.

@@ -7,11 +7,13 @@ import type { DiscoveredEntity } from "../types/discovery";
 import type { HassEntity, HomeAssistant } from "../types/home-assistant";
 import { calendarColors, fallbackColor, fetchEvents, type CalendarEvent } from "./Agenda";
 import { useTallTile, useWideTile } from "./EditableGrid";
-import { EntityIcon, HDIcon } from "./HDIcon";
+import { EntityIcon, HDIcon, type IconName } from "./HDIcon";
+import { HDSegmented } from "./HDSelect";
 
 // The family cards: points (a counter or a number helper) with +/− and stars toward a goal, tasks (a
 // to-do list) checked off with a tap that can earn points, and a calendar of the next days. Made to
 // be fun on a kid's page: the number pops, stars burst, and the card celebrates a goal or a list done.
+// A number helper with a unit (a temperature, minutes, %) is no score: it gets a plain card instead.
 
 export const FAMILY_DOMAINS = new Set(["counter", "input_number", "todo", "calendar"]);
 /** Cards that show only where someone adds them: the family cards and people. */
@@ -28,7 +30,7 @@ export function FamilyCard(props: CardProps) {
   const domain = props.entity.domain;
   if (domain === "todo") return <TasksCard {...props} />;
   if (domain === "calendar") return <CalendarCard {...props} />;
-  return <PointsCard {...props} />;
+  return showsNumber(props.entity, props.hass.states[props.entity.entity_id]) ? <NumberCard {...props} /> : <PointsCard {...props} />;
 }
 
 /** The family card's own part of the details sheet: the points with big buttons, the whole list with
@@ -38,7 +40,7 @@ export function FamilyDetails({ entity, hass, language }: { entity: DiscoveredEn
   const own = useCustomize()?.lookup(entity.entity_id) ?? entity;
   if (entity.domain === "todo") return <TaskList entity={own} f={f} full hass={hass} language={language} />;
   if (entity.domain === "calendar") return <EventList days={Math.max(own.family?.days ?? 7, 14)} entity={own} f={f} hass={hass} language={language} limit={60} />;
-  return <PointsBody big entity={own} f={f} hass={hass} />;
+  return showsNumber(own, hass.states[own.entity_id]) ? <NumberBody big entity={own} f={f} hass={hass} language={language} /> : <PointsBody big entity={own} f={f} hass={hass} />;
 }
 
 /* ---------- effects ---------- */
@@ -166,6 +168,83 @@ function PointsBody({ big = false, entity, f, hass, tall = false, wide = false }
       {big && <button className="fam-reset" disabled={unavailable || value === min} onClick={() => guard(() => void addPoints(hass, entity.entity_id, min - value))} type="button"><HDIcon name="refresh" size={16} />{f("reset")}</button>}
     </div>
     {layer}
+  </div>;
+}
+
+/* ---------- plain numbers ---------- */
+
+const POINT_UNITS = /^(pts?|points?|pontos?|puntos?|punkte?|punkty|punti|punten|po[aä]ng|puan|stars?|estrelas?|estrellas?|sterne?|⭐|★|x)\.?$/i;
+
+/** Whether a counter or number helper shows as a plain number: as chosen in its details, else when it
+ * has a unit that is not points (and no points goal). */
+function showsNumber(entity: DiscoveredEntity, state?: HassEntity): boolean {
+  if (entity.family?.style) return entity.family.style === "number";
+  const unit = String(state?.attributes.unit_of_measurement ?? "").trim();
+  return entity.domain === "input_number" && unit !== "" && !POINT_UNITS.test(unit) && !entity.family?.goal;
+}
+
+/** The icon of a plain number by its unit; null for points. */
+export function numberIcon(entity: DiscoveredEntity, state?: HassEntity): IconName | null {
+  if (!["counter", "input_number"].includes(entity.domain) || !showsNumber(entity, state)) return null;
+  return /°|^k$/i.test(String(state?.attributes.unit_of_measurement ?? "").trim()) ? "thermometer" : "gauge";
+}
+
+const SETTLE = 600;
+
+/** A number being changed: quick taps add up and go out as one call; the new value shows at once. */
+function useNumber(entity: DiscoveredEntity, hass: HomeAssistant) {
+  const state = hass.states[entity.entity_id];
+  const attrs = state?.attributes ?? {};
+  const step = num(attrs.step, 1) > 0 ? num(attrs.step, 1) : 1;
+  const min = num(attrs.min ?? attrs.minimum ?? undefined, -Infinity);
+  const max = num(attrs.max ?? attrs.maximum ?? undefined, Infinity);
+  const real = Number(state?.state);
+  const digits = Math.min(3, (String(step).split(".")[1] ?? "").length);
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const send = useRef<(() => void) | null>(null);
+  // Home Assistant answered (or someone else changed it): its value is the one that counts.
+  useEffect(() => { if (!send.current) setDraft(null); }, [state?.state]);
+  useEffect(() => () => { window.clearTimeout(timer.current); send.current?.(); }, []);
+  const value = draft ?? (Number.isFinite(real) ? real : 0);
+  const set = (target: number) => {
+    const next = Number(Math.min(max, Math.max(min, target)).toFixed(Math.max(digits, 3)));
+    setDraft(next);
+    window.clearTimeout(timer.current);
+    send.current = () => {
+      send.current = null;
+      void hass.callService(entity.domain, "set_value", { entity_id: entity.entity_id, value: next }).catch(() => undefined);
+      // The value went nowhere (refused, or already that): back to what Home Assistant says.
+      timer.current = window.setTimeout(() => setDraft(null), 4000);
+    };
+    timer.current = window.setTimeout(() => send.current?.(), SETTLE);
+  };
+  return { attrs, digits, max, min, set, step, unavailable: !Number.isFinite(real), value };
+}
+
+function NumberCard({ entity, hass, language, onOpen }: CardProps) {
+  const f = useMemo(() => familyText(language), [language]);
+  const wide = useWideTile();
+  const tall = useTallTile();
+  return <div aria-label={entity.name} className={`device-tile fam fam--number ${wide ? "fam--wide" : ""} ${tall ? "fam--tall" : ""}`} onClick={(event) => { if (!(event.target as HTMLElement).closest("button, input")) onOpen(entity); }} role="group">
+    <NumberBody entity={entity} f={f} hass={hass} language={language} />
+  </div>;
+}
+
+function NumberBody({ big = false, entity, f, hass, language }: { big?: boolean; entity: DiscoveredEntity; f: F; hass: HomeAssistant; language?: string }) {
+  const { attrs, digits, max, min, set, step, unavailable, value } = useNumber(entity, hass);
+  const guard = useGuard(entity);
+  const unit = String(attrs.unit_of_measurement ?? "");
+  const shown = unavailable ? "–" : new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 2) }).format(value);
+  const ranged = Number.isFinite(min) && Number.isFinite(max) && max > min;
+  return <div className={`fam-number${big ? " fam-number--big" : ""}`}>
+    {!big && <div className="fam-head"><span className="fam-icon">{entity.display_icon ? <EntityIcon entity={entity} size={18} /> : <HDIcon name={numberIcon(entity, hass.states[entity.entity_id]) ?? "gauge"} size={18} />}</span><strong>{entity.name}</strong></div>}
+    <div className="fam-number__main">
+      <button aria-label={f("less")} disabled={unavailable || value <= min} onClick={() => guard(() => set(value - step))} type="button"><HDIcon name="minus" size={big ? 26 : 18} /></button>
+      <span className="fam-number__value"><b>{shown}</b>{unit && <small>{unit}</small>}</span>
+      <button aria-label={f("more")} disabled={unavailable || value >= max} onClick={() => guard(() => set(value + step))} type="button"><HDIcon name="plus" size={big ? 26 : 18} /></button>
+    </div>
+    {big && ranged && <input aria-label={entity.name} className="fam-number__range" disabled={unavailable} max={max} min={min} onChange={(event) => { const next = Number(event.target.value); guard(() => set(next)); }} step={step} style={{ "--at": `${((value - min) / (max - min)) * 100}%` } as CSSProperties} type="range" value={value} />}
   </div>;
 }
 
@@ -431,7 +510,13 @@ export function FamilyOptionsRows({ entity, hass, language }: { entity: Discover
   const label = (id: string) => String(hass.states[id]?.attributes.friendly_name ?? id);
   const numberField = (value: number | undefined, onChange: (value: number | undefined) => void, aria: string, max: number) =>
     <input aria-label={aria} className="st-input st-input--framed fam-opt__num" inputMode="numeric" max={max} min={1} onChange={(event) => { const n = Math.round(Number(event.target.value)); onChange(Number.isFinite(n) && n > 0 ? Math.min(max, n) : undefined); }} placeholder="–" type="number" value={value ?? ""} />;
-  if (entity.domain === "counter" || entity.domain === "input_number") return <div className="hd-detail__confirm hd-detail__choice"><span><b>{f("optGoal")}</b><small>{f("optGoalHint")}</small></span>{numberField(own.goal, (goal) => set({ goal }), f("optGoal"), 100000)}</div>;
+  if (entity.domain === "counter" || entity.domain === "input_number") {
+    const plain = showsNumber({ ...entity, family: own }, hass.states[entity.entity_id]);
+    return <>
+      <div className="hd-detail__confirm hd-detail__choice"><span><b>{f("optStyle")}</b><small>{f("optStyleHint")}</small></span><HDSegmented ariaLabel={f("optStyle")} onChange={(style) => set({ style: style as "points" | "number" })} options={[{ value: "number", label: f("styleNumber") }, { value: "points", label: f("stylePoints") }]} value={plain ? "number" : "points"} /></div>
+      {!plain && <div className="hd-detail__confirm hd-detail__choice"><span><b>{f("optGoal")}</b><small>{f("optGoalHint")}</small></span>{numberField(own.goal, (goal) => set({ goal }), f("optGoal"), 100000)}</div>}
+    </>;
+  }
   if (entity.domain === "calendar") return <div className="hd-detail__confirm hd-detail__choice"><span><b>{f("optDays")}</b><small>{f("optDaysHint")}</small></span>{numberField(own.days, (days) => set({ days }), f("optDays"), 30)}</div>;
   return <div className="hd-detail__confirm hd-detail__choice"><span><b>{f("optTaskPoints")}</b><small>{f("optTaskPointsHint")}</small></span>
     <div className="fam-opt__row">

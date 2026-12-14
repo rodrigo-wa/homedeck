@@ -21,7 +21,7 @@ import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
 import { ClimateRangeSteppers, useClimateRange } from "./ClimateRange";
-import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows } from "./FamilyCards";
+import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows, numberIcon } from "./FamilyCards";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
 interface EntityModalProps {
@@ -153,6 +153,9 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
     return null;
   })();
 
+  // A plain number (a target temperature, minutes) has its unit's icon, unless one was chosen.
+  const numberSign = (customize?.lookup(entity.entity_id) ?? entity).display_icon ? null : numberIcon(customize?.lookup(entity.entity_id) ?? entity, state);
+
   const stepTarget = (delta: number) => {
     const step = num(attrs.target_temp_step, 0.5);
     const next = Math.min(num(attrs.max_temp, 35), Math.max(num(attrs.min_temp, 7), Math.round((target + delta * step) / step) * step));
@@ -163,7 +166,7 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   return <div aria-labelledby="hd-detail-title" aria-modal="true" className="hd-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} role="dialog">
     <section className={`hd-sheet hd-detail ${domain === "camera" ? "hd-detail--camera" : ""} ${busy ? "hd-detail--busy" : ""}`}>
       <header className="hd-detail__header">
-        <span className={on ? "hd-detail__icon hd-detail__icon--on" : "hd-detail__icon"}><EntityIcon entity={customize?.lookup(entity.entity_id) ?? entity} size={24} /></span>
+        <span className={on ? "hd-detail__icon hd-detail__icon--on" : "hd-detail__icon"}>{numberSign ? <HDIcon name={numberSign} size={24} /> : <EntityIcon entity={customize?.lookup(entity.entity_id) ?? entity} size={24} />}</span>
         <div><span className="eyebrow">{roomName ?? domainLabel(domain, language)}</span><h2 id="hd-detail-title">{(entity.room_screen && customize?.roomName(entity.room_screen, entity.entity_id)) || (customize?.lookup(entity.entity_id) ?? entity).name}</h2><p>{status}</p><EntitySource entity={customize?.lookup(entity.entity_id) ?? entity} t={t} /></div>
         <button aria-label={t("close")} className="hd-close" onClick={onClose} type="button"><HDIcon name="close" size={20} /></button>
       </header>

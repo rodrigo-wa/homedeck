@@ -8,6 +8,11 @@ import type { DiscoveryResponse, Room } from "./types/discovery";
 export const HOME_SCREEN = "home";
 /** The sidebar layout's own room list, once it has one; until then it follows the room cards on Home. */
 export const SIDEBAR_SCREEN = "sidebar";
+/** The Mobile layout's room bubbles, once chosen there (or once Home is arranged in that layout). */
+export const BUBBLES_SCREEN = "bubbles";
+/** The Mobile layout's "Now" row: the devices left out of it, and NOW_KEY when the whole row is. */
+export const NOW_SCREEN = "now";
+export const NOW_KEY = "widget:now";
 export const roomScreen = (roomId: string) => `room:${roomId}`;
 export const pageScreen = (pageId: string) => `page:${pageId}`;
 

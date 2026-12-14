@@ -11,6 +11,8 @@ export const themeMobile = String.raw`
 /* Phone sizes and two columns of cards on any screen, so it looks the same on a computer as in the hand. */
 .app-shell.view-mobile > .screen.mb, .app-shell.view-mobile .mb-sheet { --u: calc(6.6px * var(--hd-ui, 1)); }
 .app-shell.view-mobile .home-grid.mb-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(calc(var(--u)*22), auto); }
+/* With a half-height card the rows are halves too, and every other card spans two of them. */
+.app-shell.view-mobile .home-grid.mb-grid.hd-grid--halves { grid-auto-rows: minmax(calc(var(--u)*10.1), auto); }
 .app-shell .mb-stage {
   display: flex; flex-direction: column; gap: 22px; padding: 12px 16px 0;
   transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .5s ease, border-radius .5s ease;
@@ -57,6 +59,9 @@ export const themeMobile = String.raw`
 }
 .app-shell .mb-bubble--lit .mb-bubble__face { color: var(--on); background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--on) 30%, var(--ambient-4, #17121c)), var(--ambient-4, #17121c) 75%); }
 .app-shell .mb-bubble__ring em { position: absolute; right: -2px; bottom: -2px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: var(--on); color: #2a1f05; box-shadow: 0 0 0 2.5px var(--ambient-4, #17121c); font: 800 12px/1 var(--f-body); font-style: normal; }
+.app-shell .mb-bubbles--editing em { background: #ff453a; color: #fff; padding: 0; width: 22px; }
+.app-shell .mb-bubbles--editing .mb-bubble--off em { background: #34c759; }
+.app-shell .mb-bubbles--editing .mb-bubble--off .mb-bubble__face, .app-shell .mb-bubbles--editing .mb-bubble--off .mb-bubble__name { opacity: .4; }
 .app-shell .mb-bubble__name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 12.5px/1.2 var(--f-body); }
 .app-shell .mb-bubble--lit .mb-bubble__name, .app-shell .mb-bubble--open .mb-bubble__name { color: var(--ink); }
 
@@ -71,6 +76,9 @@ export const themeMobile = String.raw`
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; text-shadow: none;
 }
 .app-shell .mb-nowcard:active { transform: scale(.95); }
+.app-shell .mb-now__hide { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #ff453a; color: #fff; cursor: pointer; }
+.app-shell .mb-now--editing .hd-hidden-tray { margin: 4px 0 14px; }
+.app-shell .mb-nowcard > .mb-now__hide { position: absolute; z-index: 2; top: 12px; right: 12px; }
 .app-shell .mb-nowcard > span { position: relative; z-index: 1; }
 .app-shell .mb-nowcard__icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.07); color: var(--on-deep); }
 .app-shell .mb-nowcard__icon svg { width: 22px; height: 22px; }
@@ -148,7 +156,8 @@ export const themeMobile = String.raw`
 .app-shell .mb-sheet__icon { flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: calc(20px*var(--hd-r,1)); background: rgba(255,255,255,.1); color: var(--ink); transition: background .5s ease, color .5s ease, box-shadow .5s ease; }
 .app-shell .mb-sheet__card--lit .mb-sheet__icon { background: var(--on); color: #2a1f05; box-shadow: 0 0 36px color-mix(in srgb, var(--on) 60%, transparent); }
 .app-shell .mb-sheet__hero > div { flex: 1; min-width: 0; }
-.app-shell .mb-sheet__hero h2 { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 28px/1.05 var(--f-display); letter-spacing: -.025em; }
+.app-shell .mb-sheet__hero h2 { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 28px/1.2 var(--f-display); letter-spacing: -.025em; }
+.app-shell .mb-sheet__hero h2.mb-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 23px; }
 .app-shell .mb-sheet__hero p { margin: 5px 0 0; color: var(--ink-2); font: 500 14px/1.3 var(--f-body); }
 .app-shell .mb-switch { flex: none; position: relative; width: 66px; height: 38px; padding: 0; border: 0; border-radius: 99px; background: rgba(255,255,255,.16); cursor: pointer; transition: background .3s ease, box-shadow .3s ease; }
 .app-shell .mb-switch i { position: absolute; left: 3px; top: 3px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #7a7266; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .4s cubic-bezier(.3,1.4,.5,1), color .3s ease; }
@@ -166,7 +175,7 @@ export const themeMobile = String.raw`
 .app-shell.hd-motion .mb-hero__line, .app-shell.hd-motion .mb-title { animation: mb-rise .7s .12s cubic-bezier(.2,.8,.2,1) both; }
 .app-shell.hd-motion .mb-bubble { animation: mb-pop .55s calc(var(--i)*45ms + .1s) cubic-bezier(.3,1.3,.5,1) both; }
 .app-shell.hd-motion .mb-bubble--lit .mb-bubble__ring::before { animation: mb-spin 7s linear infinite; }
-.app-shell.hd-motion .mb-nowcard { animation: mb-pop .55s calc(var(--i)*55ms + .2s) cubic-bezier(.3,1.25,.5,1) backwards; }
+.app-shell.hd-motion .mb-now--enter .mb-nowcard { animation: mb-pop .55s calc(var(--i)*55ms + .2s) cubic-bezier(.3,1.25,.5,1) backwards; }
 .app-shell.hd-motion .mb-body { animation: mb-rise .5s .1s cubic-bezier(.2,.8,.2,1) backwards; }
 .app-shell.hd-motion .mb-island { animation: mb-island .7s .2s cubic-bezier(.2,.9,.25,1.15) backwards; }
 .app-shell.hd-motion .mb-sheet__card { animation: mb-sheet-in .55s cubic-bezier(.2,.9,.25,1) backwards; }

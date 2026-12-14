@@ -37,6 +37,25 @@ export const themeFamily = `
 .app-shell .fam-star small { font-size: calc(var(--u)*1.1); font-weight: 700; color: var(--ink-3, rgba(255,255,255,.5)); }
 .app-shell .fam-star--on { color: var(--on, #ffc94d); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--on, #ffc94d) 70%, transparent)); }
 .app-shell.hd-motion .fam-star--on svg { animation: fam-star-in .7s cubic-bezier(.2,.9,.25,1.6) backwards; }
+.app-shell .fam-number { display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u)*1.2); height: 100%; min-height: 0; }
+.app-shell .fam-number__main { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*.8); }
+.app-shell .fam-number__value { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-shell .fam-number__value b { font: 300 calc(var(--u)*3)/1 var(--f-display); letter-spacing: -.02em; }
+.app-shell .fam-number__value small { color: var(--ink-2); font: 600 calc(var(--u)*1.4)/1 var(--f-body); }
+.app-shell .fam--wide .fam-number__value b { font-size: calc(var(--u)*4.4); }
+.app-shell .fam--tall .fam-number__value b { font-size: calc(var(--u)*6); }
+.app-shell .fam-number__main button { flex: none; width: calc(var(--u)*4.2); height: calc(var(--u)*4.2); min-width: 34px; min-height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--hd-round, 50%); background: rgba(255,255,255,.14); color: inherit; cursor: pointer; transition: transform .15s ease, background .2s ease; }
+.app-shell .fam-number__main button:active:not(:disabled) { transform: scale(.9); }
+.app-shell .fam-number__main button:disabled { opacity: .35; cursor: default; }
+.app-shell .fam-number--big { height: auto; gap: calc(var(--u)*2.4); padding: calc(var(--u)*1) 0; }
+.app-shell .fam-number--big .fam-number__value b { font-size: calc(var(--u)*7); }
+.app-shell .fam-number--big .fam-number__value small { font-size: calc(var(--u)*2.2); }
+.app-shell .fam-number--big .fam-number__main button { width: calc(var(--u)*6.4); height: calc(var(--u)*6.4); min-width: 48px; min-height: 48px; }
+.app-shell .fam-number__range { width: 100%; height: 28px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
+.app-shell .fam-number__range::-webkit-slider-runnable-track { height: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--on, #ffc94d) var(--at, 0%), rgba(255,255,255,.16) var(--at, 0%)); }
+.app-shell .fam-number__range::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.app-shell .fam-number__range::-moz-range-track { height: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--on, #ffc94d) var(--at, 0%), rgba(255,255,255,.16) var(--at, 0%)); }
+.app-shell .fam-number__range::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .app-shell .fam-points__buttons { display: flex; gap: calc(var(--u)*.8); }
 .app-shell .fam-points__buttons button { flex: 1; height: calc(var(--u)*4.4); display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: calc(var(--u)*1.6); cursor: pointer; font: 700 calc(var(--u)*1.5) var(--f-body);
   background: color-mix(in srgb, var(--ink, #fff) 12%, transparent); color: var(--ink, #fff); transition: transform .15s ease, background .2s ease; }

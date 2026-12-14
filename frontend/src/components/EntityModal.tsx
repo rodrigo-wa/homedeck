@@ -20,6 +20,7 @@ import { HistoryChart } from "./HistoryChart";
 import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
+import { ClimateRangeSteppers, useClimateRange } from "./ClimateRange";
 import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows } from "./FamilyCards";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
@@ -73,6 +74,7 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   const attrs = state?.attributes ?? {};
   const unavailable = !state || ["unavailable", "unknown"].includes(state.state);
   const [target, setTarget] = useState(num(attrs.temperature, num(attrs.current_temperature, 22)));
+  const climateBand = useClimateRange(hass, entity.domain === "climate" ? state : undefined);
   const [busy, setBusy] = useState(false);
   const [wheel, setWheel] = useState(false);
 
@@ -189,11 +191,13 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
         {domain === "light" && colorful && wheel && <ColorWheel hs={Array.isArray(attrs.hs_color) ? [Number(attrs.hs_color[0]), Number(attrs.hs_color[1])] : [30, 60]} label={t("otherColor")} onPick={(hs) => void hass.callService("light", "turn_on", { entity_id: entity.entity_id, hs_color: hs })} />}
 
         {domain === "climate" && <>
-          <div className="hd-stepper">
+          {/* Two targets in heat_cool; one in heat or cool; none when the thermostat reports no target (off, fan only). */}
+          {climateBand && <ClimateRangeSteppers language={language} range={climateBand} t={t} />}
+          {typeof attrs.temperature === "number" && <div className="hd-stepper">
             <button aria-label={t("decreaseTemperature")} disabled={target <= num(attrs.min_temp, 7)} onClick={() => stepTarget(-1)} type="button"><HDIcon name="minus" size={22} /></button>
             <span><small>{t("targetTemperature")}</small><strong>{target}°</strong></span>
             <button aria-label={t("increaseTemperature")} disabled={target >= num(attrs.max_temp, 35)} onClick={() => stepTarget(1)} type="button"><HDIcon name="plus" size={22} /></button>
-          </div>
+          </div>}
           {/* Presets (comfort, standby, eco...), when the thermostat has them and they are not hidden in its options. */}
           {showPresets && presets.length > 0 && <div className="hd-detail__presets"><span className="eyebrow">{t("climatePreset")}</span><div className="hd-options" role="group" aria-label={t("climatePreset")}>{presets.map((preset) => <button aria-pressed={attrs.preset_mode === preset} key={preset} onClick={() => void call("climate", "set_preset_mode", { preset_mode: preset })} type="button">{presetLabel(preset, language)}</button>)}</div></div>}
           {Array.isArray(attrs.hvac_modes) && attrs.hvac_modes.length > 1 && <div className="hd-segment" role="group" aria-label={t("mode")}>{attrs.hvac_modes.map(String).filter((mode) => mode !== "off").map((mode) => <button aria-pressed={state.state === mode} key={mode} onClick={() => void call("climate", "set_hvac_mode", { hvac_mode: mode })} type="button">{hvacLabel(mode, language)}</button>)}</div>}

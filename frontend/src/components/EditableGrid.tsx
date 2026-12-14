@@ -10,10 +10,12 @@ import { EntityEditSheet } from "./EntityModal";
 import { RoomCardSheet } from "./CardLinks";
 import type { HomeAssistant } from "../types/home-assistant";
 import { foldedSections, setSectionFolded, useDevicePref } from "../devicePrefs";
-import { FOLDER_PREFIX, isFolderKey, isListKey, isVehicleKey, VEHICLE_PREFIX, isSectionKey, isSensorKey, LIST_PREFIX, SECTION_PREFIX, showItem, withSections } from "../layout";
+import { FOLDER_PREFIX, isFolderKey, isListKey, isVehicleKey, VEHICLE_PREFIX, APPLIANCE_PREFIX, isApplianceKey, isSectionKey, isSensorKey, LIST_PREFIX, SECTION_PREFIX, showItem, withSections } from "../layout";
 import { FolderCard, FolderSheet } from "./Folder";
-import type { HomeDeckEntityList, HomeDeckFolder, HomeDeckVehicle } from "../types/config";
+import type { HomeDeckAppliance, HomeDeckEntityList, HomeDeckFolder, HomeDeckVehicle } from "../types/config";
 import { EntityListCard, EntityListSheet } from "./EntityList";
+import { applianceText } from "../appliance-i18n";
+import { ApplianceCard, ApplianceSheet } from "./Appliance";
 import { VehicleCard, VehicleSheet } from "./Vehicle";
 
 /** True inside a double-size tile, so cards can offer more controls there. */
@@ -134,7 +136,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
   const [editingRoom, setEditingRoom] = useState<string | null>(null);
   const [editingList, setEditingList] = useState<string | null>(null);
   useEffect(() => { if (!editing) { setSizing(null); setEditingEntity(null); setEditingRoom(null); setEditingList(null); } }, [editing]);
-  useEffect(() => { if (!editing) setEditingVehicle(null); }, [editing]);
+  useEffect(() => { if (!editing) { setEditingVehicle(null); setEditingAppliance(null); } }, [editing]);
   const titles = sections ? layout.sections ?? {} : {};
   const deviceFolded = useDevicePref(foldedSections);
   // A separator can start folded (Edit mode, its chevron); a tap on this device flips it from there.
@@ -153,6 +155,11 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
   const vehicles: Record<string, HomeDeckVehicle> = sections && hass && plan.pro ? layout.vehicles ?? {} : {};
   const setVehicle = (key: string, vehicle: HomeDeckVehicle) => onLayout({ ...layout, vehicles: { ...(layout.vehicles ?? {}), [key]: vehicle } });
   const [editingVehicle, setEditingVehicle] = useState<string | null>(null);
+  // Appliance cards (Pro) too.
+  const appliances: Record<string, HomeDeckAppliance> = sections && hass && plan.pro ? layout.appliances ?? {} : {};
+  const setAppliance = (key: string, appliance: HomeDeckAppliance) => onLayout({ ...layout, appliances: { ...(layout.appliances ?? {}), [key]: appliance } });
+  const [editingAppliance, setEditingAppliance] = useState<string | null>(null);
+  const sayAppliance = applianceText(hass?.locale?.language ?? hass?.language);
   // A card with rules only leaves the screen outside Edit mode, where it can still be changed.
   const checksRules = !editing && Boolean(hass) && plan.pro;
   const rulesOf = (item: GridItem) => item.key.startsWith("entity:") ? customize?.lookup(item.key.slice("entity:".length))?.visible_when : undefined;
@@ -161,7 +168,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
   const listed = editing ? new Set<string>() : new Set(Object.values(lists).filter((list) => list.hide_cards).flatMap((list) => list.entities.map((id) => `entity:${id}`)));
   const ruled = checksRules ? allCards.filter((item) => conditionMet(rulesOf(item), hass!.states, new Date(now))) : allCards;
   const cards = listed.size > 0 ? ruled.filter((item) => !listed.has(item.key)) : ruled;
-  const keys = withSections(cards.map((item) => item.key), { ...layout, sections: titles, lists, folders, vehicles });
+  const keys = withSections(cards.map((item) => item.key), { ...layout, sections: titles, lists, folders, vehicles, appliances });
   const setTitle = (key: string, title: string) => onLayout({ ...layout, sections: { ...titles, [key]: title.trim().slice(0, 60) || t("newSection") } });
   const items: GridItem[] = [...cards, ...Object.keys(titles).map((key): GridItem => ({
     key,
@@ -184,6 +191,11 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     label: vehicles[key].name || t("vehicle"),
     removal: "remove",
     node: <VehicleCard editing={editing} hass={hass!} language={hass?.locale?.language ?? hass?.language} t={t} vehicle={vehicles[key]} />,
+  })), ...Object.keys(appliances).map((key): GridItem => ({
+    key,
+    label: appliances[key].name || sayAppliance("appliance"),
+    removal: "remove",
+    node: <ApplianceCard appliance={appliances[key]} editing={editing} hass={hass!} id={key} t={t} />,
   }))];
   const shown = order ?? keys;
   const byKey = new Map(items.map((item) => [item.key, item]));
@@ -315,6 +327,13 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     setEditingVehicle(key);
   };
 
+  const addAppliance = () => {
+    if (!plan.pro) { plan.upsell("feature"); return; }
+    const key = `${APPLIANCE_PREFIX}${Date.now().toString(36)}`;
+    onLayout({ ...layout, appliances: { ...(layout.appliances ?? {}), [key]: { name: "", kind: "washer" } }, wide: [...layout.wide, key], order: [...keys, key, ...layout.hidden.filter((item) => !keys.includes(item))] });
+    setEditingAppliance(key);
+  };
+
   const addFolder = () => {
     if (!plan.pro) { plan.upsell("feature"); return; }
     const key = `${FOLDER_PREFIX}${Date.now().toString(36)}`;
@@ -338,6 +357,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     if (tapped && isListKey(tappedKey)) setEditingList(tappedKey);
     if (tapped && isFolderKey(tappedKey)) setOpenFolder(tappedKey);
     if (tapped && isVehicleKey(tappedKey)) setEditingVehicle(tappedKey);
+    if (tapped && isApplianceKey(tappedKey)) setEditingAppliance(tappedKey);
     if (moved && finalOrder) onLayout({ ...layout, order: [...finalOrder, ...layout.hidden.filter((key) => !finalOrder.includes(key))] });
   };
 
@@ -350,6 +370,10 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
       const { [item.key]: _removed, ...rest } = layout.vehicles ?? {};
       const without = (list?: string[]) => (list ?? []).filter((key) => key !== item.key);
       onLayout({ ...layout, vehicles: rest, order: without(layout.order), wide: without(layout.wide), tall: without(layout.tall), small: without(layout.small) });
+    } else if (isApplianceKey(item.key)) {
+      const { [item.key]: _removed, ...rest } = layout.appliances ?? {};
+      const without = (list?: string[]) => (list ?? []).filter((key) => key !== item.key);
+      onLayout({ ...layout, appliances: rest, order: without(layout.order), wide: without(layout.wide), tall: without(layout.tall), small: without(layout.small) });
     } else if (isListKey(item.key)) {
       const { [item.key]: _removed, ...rest } = layout.lists ?? {};
       const without = (list?: string[]) => (list ?? []).filter((key) => key !== item.key);
@@ -418,6 +442,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     {editing && sections && allowFolders && hass && <button className="hd-add-tile hd-add-tile--list" onClick={addFolder} type="button"><span><HDIcon name="grid" size={22} /></span>{t("addFolder")}{!plan.pro && <HDIcon name="lock" size={12} />}</button>}
     {editing && sections && hass && <button className="hd-add-tile hd-add-tile--list" onClick={addList} type="button"><span><HDIcon name="list" size={22} /></span>{t("addList")}{!plan.pro && <HDIcon name="lock" size={12} />}</button>}
     {editing && sections && hass && <button className="hd-add-tile hd-add-tile--list" onClick={addVehicle} type="button"><span><HDIcon name="car" size={22} /></span>{t("addVehicle")}{!plan.pro && <HDIcon name="lock" size={12} />}</button>}
+    {editing && sections && hass && <button className="hd-add-tile hd-add-tile--list" onClick={addAppliance} type="button"><span><HDIcon name="laundry" size={22} /></span>{sayAppliance("add")}{!plan.pro && <HDIcon name="lock" size={12} />}</button>}
   </>;
   const gridClass = `${className} hd-grid ${editing ? "hd-grid--editing" : ""}`;
   const gridStyle = editing && rowLock.current ? { gridAutoRows: rowLock.current } : undefined;
@@ -467,6 +492,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     {editingRoom && rootRef.current?.closest(".app-shell") && hass && createPortal(<RoomCardSheet hass={hass} linkable={layout.wide.includes(`room:${editingRoom}`)} onClose={() => setEditingRoom(null)} roomId={editingRoom} t={t} />, rootRef.current.closest(".app-shell")!)}
     {editingList && lists[editingList] && rootRef.current?.closest(".app-shell") && createPortal(<EntityListSheet list={lists[editingList]} onChange={(list) => setList(editingList, list)} onClose={() => setEditingList(null)} t={t} />, rootRef.current.closest(".app-shell")!)}
     {editingVehicle && vehicles[editingVehicle] && hass && rootRef.current?.closest(".app-shell") && createPortal(<VehicleSheet hass={hass} onChange={(vehicle) => setVehicle(editingVehicle, vehicle)} onClose={() => setEditingVehicle(null)} t={t} vehicle={vehicles[editingVehicle]} />, rootRef.current.closest(".app-shell")!)}
+    {editingAppliance && appliances[editingAppliance] && hass && rootRef.current?.closest(".app-shell") && createPortal(<ApplianceSheet appliance={appliances[editingAppliance]} hass={hass} onChange={(appliance) => setAppliance(editingAppliance, appliance)} onClose={() => setEditingAppliance(null)} t={t} />, rootRef.current.closest(".app-shell")!)}
     {openFolder && folders[openFolder] && hass && rootRef.current?.closest(".app-shell") && createPortal(<FolderSheet editing={editing} folder={folders[openFolder]} hass={hass} onChange={(folder) => setFolder(openFolder, folder)} onClose={() => setOpenFolder(null)} t={t} />, rootRef.current.closest(".app-shell")!)}
     {editing && tray.length > 0 && <section className="hd-hidden-tray" aria-label={t("hiddenItems")}>
       <span className="eyebrow">{t("hiddenItems")}</span>

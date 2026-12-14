@@ -527,6 +527,9 @@ def _normalize_layout(layout: dict[str, Any], folders: bool = True) -> dict[str,
     vehicles = _normalize_vehicles(layout.get("vehicles"))
     if vehicles:
         clean["vehicles"] = vehicles
+    appliances = _normalize_appliances(layout.get("appliances"))
+    if appliances:
+        clean["appliances"] = appliances
     if folders:
         folder_cards = _normalize_folders(layout.get("folders"))
         if folder_cards:
@@ -570,6 +573,46 @@ def _normalize_vehicles(value: Any) -> dict[str, dict[str, Any]]:
                 clean["entities"] = chosen
         vehicles[key] = clean
     return vehicles
+
+
+_APPLIANCE_SLOTS = ("status", "program", "phase", "time", "total", "progress", "door", "power", "energy", "start", "pause", "resume", "stop")
+_APPLIANCE_KINDS = ("washer", "dryer", "dishwasher", "oven", "other")
+
+
+def _normalize_appliances(value: Any) -> dict[str, dict[str, Any]]:
+    """Appliance cards by key ("appliance:<id>"): a name, a kind, an icon and color, the devices of the
+    appliance and of its plug, the power it runs above, and the entities chosen by hand ("" leaves a slot out)."""
+    if not isinstance(value, dict):
+        return {}
+    appliances: dict[str, dict[str, Any]] = {}
+    for key, item in list(value.items())[:_MAX_SECTIONS]:
+        if not isinstance(key, str) or not key.startswith("appliance:") or len(key) > _MAX_KEY_LENGTH or not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        clean: dict[str, Any] = {"name": name.strip()[:60] if isinstance(name, str) else ""}
+        if item.get("kind") in _APPLIANCE_KINDS:
+            clean["kind"] = item["kind"]
+        for field in ("icon", "device", "plug"):
+            text = item.get(field)
+            if isinstance(text, str) and text.strip() and len(text) <= 64:
+                clean[field] = text.strip()
+        color = item.get("color")
+        if isinstance(color, str) and _HEX_COLOR.match(color):
+            clean["color"] = color.lower()
+        watts = item.get("watts")
+        if isinstance(watts, (int, float)) and not isinstance(watts, bool) and 0 < watts <= 5000:
+            clean["watts"] = watts
+        entities = item.get("entities")
+        if isinstance(entities, dict):
+            chosen = {
+                slot: entity
+                for slot, entity in entities.items()
+                if slot in _APPLIANCE_SLOTS and isinstance(entity, str) and (entity == "" or (len(entity) <= _MAX_KEY_LENGTH and _BADGE_ENTITY.match(entity)))
+            }
+            if chosen:
+                clean["entities"] = chosen
+        appliances[key] = clean
+    return appliances
 
 
 def _normalize_folders(value: Any) -> dict[str, dict[str, Any]]:

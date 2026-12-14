@@ -69,6 +69,28 @@ export interface ScreenLayout {
   folders?: Record<string, HomeDeckFolder>;
   /** Vehicle cards placed in the order (Pro), by key ("vehicle:<id>"). */
   vehicles?: Record<string, HomeDeckVehicle>;
+  /** Appliance cards placed in the order (Pro), by key ("appliance:<id>"). */
+  appliances?: Record<string, HomeDeckAppliance>;
+}
+
+/** What an appliance card reads, each found on its own on the appliance's device unless chosen. */
+export type ApplianceSlot = "status" | "program" | "phase" | "time" | "total" | "progress" | "door" | "power" | "energy" | "start" | "pause" | "resume" | "stop";
+export type ApplianceKind = "washer" | "dryer" | "dishwasher" | "oven" | "other";
+
+/** An appliance card (Pro): a washing machine, dryer, dishwasher or oven with its cycle and time left. */
+export interface HomeDeckAppliance {
+  name: string;
+  kind?: ApplianceKind;
+  icon?: string;
+  /** The card's accent, as a hex color. */
+  color?: string;
+  /** Home Assistant device of the appliance and, for one that is not smart, of the plug that measures it. */
+  device?: string;
+  plug?: string;
+  /** It counts as running above this power (plugs only; 5 W by default). */
+  watts?: number;
+  /** Entities chosen by hand, by slot; "" leaves that slot out. Missing slots are found on their own. */
+  entities?: Partial<Record<ApplianceSlot, string>>;
 }
 
 /** What a vehicle card reads, each found on its own on the car's (or charger's) device unless chosen. */

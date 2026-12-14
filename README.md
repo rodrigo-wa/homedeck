@@ -9,7 +9,7 @@ No YAML, no cards to configure: add a light to an area and it shows up in the ri
 <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=rodrigo-wa&repository=homedeck&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
 </p>
 
-<p align="center"><a href="https://homedeck.pro">Website</a> · <a href="https://homedeck.pro/video/homedeck-en.mp4">1-minute video</a> · <a href="https://github.com/rodrigo-wa/homedeck/blob/main/CHANGELOG.md">What's new</a> · <a href="https://homedeck.pro/desktop/">HomeDeck Desktop for Mac and Windows</a></p>
+<p align="center"><a href="https://homedeck.pro">Website</a> · <a href="https://homedeck.pro/wiki/">Wiki</a> · <a href="https://homedeck.pro/video/homedeck-en.mp4">1-minute video</a> · <a href="https://github.com/rodrigo-wa/homedeck/blob/main/CHANGELOG.md">What's new</a> · <a href="https://homedeck.pro/desktop/">HomeDeck Desktop for Mac and Windows</a></p>
 
 HomeDeck reads your `Areas → Devices → Entities`, organizes your home by room and keeps every
 setting and command inside Home Assistant.
@@ -160,7 +160,7 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 - **Recap:** the story of your home's year in animated slides, and a dashboard of its history with
   an activity map, energy by month, rankings and records, from Home Assistant's own history.
 - **Live sky** background, a **floor plan** of your home drawn from Home Assistant's floors and
-  areas, a **vehicle card** for EVs and cars, and **list and folder cards** to group devices.
+  areas, a **vehicle card** for EVs and cars, an **appliance card** for washers, dryers and dishwashers, and **list and folder cards** to group devices.
 - **Bring your dashboard:** import a Home Assistant dashboard you already have, during setup or
   later. Each tab becomes a HomeDeck screen with the same devices in the same order, and the rooms
   can show only what's in it.
@@ -219,7 +219,7 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 - **Free:** up to 4 rooms and 10 controllable devices (lights, switches, fans, covers,
   climate, media and locks). Sensors and scenes don't count. Grid and List layouts.
 - **Pro:** unlimited rooms and devices, all seven layouts (Kids, Photo and Mobile included), the
-  Recap's memory of every day, Live sky, the floor plan, the vehicle card, text color, double and large cards, your own pages,
+  Recap's memory of every day, Live sky, the floor plan, the vehicle and appliance cards, text color, double and large cards, your own pages,
   the energy card, animations, sensor charts on cards, the doorbell pop-up, special dates, the full media player, the small sensor size,
   camera pages and big camera sizes, devices inside cards, visibility rules, who can see, the waste
   collection card, the screensaver with

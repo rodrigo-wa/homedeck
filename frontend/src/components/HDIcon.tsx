@@ -127,6 +127,9 @@ export type IconName =
   | "plant"
   | "alarm"
   | "laundry"
+  | "dryer"
+  | "dishwasher"
+  | "oven"
   | "dining"
   | "stairs"
   | "game"
@@ -139,6 +142,9 @@ const paths: Record<IconName, ReactNode> = {
   plant: <><path d="M12 21v-9" /><path d="M12 12c0-4 2.5-7 7-7 0 4.5-3 7-7 7Z" /><path d="M12 15c0-3-2-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5Z" /><path d="M7 21h10" /></>,
   alarm: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="M12 7v5" /><path d="M12 15.5h.01" /></>,
   laundry: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><circle cx="12" cy="13.5" r="4.5" /><path d="M7.5 6h.01M10.5 6h.01" /></>,
+  dryer: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><circle cx="12" cy="13.5" r="4.5" /><path d="M7.5 6h.01M10.5 6h.01" /><path d="M9.4 13.2c.9-.9 1.7-.9 2.6 0s1.7.9 2.6 0" /></>,
+  dishwasher: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M4 8h16M8 5.3h.01M11 5.3h.01" /><path d="M12 10.8c1.9 2.2 2.8 3.5 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.3.9-2.6 2.8-4.8Z" /></>,
+  oven: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M4 8h16M8 5.3h.01M12 5.3h.01M16 5.3h.01" /><rect x="7.5" y="12" width="9" height="6" rx="1.2" /><path d="M9 10h6" /></>,
   dining: <><path d="M5 3v7a2 2 0 0 0 4 0V3M7 10v11" /><path d="M17 21V3c-2.2 1.2-3 4-3 7h3" /></>,
   stairs: <path d="M3 20h5v-5h5v-5h5V5h3" />,
   game: <><rect x="2.5" y="7" width="19" height="11" rx="5.5" /><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 14h.01" /></>,
@@ -275,7 +281,7 @@ export function HDIcon({ name, size = 22 }: { name: IconName; size?: number }) {
 }
 
 /** Icons offered for a room in Edit mode, besides the automatic one and the area's icon in Home Assistant. */
-const EXTRA_ICONS: IconName[] = ["thermometer", "humidity", "air", "co2", "gauge", "tv", "monitor", "wifi", "router", "plug", "battery", "flame", "wind", "leaf", "flower", "paw", "mail", "package", "key", "garage", "window", "blinds", "lamp", "coffee", "fridge", "shower", "wrench", "dumbbell", "book", "heart", "bike", "solar", "gate", "umbrella", "robot", "gift"];
+const EXTRA_ICONS: IconName[] = ["thermometer", "humidity", "air", "co2", "gauge", "tv", "monitor", "wifi", "router", "plug", "battery", "flame", "wind", "leaf", "flower", "paw", "mail", "package", "key", "garage", "window", "blinds", "lamp", "coffee", "fridge", "shower", "wrench", "dumbbell", "book", "heart", "bike", "solar", "gate", "umbrella", "robot", "gift", "dryer", "dishwasher", "oven"];
 
 export const ROOM_ICONS: IconName[] = ["home", "sofa", "bed", "kitchen", "dining", "bath", "briefcase", "child", "laundry", "car", "tree", "pool", "game", "stairs", "door", "media", "plant", "star", ...EXTRA_ICONS];
 

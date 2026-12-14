@@ -168,7 +168,7 @@ function Ring({ charging, level, size }: { charging: boolean; level: number | nu
 }
 
 const iconOf = (vehicle: HomeDeckVehicle): IconName => (vehicle.icon && isIconName(vehicle.icon) ? vehicle.icon : KIND_ICON[vehicle.kind ?? "ev"]);
-const asEntity = (hass: HomeAssistant, id: string): DiscoveredEntity => ({ entity_id: id, domain: domain(id), name: String(hass.states[id]?.attributes.friendly_name ?? id), area_id: "", device_id: null, device_class: (hass.states[id]?.attributes.device_class as string | undefined) ?? null, icon: null });
+export const asEntity = (hass: HomeAssistant, id: string): DiscoveredEntity => ({ entity_id: id, domain: domain(id), name: String(hass.states[id]?.attributes.friendly_name ?? id), area_id: "", device_id: null, device_class: (hass.states[id]?.attributes.device_class as string | undefined) ?? null, icon: null });
 
 /** The card: the level in a ring around the vehicle's icon, its name and what it is doing; larger sizes
  * add range, power, time to full and where it is. A tap opens the details. */

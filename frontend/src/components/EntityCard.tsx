@@ -15,23 +15,24 @@ import { since, WideControls } from "./WideControls";
 import { CameraCard } from "./CameraCard";
 import { FAMILY_DOMAINS, FamilyCard } from "./FamilyCards";
 import { PersonCard } from "./PersonCard";
+import { ClimateRangePick, useClimateRange } from "./ClimateRange";
 import { HDSelect } from "./HDSelect";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, RUNNABLE, SELECTS, alarmStatus, mediaArt, plantStatus, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 import { MediaIdle, SpotifyCard } from "./SpotifyCard";
 import { CardLinks } from "./CardLinks";
 import { usePlan } from "../plan";
+import { isApplianceName } from "../appliance";
 import { mediaActive, showsPlayer, usePlayers } from "../spotify";
 
 const ACTIVE_STATES = new Set(["on", "open", "opening", "playing", "paused", "heat", "cool", "heat_cool", "auto", "dry", "fan_only", "unlocked", "cleaning", "returning", ...ALARM_ARMED]);
 export const TOGGLES = new Set(["light", "switch", "fan", "input_boolean", "automation"]);
 const HOLD_MS = 520;
 
-/** Washing machines, dryers and dishwashers, by name: their card shakes while they run (with animations on). */
-const APPLIANCE = /wash|dryer|lavar|lavadora|lava.?lou|secadora|secar|wasch|trockner|sp(ü|ue)l/i;
 const IDLE = new Set(["off", "idle", "standby", "unavailable", "unknown", "0", "none", "finished", "complete", "completed", "ready", "paused", "stop", "stopped"]);
 
+/** Washing machines, dryers and dishwashers, by name: their card shakes while they run (with animations on). */
 function isAppliance(entity: DiscoveredEntity): boolean {
-  return ["switch", "sensor", "binary_sensor", "input_boolean"].includes(entity.domain) && APPLIANCE.test(`${entity.entity_id} ${entity.original_name ?? ""} ${entity.name}`);
+  return ["switch", "sensor", "binary_sensor", "input_boolean"].includes(entity.domain) && isApplianceName(`${entity.entity_id} ${entity.original_name ?? ""} ${entity.name}`);
 }
 
 function applianceRunning(state?: HassEntity): boolean {
@@ -169,6 +170,8 @@ function DeviceCard({ entity, hass, language, onLongPress, t }: EntityCardProps)
   // Modern lights advertise dimming through color modes; bit 1 of supported_features is the legacy flag.
   const dimmable = typeof state?.attributes.brightness === "number" || colorModes.some((mode) => mode !== "onoff") || Boolean(Number(state?.attributes.supported_features) & 1);
   const target = typeof state?.attributes.temperature === "number" ? state.attributes.temperature : undefined;
+  // heat_cool works with a low and a high target instead (2x cards have their own controls for it).
+  const range = useClimateRange(hass, entity.domain === "climate" && !wide ? state : undefined);
   const minimum = typeof state?.attributes.min_temp === "number" ? state.attributes.min_temp : 7;
   const maximum = typeof state?.attributes.max_temp === "number" ? state.attributes.max_temp : 35;
   const step = typeof state?.attributes.target_temp_step === "number" ? state.attributes.target_temp_step : 0.5;
@@ -304,6 +307,7 @@ function DeviceCard({ entity, hass, language, onLongPress, t }: EntityCardProps)
         <HDSelect ariaLabel={`${t("chooseOption")}: ${entity.name}`} className="device-select" onChange={(option) => void run(() => selectOption(hass, entity.entity_id, option))} options={selectOptions(state).map((option) => ({ label: option, value: option }))} value={state.state} />
       )}
 
+      {!wide && !unavailable && range && <ClimateRangePick language={language} range={range} t={t} />}
       {!wide && entity.domain === "climate" && !unavailable && target != null && (
         <div className="climate-quick-control">
           <span>{target}°</span>

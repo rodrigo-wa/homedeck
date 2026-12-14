@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.5
+
+- Appliance card (Pro, Edit mode → Add appliance): a washing machine, dryer, dishwasher or oven with the time left, when it will be ready, the program or current step and a ring that follows the cycle. Choose the appliance and its readings are found automatically (Home Connect, LG ThinQ, SmartThings, Miele, Whirlpool and others, with Home Assistant in any language); each one can be swapped or left out. A tap opens the details, with start, pause, resume and stop when the integration offers them (stop asks for a second tap). When it's done, the card stays on "Finished" until someone opens it, for up to 12 hours. An appliance that isn't smart works too, with a plug that measures power.
+- Card animations: washers, dryers and dishwashers are now recognized by name in Dutch, Polish, French, Italian, Swedish and Turkish too.
+- New icons: dryer, dishwasher and oven.
+- Thermostats in Heat/Cool mode (`heat_cool`, Auto on a Nest): both temperatures, the one to heat to and the one to cool to, can now be changed, on the card (tap a temperature, then use − and +) and in the details (a − and + for each); on the 2× card the ring shows the band between them. Both are sent to the thermostat together, with a minimum gap of 3 °F (1.5 °C). Modes with a single temperature work as before, and the details no longer show a target when the thermostat has none.
+
 ## 0.19.4
 
 - Family kit: three new cards to build a page for each kid (add them in Edit mode → Add devices, on any screen): **points** (a Home Assistant counter or number helper) with + and −, a progress ring, stars lighting up on the way to a goal and a celebration when it gets there; **tasks** (a Home Assistant to-do list) checked off with a tap, with the check drawn, stars, the task leaving the list, a progress bar and confetti when everything is done, adding tasks on the large card or in the details, and an option for each task done to add points to a counter; and **calendar** (one calendar) with the next days, what is on now with its time running and how long until the next event. In the details: points goal, the counter and points per task, and days shown. These cards only show where they are added, so rooms stay as they were.

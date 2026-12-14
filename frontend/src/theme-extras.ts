@@ -288,6 +288,22 @@ export const themeExtras = String.raw`
 .app-shell .tile-step { grid-area: step; display: flex; gap: calc(var(--u)*.8); }
 .app-shell .tile-step button { flex: 1; height: calc(var(--u)*4.2); border: 0; border-radius: var(--hd-pill,99px); background: color-mix(in srgb, currentColor 13%, transparent); color: inherit; cursor: pointer; display: grid; place-items: center; }
 .app-shell .tile-step button:disabled { opacity: .35; cursor: default; }
+/* heat_cool: − and + around the low and high targets; the picked one is the one they change. */
+.app-shell .tile-ring strong.tile-ring__band { font-size: calc(var(--u)*2.5); }
+.app-shell .tile-ring strong.tile-ring__band small { font-size: 1em; vertical-align: baseline; }
+.app-shell .tile-ring--heat_cool .tile-ring__value { stroke: var(--heat); }
+.app-shell .tile-range { grid-area: step; display: flex; align-items: center; gap: calc(var(--u)*.5); min-width: 0; --cool: #6cb8ff; --heat: #ff9b5e; }
+.app-shell .device-tile--active .tile-range { --cool: #2f86d6; --heat: #e0702a; }
+.app-shell .tile-range > button { flex: none; width: calc(var(--u)*4); height: calc(var(--u)*4); padding: 0; border: 0; border-radius: var(--hd-round,50%); display: grid; place-items: center; background: color-mix(in srgb, currentColor 13%, transparent); color: inherit; cursor: pointer; }
+.app-shell .tile-range > button:disabled { opacity: .35; cursor: default; }
+.app-shell .tile-range__pick { flex: 1; min-width: 0; display: flex; }
+.app-shell .tile-range__pick button { flex: 1; min-width: 0; height: calc(var(--u)*4); padding: 0; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; opacity: .6; cursor: pointer; font: 600 calc(var(--u)*1.8)/1 var(--f-body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.app-shell .tile-range__pick button[aria-pressed="true"] { opacity: 1; }
+.app-shell .tile-range__low[aria-pressed="true"] { border-bottom-color: var(--heat); }
+.app-shell .tile-range__high[aria-pressed="true"] { border-bottom-color: var(--cool); }
+.app-shell .hd-range { display: flex; flex-direction: column; gap: calc(var(--u)*2); }
+.app-shell .hd-stepper--low small { color: #ff9b5e; }
+.app-shell .hd-stepper--high small { color: #6cb8ff; }
 
 /* Covers, double size: a vertical position bar and open / stop / close stacked */
 .app-shell .device-tile--wide-cover > .tile-wide { align-self: stretch; }
@@ -1465,6 +1481,24 @@ export const themeExtras = String.raw`
 .app-shell .hd-vehicle-edit__colors button[aria-checked="true"] { box-shadow: 0 0 0 3px #fff; }
 .app-shell .hd-vehicle-edit__title { margin: calc(var(--u)*2.4) 0 0; font: 650 calc(var(--u)*1.9)/1.2 var(--f-body); }
 .app-shell .hd-vehicle-edit__hint { margin: calc(var(--u)*.6) 0 calc(var(--u)*1); color: var(--ink-2); font: 500 calc(var(--u)*1.4)/1.45 var(--f-body); }
+/* Appliance cards: the vehicle card's frame, with words where it shows the level. */
+.app-shell .hd-appliance__word, .app-shell .hd-vehicle--wide .hd-vehicle__level.hd-appliance__word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--u)*2.3); line-height: 1.15; }
+.app-shell .hd-vehicle--wide .hd-vehicle__level.hd-appliance__word { font-size: calc(var(--u)*3.1); }
+.app-shell .hd-item--small .hd-appliance .hd-vehicle__level.hd-appliance__word { font-size: calc(var(--u)*1.6); }
+.app-shell .hd-appliance .hd-vehicle__chips span { max-width: 100%; min-width: 0; }
+.app-shell .hd-appliance .hd-vehicle__chips svg { flex: none; }
+.app-shell .hd-appliance .hd-vehicle__chips em { overflow: hidden; text-overflow: ellipsis; font-style: normal; line-height: 1.3; }
+.app-shell .device-tile--active.hd-appliance .hd-vehicle__chips span { background: rgba(0,0,0,.07); }
+.app-shell .hd-appliance__badge--finished { background: #34c759; color: #fff; }
+.app-shell .hd-appliance__badge--problem { background: #ff453a; color: #fff; }
+.app-shell .hd-appliance__ring--loose { animation: hd-spin 2.4s linear infinite; }
+.app-shell.hd-anim .hd-appliance--running .hd-vehicle__icon svg { animation: hd-shake .45s linear infinite; }
+.app-shell.hd-motion .hd-appliance--fresh .hd-vehicle__art { animation: hd-appliance-done 2.4s ease-in-out infinite; }
+@keyframes hd-appliance-done { 50% { filter: drop-shadow(0 0 8px #34c759); } }
+@media (prefers-reduced-motion: reduce) { .app-shell .hd-appliance *, .app-shell .hd-appliance-sheet * { animation: none !important; } }
+.app-shell .hd-vehicle-sheet__hero b.hd-appliance__word { font-size: calc(var(--u)*4); white-space: normal; }
+.app-shell .hd-appliance-edit__limit { display: flex; align-items: center; gap: calc(var(--u)*.8); }
+.app-shell .hd-appliance-edit__limit input { width: 90px; height: calc(var(--u)*4.6); min-height: 38px; padding: 0 calc(var(--u)*1.2); border: 1px solid var(--line); border-radius: calc(var(--u)*1.4*var(--hd-r,1)); background: rgba(255,255,255,.06); color: inherit; font: 600 calc(var(--u)*1.6)/1 var(--f-body); }
 @media (max-width: 720px) { .app-shell .hd-vehicle-edit__row { grid-template-columns: minmax(0, 1fr); } .app-shell .hd-vehicle-edit__now { grid-column: 1; } }
 
 /* ---------- Floor plan: rooms of several rectangles, names, per-room spots ---------- */

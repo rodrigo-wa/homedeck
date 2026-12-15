@@ -43,6 +43,7 @@ _ALLOWED_BACKGROUNDS = {
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
 _ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d"}
+_ALLOWED_PLAN_QUALITIES = {"auto", "full", "lite"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
 _MAX_LAYOUTS = 300
@@ -810,6 +811,9 @@ def normalize_config(value: Any) -> HomeDeckConfig:
     config["free_rooms"] = _unique_strings(value.get("free_rooms"))[:50]
     if value.get("view_mode") in _ALLOWED_VIEW_MODES:
         config["view_mode"] = value["view_mode"]
+    # How the 3D plan is drawn on devices without a choice of their own.
+    if value.get("plan3d_quality") in _ALLOWED_PLAN_QUALITIES:
+        config["plan3d_quality"] = value["plan3d_quality"]
     # The background of the Kids layout (its own, so the regular one is kept for the other layouts).
     if value.get("kids_background") in _ALLOWED_KIDS_SCENES:
         config["kids_background"] = value["kids_background"]

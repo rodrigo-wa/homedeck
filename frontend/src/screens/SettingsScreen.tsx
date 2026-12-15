@@ -22,7 +22,7 @@ import { recapText } from "../recap-i18n";
 import type { Room } from "../types/discovery";
 import type { HomeAssistant } from "../types/home-assistant";
 import { hideSidebarPreferred, setHideSidebarPreferred } from "../sidebar";
-import { roomBarHidden, setRoomBarHidden, setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
+import { devicePlanQuality, setDevicePlanQuality, setPlanPace, roomBarHidden, setRoomBarHidden, setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
 import { isSilk } from "../keepAwake";
 import { deactivateLicense, getLicense, openPortal, type LicenseStatus } from "../api/license";
 import { LICENSE_ERRORS } from "../components/ProSheet";
@@ -30,6 +30,8 @@ import { getDefaultPanel, setSystemDefault, setUserDefault, type DefaultPanelSta
 import { EntityPicker } from "../components/EntityPicker";
 import { FeedbackSheet } from "../components/FeedbackSheet";
 import { HeavyLayoutSheet } from "../components/HeavyLayoutSheet";
+import { PLAN_QUALITIES, PlanQuality } from "../components/PlanQuality";
+import { qualityText } from "../plan3d-quality-i18n";
 import { LayoutPicker, Thumb as LayoutThumb, VIEW_MODES } from "../components/LayoutPicker";
 import { OPEN_METEO } from "../weather";
 import { DEFAULT_ACCENT, DEFAULT_CARDS, DEFAULT_HIGHLIGHT, FREE_BACKGROUNDS, FREE_VIEW_MODES, freeDevices, freeRoomIds, freeUsage, isControllable, panelRoomIds, desktopUrl, SUPPORT_EMAIL, usePlan } from "../plan";
@@ -252,6 +254,9 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           <h2>{t("viewMode")}</h2><p>{t("viewModeHint")}</p>
           <LayoutPicker onChange={(view_mode) => { if (view_mode === "plan3d" && draft.view_mode !== "plan3d") setHeavy(true); else update({ view_mode }); }} t={t} value={plan.pro || FREE_VIEW_MODES.includes(draft.view_mode) ? draft.view_mode : "grid"} />
           {devView && <p className="st-device-note"><HDIcon name="tablet" size={16} />{t("deviceOwnLayout").replace("{layout}", t(VIEW_MODES.find((mode) => mode.id === devView)?.name ?? "viewGrid"))}</p>}
+          {draft.view_mode === "plan3d" && plan.pro && <div className="st-quality"><h2>{qualityText(language)("title")}</h2><p>{qualityText(language)("hint")}</p>
+            <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
+          </div>}
         </section>}
 
         {section === "appearance" && <>
@@ -481,7 +486,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
 
         {section === "device" && <section className="st-panel">
           <h2>{t("sectionDevice")}</h2><p>{t("sectionDeviceDescription")}</p>
-          <DevicePrefsRows general={draft.view_mode} generalBackground={draft.background.preset} generalKids={draft.kids_background ?? "sky"} hass={hass} onUpsell={() => plan.upsell("feature")} pro={plan.pro} sidebarRow={<Row description={t("hideHaSidebarDescription")} label={t("hideHaSidebar")}><Switch checked={hideHaSidebar} label={t("hideHaSidebar")} onChange={(hidden) => { setHideHaSidebar(hidden); setHideSidebarPreferred(hidden); }} /></Row>} t={t} />
+          <DevicePrefsRows language={language} general={draft.view_mode} generalBackground={draft.background.preset} generalKids={draft.kids_background ?? "sky"} hass={hass} onUpsell={() => plan.upsell("feature")} pro={plan.pro} sidebarRow={<Row description={t("hideHaSidebarDescription")} label={t("hideHaSidebar")}><Switch checked={hideHaSidebar} label={t("hideHaSidebar")} onChange={(hidden) => { setHideHaSidebar(hidden); setHideSidebarPreferred(hidden); }} /></Row>} t={t} />
         </section>}
 
         {section === "system" && <StartScreenPanel hass={hass} t={t} />}
@@ -495,7 +500,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
         </section>}
       </section>
     </div>
-    {heavy && <HeavyLayoutSheet language={language} onApply={() => { setHeavy(false); update({ view_mode: "plan3d" }); }} onClose={() => setHeavy(false)} onDevice={() => { setHeavy(false); setSection("device"); }} t={t} />}
+    {heavy && <HeavyLayoutSheet language={language} onApply={(plan3d_quality) => { setHeavy(false); update({ view_mode: "plan3d", plan3d_quality }); }} onClose={() => setHeavy(false)} onDevice={() => { setHeavy(false); setSection("device"); }} t={t} />}
     {feedback && <FeedbackSheet hass={hass} language={language} onClose={() => setFeedback(false)} t={t} />}
     {managing && <EntityPicker filter={isControllable} language={language} onClose={() => setManaging(false)} onToggle={(id) => {
       const current = freeDevices(draft, rooms);
@@ -698,7 +703,7 @@ function SeasonsPanel({ draft, hass, onUpsell, pro, t, update }: { draft: HomeDe
 }
 
 /** Choices for this device only: lock editing, and the speaker Spotify starts on from here. */
-function DevicePrefsRows({ general, generalBackground, generalKids, hass, onUpsell, pro, sidebarRow, t }: { general: HomeDeckConfig["view_mode"]; generalBackground: string; generalKids: string; hass: HomeAssistant; onUpsell: () => void; pro: boolean; sidebarRow: ReactNode; t: (key: TranslationKey) => string }) {
+function DevicePrefsRows({ language, general, generalBackground, generalKids, hass, onUpsell, pro, sidebarRow, t }: { language?: string; general: HomeDeckConfig["view_mode"]; generalBackground: string; generalKids: string; hass: HomeAssistant; onUpsell: () => void; pro: boolean; sidebarRow: ReactNode; t: (key: TranslationKey) => string }) {
   const motion = useDevicePref(motionPrefs);
   const setMotion = (patch: Partial<typeof motion>) => setMotionPrefs({ ...motion, ...patch });
   const locked = useDevicePref(editingLocked);
@@ -707,6 +712,8 @@ function DevicePrefsRows({ general, generalBackground, generalKids, hass, onUpse
   const barUnlocked = useDevicePref(keyBarUnlocked);
   const view = useDevicePref(deviceViewMode);
   const background = useDevicePref(deviceBackground);
+  const planQuality = useDevicePref(devicePlanQuality);
+  const say = qualityText(language);
   const kidsScene = useDevicePref(deviceKidsScene);
   // The layout this device ends up with decides which background choice makes sense here.
   const kids = (view || general) === "kids";
@@ -725,6 +732,7 @@ function DevicePrefsRows({ general, generalBackground, generalKids, hass, onUpse
   return <>
     <h3 className="st-category">{t("deviceCatLook")}</h3>
     <Row description={t("deviceLayoutDescription")} label={t("deviceLayout")}><HDSelect ariaLabel={t("deviceLayout")} onChange={setDeviceViewMode} options={[{ value: "", label: t("useGeneral"), thumb: layoutThumb(general) }, ...VIEW_MODES.map((mode) => ({ value: mode.id, label: `${t(mode.name)}${pro_(FREE_VIEW_MODES.includes(mode.id))}`, thumb: layoutThumb(mode.id) }))]} value={view} /></Row>
+    {(view || general) === "plan3d" && <Row description={planQuality ? say(`${planQuality as "auto"}Text`) : say("deviceHint")} label={say("title")}><HDSelect ariaLabel={say("title")} onChange={setDevicePlanQuality} options={[{ value: "", label: t("useGeneral") }, ...PLAN_QUALITIES.map((id) => ({ value: id, label: say(id) }))]} value={planQuality} /></Row>}
     {kids
       ? <Row label={t("deviceKidsScene")}><HDSelect ariaLabel={t("deviceKidsScene")} onChange={setDeviceKidsScene} options={[{ value: "", label: t("useGeneral"), thumb: sceneThumb(generalKids) }, ...KIDS_SCENES.map(([scene, label]) => ({ value: scene, label: t(label), thumb: sceneThumb(scene) }))]} value={kidsScene} /></Row>
       : <Row label={t("deviceBackground")}><HDSelect ariaLabel={t("deviceBackground")} onChange={setDeviceBackground} options={[{ value: "", label: t("useGeneral"), thumb: backgroundThumb(generalBackground) }, ...BACKGROUNDS.map(([preset, label]) => ({ value: preset, label: `${t(label)}${pro_(FREE_BACKGROUNDS.includes(preset))}`, thumb: backgroundThumb(preset) }))]} value={background} /></Row>}

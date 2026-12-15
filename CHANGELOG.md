@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.1
+
+- 3D plan: the Home button (the house, at the foot of the side bar) now lets go of the room and shows the whole house in the panel: lights, climate, covers, media, doors and locks, with actions for all of them at once (turn on and off, open and close, pause, turn climate off) and your scenes. Gates and garage doors are left out, and so are covers, climate and players that ask before switching. Tap a room or a device to go back to its controls.
+- 3D plan: **3D plan quality**, for slower tablets and wall panels: Automatic, Full or Light. Light shows the same house, with the same lights and colors, in pictures made once on the device itself, with no 3D on the screen: instead of turning freely, a button shows the house from four sides, and the curtains in the house stay still (they keep working in the panel). Choose it for everyone in Settings → Layout, or for one screen in Settings → This device;
+- 3D plan: in Automatic, the default, a slow device is now noticed right as the plan opens and changes to Light by itself, with a notice. Before, the slowest ones stayed in full 3D.
+- 3D plan: the screens opened from the menu (Home cards, scenes, media, security and your own pages) now take the place of the house and its panel, in the same layout, instead of a window over everything. Closing them or tapping the house brings the plan back, with its entrance animations. Meanwhile the house isn't drawn, which spares the device.
+- 3D plan: the buttons at the top (calendar, to-do list, floors, home lights, Edit) trade their outline for a light fill.
+
 ## 0.20.0
 
 - New **3D plan** layout (Pro, Settings → Layout): the floor plan you drew becomes a 3D house, with walls, doors and furniture made from its rooms, lit by your own lamps in their real brightness and color. Drag to turn it, pinch to zoom, tap a room and the camera flies there, tap a lamp for the menu around it (full brightness, night light, next color, details, turn off).

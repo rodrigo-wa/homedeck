@@ -204,6 +204,7 @@ class HomeDeckConfig(TypedDict):
     free_devices: list[str]
     free_rooms: list[str]
     view_mode: str
+    plan3d_quality: str
     kids_background: str
     preferences: HomeDeckPreferences
     home: HomeDeckHeaderConfig
@@ -262,6 +263,7 @@ def default_config() -> HomeDeckConfig:
         "free_devices": [],
         "free_rooms": [],
         "view_mode": "grid",
+        "plan3d_quality": "auto",
         "kids_background": "sky",
         "preferences": {
             "temperature_unit": "auto",

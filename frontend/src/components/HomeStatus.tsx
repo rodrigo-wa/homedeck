@@ -14,7 +14,8 @@ interface HomeStatusProps {
   t: (key: TranslationKey) => string;
 }
 
-export function HomeStatus({ config, data, hass, t }: HomeStatusProps) {
+/** The lights of the whole house: which they are, how many are on, and how to switch them all. */
+export function useHomeLights(config: HomeDeckConfig, data: DiscoveryResponse, hass: HomeAssistant) {
   const [busy, setBusy] = useState(false);
   // The rooms' lights, plus lights added by hand anywhere in the panel (rooms, Home, pages, folders and
   // lists): light group helpers usually have no area, so discovery never puts them in a room.
@@ -27,13 +28,13 @@ export function HomeStatus({ config, data, hass, t }: HomeStatusProps) {
   }, [data.rooms, config.layouts, Object.keys(hass.states).length]);
   // A light group whose members are also here is counted through them, not as one more light.
   const listed = new Set(lightIds);
-  const activeLights = lightIds.filter((id) => {
-    const state = hass.states[id];
-    const members = state?.attributes.entity_id;
-    return state?.state === "on" && !(Array.isArray(members) && members.some((member) => listed.has(String(member))));
-  }).length;
+  const counted = (id: string) => {
+    const members = hass.states[id]?.attributes.entity_id;
+    return !(Array.isArray(members) && members.some((member) => listed.has(String(member))));
+  };
+  const on = lightIds.filter((id) => hass.states[id]?.state === "on" && counted(id)).length;
 
-  const setLights = async (service: "turn_on" | "turn_off") => {
+  const set = async (service: "turn_on" | "turn_off") => {
     if (busy || lightIds.length === 0) return;
     setBusy(true);
     try {
@@ -42,6 +43,13 @@ export function HomeStatus({ config, data, hass, t }: HomeStatusProps) {
       setBusy(false);
     }
   };
+
+  const total = lightIds.filter(counted).length;
+  return { ids: lightIds, on, total, busy, set };
+}
+
+export function HomeStatus({ config, data, hass, t }: HomeStatusProps) {
+  const { busy, ids: lightIds, on: activeLights, set: setLights } = useHomeLights(config, data, hass);
 
   return (
     <section className="home-status" aria-label={t("homeStatus")}>

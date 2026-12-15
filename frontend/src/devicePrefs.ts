@@ -42,6 +42,16 @@ export const setDeviceBackground = (preset: string) => write(BACKGROUND_KEY, pre
 export const deviceKidsScene = () => read(KIDS_KEY) ?? "";
 export const setDeviceKidsScene = (scene: string) => write(KIDS_KEY, scene || null);
 
+/** How this device draws the 3D plan ("" follows the panel's choice), and what it found out about itself: the quality it
+ * went down to (1 or 2), "lite" where the 3D is too slow, "none" where not even its pictures could be made. */
+const PLAN_KEY = "homedeck-device-plan3d";
+const PLAN_PACE_KEY = "homedeck-plan3d-quality";
+export const devicePlanQuality = () => read(PLAN_KEY) ?? "";
+export const planPace = () => { const pace = read(PLAN_PACE_KEY); return pace === "off" ? "lite" : pace ?? ""; };
+export const setPlanPace = (pace: string) => write(PLAN_PACE_KEY, pace || null);
+/** A new choice also gives the device another chance. */
+export const setDevicePlanQuality = (quality: string) => { write(PLAN_PACE_KEY, null); write(PLAN_KEY, quality || null); };
+
 /** Child lock on this device: the lock in the header, held 3 s to lock or unlock. While locked, the cards
  * marked "Lock with the child lock" do nothing. Off by default, and nothing is locked until a card is marked. */
 const CHILD_KEY = "homedeck-child-lock";

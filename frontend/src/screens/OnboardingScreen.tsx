@@ -49,6 +49,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
   const [navigation, setNavigation] = useState(config.navigation);
   const [viewMode, setViewMode] = useState(config.view_mode);
   const [heavy, setHeavy] = useState(false);
+  const [planQuality, setPlanQuality] = useState(config.plan3d_quality);
   const [kidsScene, setKidsScene] = useState(config.kids_background ?? "sky");
   const [screensaver, setScreensaver] = useState(config.screensaver);
   // Choices kept on this device (like in Settings → Device): they apply right away.
@@ -73,7 +74,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
   };
   const continueFree = () => { setSelectedRooms((current) => current.slice(0, plan.limits.rooms)); setStep(2); };
   const layoutName = t(VIEW_MODES.find((mode) => mode.id === viewMode)?.name ?? "viewGrid");
-  const complete = async () => { if (selectedRooms.length === 0) return; setSaving(true); try { const built: HomeDeckConfig = { ...config, version: 9, view_mode: viewMode, kids_background: kidsScene, screensaver, onboarding_complete: true, selected_rooms: selectedRooms, theme: "glass", accent_color: accentColor, background, home, global_actions: globalActions, navigation, layout: { ...config.layout, density: "comfortable" }, weather }; await onComplete(imported ? applyImport(built, imported.dashboard, { pages: imported.pages, onlyThese: imported.onlyThese, rooms: data.rooms, selectRooms: false }) : built); } finally { setSaving(false); } };
+  const complete = async () => { if (selectedRooms.length === 0) return; setSaving(true); try { const built: HomeDeckConfig = { ...config, version: 9, view_mode: viewMode, plan3d_quality: planQuality, kids_background: kidsScene, screensaver, onboarding_complete: true, selected_rooms: selectedRooms, theme: "glass", accent_color: accentColor, background, home, global_actions: globalActions, navigation, layout: { ...config.layout, density: "comfortable" }, weather }; await onComplete(imported ? applyImport(built, imported.dashboard, { pages: imported.pages, onlyThese: imported.onlyThese, rooms: data.rooms, selectRooms: false }) : built); } finally { setSaving(false); } };
   const actions = (back: number, next?: number) => <div className="setup-actions"><button className="secondary-button" onClick={() => setStep(back)} type="button">{t("back")}</button>{next != null && <button className="primary-button" onClick={() => setStep(next)} type="button">{t("continue")} <HDIcon name="chevron" size={17} /></button>}</div>;
 
   return <><main className="screen onboarding-screen theme-glass" style={style}>
@@ -102,6 +103,6 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
       {step === 8 && <div className="setup-panel setup-panel--ready"><span className="welcome-panel__mark"><HDIcon name="home" size={34} /></span><span className="eyebrow">HOMEDECK</span><h1>{t("setupReadyTitle")}</h1><p>{t("setupReadyDescription")}</p><div className="setup-ready-summary"><span><strong>{selectedRooms.length}</strong>{t("roomsPage")}</span><span><strong className="ready-color" style={{ background: accentColor }} />{t("accentColor")}</span><span><strong>{t(BACKGROUNDS.find(([preset]) => preset === background.preset)?.[1] ?? "backgroundEmber")}</strong>{t("background")}</span><span><strong>{layoutName}</strong>{t("viewMode")}</span></div><div className="setup-actions"><button className="secondary-button" onClick={() => setStep(7)} type="button">{t("back")}</button><button className="primary-button" disabled={saving || selectedRooms.length === 0} onClick={() => void complete()} type="button">{saving ? t("saving") : t("buildDashboard")}</button></div></div>}
     </section>
   </main>
-    {heavy && <div className="app-shell app-shell--overlay" style={{ "--hd-accent": "#f4edd9" } as CSSProperties}><HeavyLayoutSheet language={hass.locale?.language ?? hass.language} onApply={() => { setHeavy(false); setViewMode("plan3d"); }} onClose={() => setHeavy(false)} t={t} /></div>}
+    {heavy && <div className="app-shell app-shell--overlay" style={{ "--hd-accent": "#f4edd9" } as CSSProperties}><HeavyLayoutSheet language={hass.locale?.language ?? hass.language} onApply={(quality) => { setHeavy(false); setPlanQuality(quality); setViewMode("plan3d"); }} onClose={() => setHeavy(false)} t={t} /></div>}
   </>;
 }

@@ -64,6 +64,17 @@ export const themePlan = String.raw`
 /* Before the 3D plan becomes the layout of every device. */
 .app-shell .hd-heavy > p { margin: 0; color: var(--ink-2); font: 500 calc(var(--u)*1.85)/1.45 var(--f-body); }
 .app-shell .hd-heavy > .hd-heavy__risk { padding: calc(var(--u)*1.5) calc(var(--u)*1.8); border: 1px solid rgba(255,201,77,.45); border-radius: calc(var(--u)*2*var(--hd-r,1)); background: rgba(255,201,77,.12); color: var(--ink); }
+.app-shell .hd-quality { display: grid; gap: calc(var(--u)*.9); }
+.app-shell .hd-quality button { display: flex; align-items: flex-start; gap: calc(var(--u)*1.3); width: 100%; margin: 0; padding: calc(var(--u)*1.3) calc(var(--u)*1.6); border: 1px solid var(--line, rgba(127,127,127,.28)); border-radius: calc(var(--u)*1.8*var(--hd-r,1)); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.app-shell .hd-quality button[aria-checked="true"] { border-color: var(--hd-highlight, #ffc94d); background: color-mix(in srgb, var(--hd-highlight, #ffc94d) 12%, transparent); }
+.app-shell .hd-quality i { flex: none; width: calc(var(--u)*2.3); height: calc(var(--u)*2.3); margin-top: calc(var(--u)*.1); border: 2px solid var(--ink-3); border-radius: 50%; }
+.app-shell .hd-quality [aria-checked="true"] i { border: calc(var(--u)*.7) solid var(--hd-highlight, #ffc94d); }
+.app-shell .hd-quality span { display: grid; gap: calc(var(--u)*.3); }
+.app-shell .hd-quality b { font: 600 calc(var(--u)*1.85)/1.3 var(--f-body); }
+.app-shell .hd-quality small { color: var(--ink-2); font: 500 calc(var(--u)*1.6)/1.4 var(--f-body); }
+.app-shell .st-quality { margin-top: calc(var(--u)*3); }
+.app-shell .st-quality > p { margin: calc(var(--u)*.5) 0 0; color: var(--ink-2); font: 500 calc(var(--u)*1.7)/1.45 var(--f-body); }
+.app-shell .st-quality .hd-quality { margin-top: calc(var(--u)*1.4); }
 .app-shell .hd-heavy__path { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*.8); margin: 0; padding: 0; list-style: none; font: 600 calc(var(--u)*1.8)/1.3 var(--f-body); }
 .app-shell .hd-heavy__path li { display: flex; align-items: center; gap: calc(var(--u)*.8); }
 .app-shell .hd-heavy__path li:not(:last-child)::after { content: "›"; color: var(--ink-3); }

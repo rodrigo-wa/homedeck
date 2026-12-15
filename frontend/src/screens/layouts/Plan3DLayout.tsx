@@ -10,16 +10,19 @@ import { EntityIcon, HDIcon, type IconName } from "../../components/HDIcon";
 import { HomeStatus } from "../../components/HomeStatus";
 import { SceneStrip } from "../../components/SceneStrip";
 import { hourOptions } from "../../clock";
-import { childLocked, childLockNote, editingLocked, motionPrefs, useDevicePref } from "../../devicePrefs";
+import { childLocked, childLockNote, devicePlanQuality, editingLocked, motionPrefs, planPace, setDevicePlanQuality, setPlanPace, useDevicePref } from "../../devicePrefs";
 import { isRoomLight, roomTemperature, useMinute } from "../../personalize";
 import { plan3dText } from "../../plan3d-i18n";
 import { houseText } from "../../plan3d-house-i18n";
+import { qualityText } from "../../plan3d-quality-i18n";
 import { recapText } from "../../recap-i18n";
 import { defaultYear } from "../../recap";
 import { clamp, Icon, lampCan, lampNow, type LampPatch, type PlanIcon } from "../../plan3d/Controls";
 import { HouseEditor, PieceTools, useHouseDraft, useHouseEditor } from "../../plan3d/Editor";
 import { buildHouse, spotAt, spread } from "../../plan3d/house";
+import { HouseLine, HousePane } from "../../plan3d/HousePane";
 import { dress, hangs, hangsAs, roomsBy, type PlanCover } from "../../plan3d/covers";
+import { LitePlan } from "../../plan3d/lite";
 import { ClimatePane, CoverPane, coverOpen, LightPane, MediaPane, useSend } from "../../plan3d/Panes";
 import type { Drop, PlanScene } from "../../plan3d/scene";
 import { betweenTints, planTint, type PlanTint } from "../../plan3d/tint";
@@ -36,7 +39,7 @@ import { isOn, roomLights, tapEntity, useHold } from "./shared";
 
 // The 3D plan layout (Pro): the house of the floor plan built in 3D, lit by its own lamps, with a rail that
 // chooses what it shows and a glass panel with the controls of the room. The other screens of HomeDeck
-// open as a sheet over it. The 3D engine is a file of its own that loads only here; a device that can't
+// take its place. The 3D engine is a file of its own that loads only here; a device that can't
 // draw it gets the flat plan in the same place.
 
 interface Plan3DLayoutProps extends ScreenProps {
@@ -61,7 +64,8 @@ const OPENINGS = new Set(["door", "window", "garage_door", "opening"]);
 const NO_FLOOR = "__none__";
 const LOOSE = "__unassigned__";
 const ROOM_KEY = "homedeck-plan3d-room";
-const QUALITY_KEY = "homedeck-plan3d-quality";
+/** Written while the house opens: still there next time, the device froze or somebody gave up waiting. */
+const TRY_KEY = "homedeck-plan3d-try";
 const INVITE_KEY = "homedeck-plan3d-invite";
 const remember = (key: string, value: string | null) => { try { if (value == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* lasts this visit */ } };
 const recall = (key: string) => { try { return window.localStorage.getItem(key); } catch { return null; } };
@@ -129,7 +133,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLElement>(null);
   const rail = useRef<HTMLElement>(null);
-  const scene = useRef<PlanScene | null>(null);
+  const scene = useRef<PlanScene | LitePlan | null>(null);
   const eye = useRef<SVGGElement>(null);
   const pinNodes = useRef(new Map<string, HTMLElement>());
   const { unit, shape, short } = useSizes(root);
@@ -155,11 +159,24 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const [roomMenu, setRoomMenu] = useState(false);
   const [pageMenu, setPageMenu] = useState(false);
   const [cards, setCards] = useState(false);
+  // The Home button lets go of the room: the panel shows the whole house until a room or a device is chosen.
+  const [whole, setWhole] = useState(false);
   const [modal, setModal] = useState<DiscoveredEntity | null>(null);
   const [index, setIndex] = useState<Record<string, number>>({});
-  const [ready, setReady] = useState(false);
-  // "off" once this device proved too slow for 3D, kept until someone tries again.
-  const [flat, setFlat] = useState(() => recall(QUALITY_KEY) === "off");
+  // Which engine is up (0 = none): a new one gets everything again, from the house to the lamps.
+  const [ready, setReady] = useState(0);
+  const engines = useRef(0);
+  // What this device was told to do, or else everybody; "auto" goes by what it found out about itself.
+  const q = useMemo(() => qualityText(language), [language]);
+  const ownQuality = useDevicePref(devicePlanQuality);
+  const pace = useDevicePref(planPace);
+  const quality = ownQuality || config.plan3d_quality || "auto";
+  // What failed on this visit only, such as a file that didn't arrive: the next visit tries again.
+  const [failed, setFailed] = useState<"" | "lite" | "none">("");
+  const flat = pace === "none" || failed === "none";
+  const light = failed === "lite" || quality === "lite" || (quality !== "full" && pace === "lite");
+  const [busy, setBusy] = useState(false);
+  const [slowNote, setSlowNote] = useState<"switched" | "struggling" | null>(null);
   const hold = useHold();
 
   /* ---------- the house ---------- */
@@ -183,7 +200,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const [touchedRoom, setTouchedRoom] = useState<string | null>(null);
   useEffect(() => { setTouchedRoom(null); }, [editing, open?.id, floor?.id]);
   const room = (touchedRoom ? onFloor.find((item) => item.id === touchedRoom) : undefined) ?? open ?? onFloor.find((item) => item.id === lastRoom) ?? onFloor.find((item) => item.entities.some(isRoomLight)) ?? onFloor[0] ?? data.rooms[0];
-  useEffect(() => { if (open) { setLastRoom(open.id); remember(ROOM_KEY, open.id); setFloorId(open.id === LOOSE ? null : open.floor_id ?? NO_FLOOR); } }, [open?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setWhole(false); setLastRoom(open.id); remember(ROOM_KEY, open.id); setFloorId(open.id === LOOSE ? null : open.floor_id ?? NO_FLOOR); } }, [open?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aspect = useGridAspect(floor ? saved?.images?.[floor.id]?.src : undefined);
   const drawn = useMemo(() => {
@@ -320,6 +337,8 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     if (hit && hit.id !== open?.id) onGo("rooms", hit.id); else if (open) onGo("home");
   };
   const inviting = invite && undrawn && !editing && !locked && hass.user?.is_admin !== false && !planPage && !page && !cards && !flat && house.rooms.length > 0;
+  const houseRef = useRef(house);
+  houseRef.current = house;
   const toolsTop = useRef(0);
   toolsTop.current = 64 * (unit || 1);
   const placePins = useCallback(() => {
@@ -330,6 +349,12 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       if (!node) continue;
       const at = made.project(pin.x, pin.kind === "light" ? 1.05 : pin.low ? 0.1 : 0.9, pin.z);
       node.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    }
+    for (const place of houseRef.current.rooms) {
+      const node = pinNodes.current.get(`::name|${place.id}`);
+      if (!node) continue;
+      const at = made.project(place.main.x + place.main.w / 2, 0.1, place.main.z + place.main.d * 0.6);
+      node.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
     }
     const tools = pinNodes.current.get("::tools");
     const held = tools && made.selectedAt();
@@ -348,25 +373,50 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   }, [shape, short, unit, building, inviting, guide, shape === "phone" ? under : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
-  const giveUp = useCallback((keep: boolean) => { if (keep) remember(QUALITY_KEY, "off"); setFlat(true); }, []);
+  // The house is changed in the full 3D, whatever this device normally shows.
+  const pictures = light && !building;
 
   useEffect(() => {
     if (flat) return;
     let gone = false;
-    let made: PlanScene | null = null;
+    let made: PlanScene | LitePlan | null = null;
+    // Closing the page is fine; only a page that died leaves its mark.
+    const tries = Number(recall(TRY_KEY)) || 0;
+    const calm = () => remember(TRY_KEY, null);
+    if (!building) {
+      if (quality === "auto" && !light && tries > 0) { calm(); setPlanPace("lite"); setSlowNote("switched"); return; }
+      remember(TRY_KEY, String(tries + 1));
+    }
+    const away = () => { if (document.hidden) calm(); };
+    window.addEventListener("pagehide", calm);
+    document.addEventListener("visibilitychange", away);
+    const over = building || pictures ? undefined : window.setTimeout(calm, 12000);
+    const leave = () => { gone = true; window.clearTimeout(over); window.removeEventListener("pagehide", calm); document.removeEventListener("visibilitychange", away); if (!building) calm(); setReady(0); setBusy(false); made?.dispose(); scene.current = null; };
+    if (pictures) {
+      if (tries > 2 || !canvas.current) { calm(); setPlanPace("none"); return leave; }
+      made = new LitePlan(canvas.current, {
+        still, tint: tintRef.current.hex, onFrame: placePins, onTap: (spot) => tapped.current(spot),
+        onBusy: (now) => { if (!now) calm(); setBusy(now); }, onGiveUp: () => setFailed("none"),
+      });
+      scene.current = made;
+      made.setInsets(insetsRef.current());
+      setBusy(true); setReady(engines.current += 1);
+      return leave;
+    }
     void import("../../plan3d/scene").then(({ PlanScene }) => {
       if (gone || !canvas.current) return;
       made = new PlanScene(canvas.current, {
-        still, quality: clamp(Number(recall(QUALITY_KEY)) || 0, 0, 2), tint: tintRef.current.hex, onFrame: placePins, onTap: (spot, cover) => tapped.current(spot, cover),
-        onQuality: (quality) => remember(QUALITY_KEY, String(quality)), onGiveUp: () => giveUp(true),
+        still, quality: quality === "full" ? 0 : light ? 2 : clamp(Number(planPace()) || 0, 0, 2), tint: tintRef.current.hex, onFrame: placePins, onTap: (spot, cover) => tapped.current(spot, cover),
+        onQuality: (now) => setPlanPace(String(now)), onGiveUp: () => { if (light) { setFailed("none"); return; } if (quality === "full") setFailed("lite"); else setPlanPace("lite"); setSlowNote("switched"); },
+        onStruggle: light || quality === "full" ? () => { if (!light) setSlowNote((now) => now ?? "struggling"); } : undefined,
         onPick: (id) => hands.current.pick(id), onDrop: (id: string, at: Drop) => hands.current.drop(id, at),
       });
       scene.current = made;
       made.setInsets(insetsRef.current());
-      setReady(true);
-    }).catch(() => { if (!gone) giveUp(false); });
-    return () => { gone = true; setReady(false); made?.dispose(); scene.current = null; };
-  }, [flat]); // eslint-disable-line react-hooks/exhaustive-deps
+      setReady(engines.current += 1);
+    }).catch(() => { if (!gone) setFailed(light ? "none" : "lite"); });
+    return leave;
+  }, [flat, pictures, quality]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { scene.current?.setStill(still); }, [still, ready]);
   // The colors flow to the new background in half a second. They are written straight on the page, without React.
   useLayoutEffect(() => {
@@ -416,10 +466,23 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   /* ---------- moving around ---------- */
 
   const sheet = Boolean(planPage || page || cards);
+  // Another screen takes the place of the plan and its panel. It stays a moment after it is closed, to leave in its turn.
+  const opened = useRef<{ key: string; body: ReactNode } | null>(null);
+  const [, setGone] = useState(0);
+  useEffect(() => {
+    if (sheet || !opened.current) return;
+    const timer = window.setTimeout(() => { opened.current = null; setGone((n) => n + 1); }, 320);
+    return () => window.clearTimeout(timer);
+  }, [sheet]);
+  // Nobody sees the house: it isn't drawn until it comes back.
+  useEffect(() => { if (ready) scene.current?.setAway(sheet); }, [ready, sheet]);
   const goPage = (target: string) => { setPageMenu(false); setPicked(null); setCards(false); onGo(target); };
   const goRoom = (id: string) => { setTouchedRoom(null); setRoomMenu(false); setPicked(null); setCards(false); onGo("rooms", id); };
   const goFloor = (id: string) => { setPicked(null); setFloorId(id); if (open) onGo("home"); };
   const goHouse = () => { setPageMenu(false); setRoomMenu(false); setPicked(null); setCards(false); onGo("home"); };
+  /** The Home button: back to the plan, and the panel to the whole house; already there, the view is put back too. */
+  const showHouse = () => { if (!sheet && !open) scene.current?.focus(null); goHouse(); setWhole(true); };
+  const atHome = whole && !open && !editing;
   useEffect(() => { if (activePage !== "home" && activePage !== "rooms") setCards(false); }, [activePage]);
   useEffect(() => { setPicked(null); }, [room?.id, editing]);
   useEscape(() => { if (pageMenu) setPageMenu(false); else if (roomMenu) setRoomMenu(false); else if (picked) setPicked(null); else if (sheet || open) goHouse(); }, !modal && !editing && (pageMenu || roomMenu || Boolean(picked) || sheet || Boolean(open)));
@@ -432,6 +495,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const pickFilter = (next: Filter) => {
     setFilter(next); setPicked(null); setCards(false);
     if (sheet) onGo("home");
+    if (atHome) return;
     // The room has nothing of that: the panel goes to one that does, on this floor when possible.
     const domain = FILTERS.find((item) => item.id === next)?.domain;
     const has = (item: Room) => item.entities.some((entity) => entity.domain === domain && !entity.hidden);
@@ -440,7 +504,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     if (!other) return;
     if (open) onGo("rooms", other.id); else { setLastRoom(other.id); setFloorId(other.floor_id ?? NO_FLOOR); }
   };
-  const toRoom = (id: string) => { if (id === room?.id) return; if (open) onGo("rooms", id); else { setLastRoom(id); remember(ROOM_KEY, id); } };
+  const toRoom = (id: string) => { setWhole(false); if (id === room?.id) return; if (open) onGo("rooms", id); else { setLastRoom(id); remember(ROOM_KEY, id); } };
   /** Brings a device to the panel, with its room. */
   const showIn = (kind: Filter, entity: DiscoveredEntity, id: string) => {
     toRoom(id);
@@ -466,24 +530,37 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   // The small plan at the bottom holds the button to change it; without it (phone, editing, plain plan) the button is at the top.
   const corner = shape !== "phone" && !flat && !editing && house.rooms.length > 0;
   const sides = both && !cards && <div className="p3-floors p3-sides" role="group">{(["house", "rooms"] as const).map((id) => <button aria-pressed={side === id} key={id} onClick={() => setSide(id)} type="button">{h(id === "house" ? "tabHouse" : "tabRooms")}</button>)}</div>;
-  const editButton = !locked && <button aria-pressed={editing} className={`p3-edit${editing ? " p3-edit--on" : ""}`} onClick={props.onToggleEdit} type="button"><i><Icon name={editing ? "check" : "pencil"} size={17} /></i>{editing ? t("doneEditing") : sheet ? t("editScreen") : p("editPlan")}</button>;
+  const editAs = (label: string) => !locked && <button aria-pressed={editing} className={`p3-edit${editing ? " p3-edit--on" : ""}`} onClick={props.onToggleEdit} type="button"><i><Icon name={editing ? "check" : "pencil"} size={17} /></i>{editing ? t("doneEditing") : label}</button>;
+  const editButton = editAs(p("editPlan"));
   const pages: Array<{ id: string; label: string; icon: IconName; run: () => void; here: boolean }> = [
-    { id: "house", label: p("house"), icon: "plan", run: goHouse, here: !sheet },
+    { id: "house", label: p("house"), icon: "plan", run: showHouse, here: !sheet },
     { id: "cards", label: p("cards"), icon: "home", run: () => { goHouse(); setCards(true); }, here: cards },
     ...links.filter((link) => link.id !== "plan").map((link) => ({ id: link.id, label: link.label, icon: link.icon, run: () => goPage(link.id), here: Boolean(page && pageId(page) === link.id) })),
   ];
   const { bounds } = house;
 
-  return <main className={`screen p3 p3--${shape}${short ? " p3--short" : ""}${editing ? " screen--editing" : ""}${sheet ? " p3--sheet" : ""}${guide && both && !building ? " p3--drawing" : ""}${floors.length > 1 ? " p3--floors" : ""}`} ref={root} style={{ "--p": `${unit || 0.8}px` } as CSSProperties}>
+  if (sheet) opened.current = { key: cards ? "cards" : page ? pageId(page) : "plan", body: <>
+      <div className="p3-sheet__bar">{editAs(t("editScreen"))}<button aria-label={t("close")} className="p3-round" onClick={goHouse} type="button"><Icon name="close" size={22} /></button></div>
+      <div className={`p3-scroll${planPage ? " p3-scroll--plan" : ""}`}>
+        {planPage ?? (page ? <SheetPage onOpen={setModal} page={page} props={props} /> : <>
+          <header className="p3-sheet__head"><h2>{p("cards")}</h2></header>
+          {editing && <p className="edit-hint">{t("editHint")}</p>}
+          {config.visibility.home_cards.scenes && <SceneStrip props={props} />}
+          <HomeGrid {...props} className="sb-grid p3-grid" onOpenRoom={goRoom} />
+        </>)}
+      </div>
+  </> };
+
+  return <main className={`screen p3 p3--${shape}${short ? " p3--short" : ""}${editing ? " screen--editing" : ""}${pictures ? " p3--lite" : ""}${sheet ? " p3--sheet" : ""}${guide && both && !building ? " p3--drawing" : ""}${floors.length > 1 ? " p3--floors" : ""}`} ref={root} style={{ "--p": `${unit || 0.8}px` } as CSSProperties}>
     <div className="p3-stage" ref={stage}>
       {!flat && <div aria-hidden={editing && !building} className={`p3-view${editing && !building ? " p3-view--away" : ""}${building ? " p3-view--building" : ""}`}>
-        <canvas aria-label={p("plan")} ref={canvas} />
-        {!ready && <p className="p3-failed">{p("loading")}</p>}
-        {ready && building && <div className="p3-pins">
-          {house.rooms.map((place) => <PinName key={place.id} name={place.name} nodes={pinNodes.current} place={place} scene={scene.current} />)}
+        <canvas aria-label={p("plan")} key={pictures ? "pictures" : "3d"} ref={canvas} />
+        {(!ready || (pictures && busy)) && <p className="p3-failed">{p("loading")}</p>}
+        {ready > 0 && building && <div className="p3-pins">
+          {house.rooms.map((place) => <PinName id={place.id} key={place.id} name={place.name} nodes={pinNodes.current} />)}
           <PieceTools editor={editor} h={h} hold={(node) => { if (node) { pinNodes.current.set("::tools", node); placePins(); } else pinNodes.current.delete("::tools"); }} />
         </div>}
-        {ready && !building && <div className="p3-pins">{pins.filter((pin) => pin.kind === "light").map((pin, i) => {
+        {ready > 0 && !building && <div className="p3-pins">{pins.filter((pin) => pin.kind === "light").map((pin, i) => {
           const now = lampNow(hass.states[pin.entity.entity_id], drafts[pin.entity.entity_id]);
           const isOpen = pin.key === picked;
           const can = lampCan(hass.states[pin.entity.entity_id]);
@@ -509,7 +586,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
           const away = view !== pin.kind && !pin.alert;
           const reading = pin.kind === "climate" ? (typeof state?.attributes.current_temperature === "number" ? `${Math.round(state.attributes.current_temperature * 10) / 10}°` : pin.entity.name)
             : pin.kind === "cover" ? `${Math.round(coverOpen(pin.entity, state) * 100)}%` : pin.kind === "media" ? (playing ? String(state?.attributes.media_title ?? pin.entity.name) : t("stateOff")) : null;
-          const look = `p3-pin${reading ? " p3-pin--chip" : " p3-pin--dot"}${on ? " p3-pin--on" : ""}${playing ? " p3-pin--beat" : ""}${away ? " p3-pin--gone" : ""}${pin.alert ? " p3-pin--alert" : ""}${reading && pin.room === room?.id && view === pin.kind ? " p3-pin--here" : ""}`;
+          const look = `p3-pin${reading ? " p3-pin--chip" : " p3-pin--dot"}${on ? " p3-pin--on" : ""}${playing ? " p3-pin--beat" : ""}${away ? " p3-pin--gone" : ""}${pin.alert ? " p3-pin--alert" : ""}${reading && !atHome && pin.room === room?.id && view === pin.kind ? " p3-pin--here" : ""}`;
           const press = () => {
             if (!reading) { if (pin.alert && view !== "all") openDetails(pin.entity); else tapEntity(hass, pin.entity, openDetails); return; }
             showIn(pin.kind, pin.entity, pin.room);
@@ -519,53 +596,58 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
               {reading ? <><Icon name={FILTERS.find((item) => item.id === pin.kind)!.icon} size={16} /><span>{reading}</span></> : <EntityIcon entity={pin.entity} size={16} />}</button>
           </div>;
         })}
-        {saved?.show_names && house.rooms.map((place) => <PinName key={place.id} name={place.name} nodes={pinNodes.current} place={place} scene={scene.current} />)}
+        {saved?.show_names && house.rooms.map((place) => <PinName id={place.id} key={place.id} name={place.name} nodes={pinNodes.current} />)}
         </div>}
       </div>}
       {(flat || (editing && !building)) && !sheet && <div className={`p3-flat${editing ? " p3-flat--editing" : ""}`}>
-        {flat && !editing && <p className="p3-note">{p("flat")}<button onClick={() => { remember(QUALITY_KEY, null); setFlat(false); }} type="button">{p("retry")}</button></p>}
+        {flat && !editing && <p className="p3-note">{p("flat")}<button onClick={() => { setFailed(""); setPlanPace(""); }} type="button">{p("retry")}</button></p>}
         {guide && both && <div className="p3-note p3-note--guide"><b>1</b><p>{h("guideRooms")}</p><button onClick={() => setSide("house")} type="button">{h("see3d")}</button></div>}
         <FloorPlan {...props} embedded floor={floor?.id} onFloor={goFloor} onOpenRoom={goRoom} />
       </div>}
       {house.rooms.length === 0 && !editing && <div className="p3-failed p3-failed--empty"><p>{t("floorplanEmpty")}</p><button onClick={props.onSettings} type="button">{t("settings")}</button></div>}
-      {inviting && <section className="p3-invite"><div><b>{h("invite")}</b><p>{h("inviteText")}</p></div><button className="p3-invite__go" onClick={props.onToggleEdit} type="button">{h("inviteGo")}</button><button aria-label={t("close")} className="p3-invite__close" onClick={() => { remember(INVITE_KEY, "off"); setInvite(false); }} type="button"><Icon name="close" size={18} /></button></section>}
+      {inviting && !slowNote && <section className="p3-invite"><div><b>{h("invite")}</b><p>{h("inviteText")}</p></div><button className="p3-invite__go" onClick={props.onToggleEdit} type="button">{h("inviteGo")}</button><button aria-label={t("close")} className="p3-invite__close" onClick={() => { remember(INVITE_KEY, "off"); setInvite(false); }} type="button"><Icon name="close" size={18} /></button></section>}
+      {slowNote && !editing && !flat && <section className="p3-invite p3-invite--slow" role="status"><div><p>{q(slowNote)}</p></div>
+        {slowNote === "struggling" ? <button className="p3-invite__go" onClick={() => { setSlowNote(null); setDevicePlanQuality("lite"); }} type="button">{q("useLite")}</button> : <button className="p3-invite__go" onClick={() => { setSlowNote(null); props.onSettings(); }} type="button">{q("options")}</button>}
+        <button aria-label={t("close")} className="p3-invite__close" onClick={() => setSlowNote(null)} type="button"><Icon name="close" size={18} /></button></section>}
       {guide && building && !editor.chosen && <section className="p3-invite p3-invite--step"><b>2</b><div><p>{h("guideHouse")}</p></div><button aria-label={t("close")} className="p3-invite__close" onClick={() => setGuide(false)} type="button"><Icon name="close" size={18} /></button></section>}
 
       <i className="p3-shade" />
       <header className="p3-hello" ref={hello}>
         {/* The clock, or the day when the clock is off in Settings → Home. */}
         <div className="p3-clock"><h1>{config.home.show_clock ? time : today}</h1><AgendaButtons config={config} hass={hass} language={language} t={t} /></div>
-        {!sheet && <div className="p3-tools">
+        <div className="p3-tools">
           {!corner && !inviting && editButton}{sides}
           {(!editing || building) && floors.length > 1 && <div aria-label={p("floor")} className="p3-floors" role="group">{floors.map((item) => <button aria-pressed={item.id === floor?.id} key={item.id} onClick={() => goFloor(item.id)} type="button">{floorName(item.id)}</button>)}</div>}
           {!editing && !(inviting && shape === "phone") && config.visibility.home_cards.status && <HomeStatus config={config} data={data} hass={hass} t={t} />}
-        </div>}
+        </div>
         {shape === "phone" && !editing && <HeaderNotices config={config} hass={hass} language={language} t={t} />}
       </header>
       <div className="p3-sky"><ContextHeader config={config} hass={hass} language={language} notices={shape !== "phone"} onSettings={props.onSettings} part="status" t={t} />{config.home.show_clock && <><i /><b>{today}</b></>}</div>
       {!flat && (!editing || building) && house.rooms.length > 0 && <>
-        <div className="p3-corner"><button aria-label={p("house")} className="p3-mini" onClick={goHouse} type="button"><svg viewBox={`${bounds.x - 0.6} ${bounds.z - 0.6} ${bounds.w + 1.2} ${bounds.d + 1.2}`}>
-          {house.rooms.flatMap((place) => place.floor.map((part, i) => <rect className={place.id === room?.id ? "p3-on" : ""} height={part.d} key={`${place.id}${i}`} width={part.w} x={part.x} y={part.z} />))}
+        <div className="p3-corner"><button aria-label={p("house")} className="p3-mini" onClick={showHouse} type="button"><svg viewBox={`${bounds.x - 0.6} ${bounds.z - 0.6} ${bounds.w + 1.2} ${bounds.d + 1.2}`}>
+          {house.rooms.flatMap((place) => place.floor.map((part, i) => <rect className={!atHome && place.id === room?.id ? "p3-on" : ""} height={part.d} key={`${place.id}${i}`} width={part.w} x={part.x} y={part.z} />))}
           {house.walls.filter((wall) => !wall.door).map((wall, i) => <line key={i} x1={wall.x1} x2={wall.x2} y1={wall.z1} y2={wall.z2} />)}
           <g ref={eye}><path d="M0 0 L-1.500 -3 A3.350 3.350 0 0 1 1.500 -3z" /><circle r=".3" /></g>
-        </svg></button>{corner && !sheet && !inviting && editButton}</div>
-        <div className="p3-zoom"><button aria-label={p("zoomIn")} onClick={() => scene.current?.zoom(0.8)} type="button"><Icon name="zoomIn" size={30} /></button><button aria-label={p("zoomOut")} onClick={() => scene.current?.zoom(1.25)} type="button"><Icon name="zoomOut" size={30} /></button></div>
+        </svg></button>{corner && !inviting && editButton}</div>
+        <div className="p3-zoom">{pictures && <button aria-label={q("turn")} className="p3-zoom__turn" onClick={() => { const made = scene.current; if (made && "turn" in made) made.turn(); }} title={q("turn")} type="button"><Icon name="turn" size={28} /></button>}<button aria-label={p("zoomIn")} onClick={() => scene.current?.zoom(0.8)} type="button"><Icon name="zoomIn" size={30} /></button><button aria-label={p("zoomOut")} onClick={() => scene.current?.zoom(1.25)} type="button"><Icon name="zoomOut" size={30} /></button></div>
       </>}
     </div>
 
-    <aside aria-label={room && name(room)} className="p3-panel" hidden={!room} ref={panel}>
+    <aside aria-label={atHome ? p("house") : room && name(room)} className="p3-panel" hidden={!room} ref={panel}>
       <div className="p3-panel__head">
-        <button aria-expanded={roomMenu} className="p3-panel__room" onClick={() => setRoomMenu(!roomMenu)} type="button"><span key={room?.id}>{room && name(room)}</span><Icon name="chevron" size={22} /></button>
+        <button aria-expanded={roomMenu} className="p3-panel__room" onClick={() => setRoomMenu(!roomMenu)} type="button"><span key={atHome ? "house" : room?.id}>{atHome ? p("house") : room && name(room)}</span><Icon name="chevron" size={22} /></button>
         {building ? <button aria-label={h("undo")} className="p3-panel__gear p3-panel__undo" disabled={!canUndo} onClick={editor.undo} title={h("undo")} type="button"><Icon name="undo" size={21} /></button> : <button aria-label={t("settings")} className="p3-panel__gear" onClick={props.onSettings} type="button"><Icon name="gear" size={20} /></button>}
         {roomMenu && <div className="p3-menu">{floors.map((item) => <div key={item.id}>
           {floors.length > 1 && <p>{floorName(item.id)}</p>}
-          <ul>{item.rooms.map((one, i) => { const { lights, on } = roomLights(hass, one); return <li key={one.id} style={{ "--i": i } as CSSProperties}><button aria-current={one.id === room?.id} onClick={() => goRoom(one.id)} type="button">{name(one)}{lights.length > 0 && <small className={on.length > 0 ? "p3-lit" : undefined}>{on.length > 0 ? on.length : ""}<Icon name="bulb" size={14} /></small>}</button></li>; })}</ul>
+          <ul>{item.rooms.map((one, i) => { const { lights, on } = roomLights(hass, one); return <li key={one.id} style={{ "--i": i } as CSSProperties}><button aria-current={!atHome && one.id === room?.id} onClick={() => goRoom(one.id)} type="button">{name(one)}{lights.length > 0 && <small className={on.length > 0 ? "p3-lit" : undefined}>{on.length > 0 ? on.length : ""}<Icon name="bulb" size={14} /></small>}</button></li>; })}</ul>
         </div>)}
-        {data.rooms.some((item) => item.id === LOOSE) && <ul><li><button aria-current={room?.id === LOOSE} onClick={() => goRoom(LOOSE)} type="button">{t("unassigned")}</button></li></ul>}</div>}
+        {data.rooms.some((item) => item.id === LOOSE) && <ul><li><button aria-current={!atHome && room?.id === LOOSE} onClick={() => goRoom(LOOSE)} type="button">{t("unassigned")}</button></li></ul>}</div>}
       </div>
-      {room && !building && <RoomLine hass={hass} language={language} openLamp={view === "light" ? openPin?.entity : undefined} p={p} patch={patchOf} room={room} t={t} />}
-      {building && <div className="p3-panel__body" key="building"><HouseEditor change={change} covers={(part) => { const near = roomsBy(house, part); return { list: [...planCovers].sort((a, b) => Number(near.includes(b.room)) - Number(near.includes(a.room))).map((item) => ({ id: item.entity.entity_id, name: item.entity.name })), hung: dressed.filter((item) => item.part.id === part.id).map((item) => ({ id: item.cover.entity.entity_id, name: item.cover.entity.name })) }; }} editor={editor} h={h} house={house} language={language} look={tint.key} own={own} root={root.current} roomId={room?.id} scene={ready ? scene.current : null} /></div>}
-      {!building && <div className={`p3-panel__body p3-panel__body--${view}`} key={view}>
+      {atHome && <HouseLine p={p} props={props} />}
+      {room && !building && !atHome && <RoomLine hass={hass} language={language} openLamp={view === "light" ? openPin?.entity : undefined} p={p} patch={patchOf} room={room} t={t} />}
+      {building && <div className="p3-panel__body" key="building"><HouseEditor change={change} covers={(part) => { const near = roomsBy(house, part); return { list: [...planCovers].sort((a, b) => Number(near.includes(b.room)) - Number(near.includes(a.room))).map((item) => ({ id: item.entity.entity_id, name: item.entity.name })), hung: dressed.filter((item) => item.part.id === part.id).map((item) => ({ id: item.cover.entity.entity_id, name: item.cover.entity.name })) }; }} editor={editor} h={h} house={house} language={language} look={tint.key} own={own} root={root.current} roomId={room?.id} scene={ready && !pictures ? scene.current as PlanScene | null : null} /></div>}
+      {atHome && <div className="p3-panel__body" key="house"><HousePane current={view} onSecurity={links.some((link) => link.id === "security") ? () => goPage("security") : undefined} onShow={pickFilter} p={p} props={props} /></div>}
+      {!building && !atHome && <div className={`p3-panel__body p3-panel__body--${view}`} key={view}>
         {view === "light" && <LightPane {...pane} control={control} />}
         {view === "climate" && <ClimatePane {...pane} {...pager("climate", domainHere("climate"))} />}
         {view === "cover" && <CoverPane {...pane} {...pager("cover", domainHere("cover"))} />}
@@ -577,17 +659,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       </div>}
     </aside>
 
-    {sheet && <section className="p3-sheet" key={cards ? "cards" : page ? pageId(page) : "plan"}>
-      <div className="p3-sheet__bar">{editButton}<button aria-label={t("close")} className="p3-round" onClick={goHouse} type="button"><Icon name="close" size={22} /></button></div>
-      <div className={`p3-scroll${planPage ? " p3-scroll--plan" : ""}`}>
-        {planPage ?? (page ? <SheetPage onOpen={setModal} page={page} props={props} /> : <>
-          <header className="p3-sheet__head"><h2>{p("cards")}</h2></header>
-          {editing && <p className="edit-hint">{t("editHint")}</p>}
-          {config.visibility.home_cards.scenes && <SceneStrip props={props} />}
-          <HomeGrid {...props} className="sb-grid p3-grid" onOpenRoom={goRoom} />
-        </>)}
-      </div>
-    </section>}
+    {opened.current && (sheet || !still) && <section aria-hidden={!sheet} className={`p3-sheet${sheet ? "" : " p3-sheet--out"}`} key={opened.current.key}>{opened.current.body}</section>}
 
     <nav aria-label={p("shows")} className="p3-rail" ref={rail}>
       <button aria-expanded={pageMenu} aria-label={p("pages")} className="p3-rail__menu" onClick={() => setPageMenu(!pageMenu)} type="button"><Icon name={pageMenu ? "close" : "menu"} size={30} /></button>
@@ -596,7 +668,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       </div>
       <div className="p3-rail__foot">
         {/* Back to the plan; already there, the view goes back to the whole house. */}
-        <button aria-label={p("house")} className="p3-rail__home" onClick={() => { if (!sheet && !open) scene.current?.focus(null); goHouse(); }} title={p("house")} type="button"><Icon name="home" size={28} /></button>
+        <button aria-label={p("house")} className="p3-rail__home" onClick={showHouse} title={p("house")} type="button"><Icon name="home" size={28} /></button>
       </div>
     </nav>
     {pageMenu && <div className="p3-menu p3-menu--pages"><ul>
@@ -623,22 +695,9 @@ function fromHsl(h: number, s: number, l: number): [number, number, number] {
   return [f(0), f(8), f(4)];
 }
 
-/** A room's name on the plan (Edit → Names). */
-function PinName({ name, place, scene, nodes }: { name: string; place: House3DRoom; scene: PlanScene | null; nodes: Map<string, HTMLElement> }) {
-  const node = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let frame = 0;
-    const follow = () => {
-      frame = requestAnimationFrame(follow);
-      if (!scene || !node.current) return;
-      const at = scene.project(place.main.x + place.main.w / 2, 0.1, place.main.z + place.main.d * 0.6);
-      const next = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
-      if (node.current.style.transform !== next) node.current.style.transform = next;
-    };
-    follow();
-    return () => cancelAnimationFrame(frame);
-  }, [scene, place, nodes]);
-  return <span className="p3-name" ref={node}>{name}</span>;
+/** A room's name on the plan (Edit → Names); placePins keeps it over its room. */
+function PinName({ id, name, nodes }: { id: string; name: string; nodes: Map<string, HTMLElement> }) {
+  return <span className="p3-name" ref={(node) => { if (node) nodes.set(`::name|${id}`, node); else nodes.delete(`::name|${id}`); }}>{name}</span>;
 }
 
 /** The line under the room's name: the open lamp, the power the room uses, its temperature or its lights. */

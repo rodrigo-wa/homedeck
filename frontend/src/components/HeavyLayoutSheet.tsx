@@ -1,20 +1,26 @@
 import { useEffect, useState } from "react";
 import type { TranslationKey } from "../i18n";
 import { heavyText } from "../plan3d-heavy-i18n";
+import type { HomeDeckPlanQuality } from "../types/config";
 import { HDIcon } from "./HDIcon";
+import { PlanQuality } from "./PlanQuality";
 
 interface HeavyLayoutSheetProps {
   language?: string;
-  onApply: () => void;
+  onApply: (quality: HomeDeckPlanQuality) => void;
   onClose: () => void;
   /** Opens Settings → This device. Left out during the first setup, where that screen doesn't exist yet. */
   onDevice?: () => void;
   t: (key: TranslationKey) => string;
 }
 
+/** Ready for the keyboard, without scrolling past the text above it. */
+const ready = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
+
 /** Asked before the 3D plan becomes the layout of every device. After a "no", it shows how to use it on just one. */
 export function HeavyLayoutSheet({ language, onApply, onClose, onDevice, t }: HeavyLayoutSheetProps) {
   const [refused, setRefused] = useState(false);
+  const [quality, setQuality] = useState<HomeDeckPlanQuality>("auto");
   const say = heavyText(language);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -35,15 +41,15 @@ export function HeavyLayoutSheet({ language, onApply, onClose, onDevice, t }: He
         <p>{say("note")}</p>
         <div className="hd-heavy__actions">
           {onDevice && <button className="hd-pill" onClick={onDevice} type="button">{say("go")}</button>}
-          <button autoFocus className="hd-detail__primary" onClick={onClose} type="button">{say("ok")}</button>
+          <button ref={ready} className="hd-detail__primary" onClick={onClose} type="button">{say("ok")}</button>
         </div>
       </> : <>
         <p>{say("why")}</p>
         <p className="hd-heavy__risk">{say("risk")}</p>
-        <p>{say("safe")}</p>
+        <PlanQuality language={language} onChange={setQuality} value={quality} />
         <div className="hd-heavy__actions">
-          <button className="hd-pill" onClick={onApply} type="button">{say("apply")}</button>
-          <button autoFocus className="hd-detail__primary" onClick={() => setRefused(true)} type="button">{say("no")}</button>
+          <button className="hd-pill" onClick={() => onApply(quality)} type="button">{say("apply")}</button>
+          <button ref={ready} className="hd-detail__primary" onClick={() => setRefused(true)} type="button">{say("no")}</button>
         </div>
       </>}
     </section>

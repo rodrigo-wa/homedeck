@@ -9,7 +9,7 @@ export const themePlan3d = String.raw`
 }
 .app-shell.view-plan3d :is(.edit-fab, .rc-fab) { display: none; }
 /* Only this layout's own buttons and text start from nothing; the cards of HomeDeck keep theirs. */
-.app-shell :where(.p3-tools, .p3-corner, .p3-note, .p3-zoom, .p3-rail, .p3-pins, .p3-panel__head, .p3-menu, .p3-tabs, .p3-head, .p3-dial, .p3-dots, .p3-steps, .p3-sheet__bar) button, .app-shell button.p3-mini { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.app-shell :where(.p3-tools, .p3-corner, .p3-note, .p3-zoom, .p3-rail, .p3-pins, .p3-panel__head, .p3-menu, .p3-tabs, .p3-head, .p3-dial, .p3-dots, .p3-steps, .p3-sum, .p3-sheet__bar) button, .app-shell button.p3-mini { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .app-shell :where(.p3-hello h1, .p3-panel p, .p3-panel ul, .p3-menu p, .p3-menu ul, .p3-sheet h2, .p3-sheet__head p, .p3-note, .p3-failed) { margin: 0; padding: 0; }
 .app-shell .p3 :is(.p3-rail, .p3-panel, .p3-pins, .p3-menu) button:disabled { opacity: .35; cursor: default; }
 
@@ -25,8 +25,8 @@ export const themePlan3d = String.raw`
 .app-shell .p3-shade { position: absolute; left: 0; top: 0; width: 46%; height: 42%; pointer-events: none; background: radial-gradient(100% 100% at 12% 0, rgba(var(--q25),.82), transparent 75%); }
 .app-shell .p3-hello { position: absolute; left: calc(var(--p)*144); top: calc(var(--p)*46); pointer-events: none; }
 .app-shell .p3-hello h1 { font: 600 calc(var(--p)*38)/1.35 var(--f-display); letter-spacing: -.01em; }
-.app-shell .p3-hello button { pointer-events: auto; display: flex; align-items: center; gap: calc(var(--p)*17); margin-top: calc(var(--p)*27); padding: calc(var(--p)*9) calc(var(--p)*15) calc(var(--p)*9) calc(var(--p)*9); border: 1px solid rgba(255,255,255,.2); border-radius: calc(var(--p)*11*var(--hd-r,1)); color: var(--ink-3); font-size: calc(var(--p)*14); transition: color .25s, border-color .25s; }
-.app-shell .p3-hello button:hover { color: #fff; border-color: rgba(255,255,255,.45); }
+.app-shell .p3-hello button { pointer-events: auto; display: flex; align-items: center; gap: calc(var(--p)*17); margin-top: calc(var(--p)*27); padding: calc(var(--p)*9) calc(var(--p)*15) calc(var(--p)*9) calc(var(--p)*9); border: 0; background: rgba(255,255,255,.09); border-radius: calc(var(--p)*11*var(--hd-r,1)); color: var(--ink-3); font-size: calc(var(--p)*14); transition: color .25s, background .25s; }
+.app-shell .p3-hello button:hover { color: #fff; background: rgba(255,255,255,.15); }
 .app-shell .p3-hello i { display: grid; place-items: center; width: calc(var(--p)*30); height: calc(var(--p)*30); border-radius: calc(var(--p)*7*var(--hd-r,1)); background: rgba(var(--q26),.3); }
 .app-shell .p3-sky { position: absolute; right: calc(var(--p)*90); top: calc(var(--p)*44); display: flex; align-items: center; gap: calc(var(--p)*14); font-size: calc(var(--p)*14.5); pointer-events: none; }
 .app-shell .p3-sky b { font-weight: 500; }
@@ -180,12 +180,12 @@ export const themePlan3d = String.raw`
 .app-shell .p3-clock { display: flex; align-items: center; gap: calc(var(--p)*16); }
 .app-shell .p3-clock h1 { font-variant-numeric: tabular-nums; }
 .app-shell .p3-hello .hd-agenda { margin: 0; gap: calc(var(--p)*8); }
-.app-shell .p3-hello .hd-agenda__button { display: grid; place-items: center; width: calc(var(--p)*40); height: calc(var(--p)*40); min-width: 0; min-height: 0; margin: 0; padding: 0; border-color: rgba(255,255,255,.16); border-radius: calc(var(--p)*12*var(--hd-r,1)); background: rgba(var(--q41),.45); color: #fff; }
+.app-shell .p3-hello .hd-agenda__button { display: grid; place-items: center; width: calc(var(--p)*40); height: calc(var(--p)*40); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: calc(var(--p)*12*var(--hd-r,1)); background: rgba(255,255,255,.09); color: #fff; }
 /* The state of the home and its two switches, as one pill in the row of the floors. */
 .app-shell .p3-hello .hd-agenda__button b { top: calc(var(--p)*-5); right: calc(var(--p)*-5); min-width: calc(var(--p)*19); height: calc(var(--p)*19); padding: 0 calc(var(--p)*4); font-size: calc(var(--p)*11); }
-.app-shell .p3-hello .home-status { display: flex; flex-direction: row; align-items: center; gap: calc(var(--p)*10); width: auto; min-height: calc(var(--p)*48); height: auto; margin: 0; padding: calc(var(--p)*4) calc(var(--p)*4) calc(var(--p)*4) calc(var(--p)*16); border: 1px solid rgba(255,255,255,.16); border-radius: calc(var(--p)*13*var(--hd-r,1)); background: rgba(var(--q41),.45); }
+.app-shell .p3-hello .home-status { display: flex; flex-direction: row; align-items: center; gap: calc(var(--p)*10); width: auto; min-height: calc(var(--p)*48); height: auto; margin: 0; padding: calc(var(--p)*4) calc(var(--p)*4) calc(var(--p)*4) calc(var(--p)*16); border: 0; border-radius: calc(var(--p)*13*var(--hd-r,1)); background: rgba(255,255,255,.09); }
 .app-shell .p3-hello .home-status :is(.eyebrow, p) { display: none; }
-.app-shell .p3-hello .home-status h1 { max-width: calc(var(--p)*220); font: 500 calc(var(--p)*14)/1.35 var(--f-body); letter-spacing: 0; color: var(--ink-2); }
+.app-shell .p3-hello .home-status h1 { margin: 0; max-width: calc(var(--p)*220); font: 500 calc(var(--p)*14)/1.35 var(--f-body); letter-spacing: 0; color: var(--ink-2); }
 .app-shell .p3-hello .global-actions { display: flex; width: auto; gap: calc(var(--p)*4); margin: 0; padding: 0; }
 .app-shell .p3-hello .global-actions > button { display: flex; flex: none; align-items: center; justify-content: center; line-height: 0; width: calc(var(--p)*40); height: calc(var(--p)*40); min-width: 0; min-height: 0; margin: 0; padding: 0; gap: 0; border: 0; border-radius: calc(var(--p)*9*var(--hd-r,1)); background: rgba(var(--q26),.3); box-shadow: none; color: #fff; font-size: 0; }
 .app-shell .p3-hello .global-actions > button:hover { background: rgba(var(--q44),.45); }
@@ -197,11 +197,11 @@ export const themePlan3d = String.raw`
 .app-shell .p3 .hd-notice--icon { padding: calc(var(--p)*6) calc(var(--p)*9); }
 .app-shell .p3-tools { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--p)*12); margin-top: calc(var(--p)*22); }
 .app-shell .p3-tools button, .app-shell .p3-sheet__bar .p3-edit { margin: 0; }
-.app-shell .p3-sheet__bar .p3-edit { display: flex; align-items: center; gap: calc(var(--p)*12); padding: calc(var(--p)*7) calc(var(--p)*14) calc(var(--p)*7) calc(var(--p)*8); border: 1px solid rgba(255,255,255,.2); border-radius: calc(var(--p)*11); color: var(--ink-2); font-size: calc(var(--p)*14); }
+.app-shell .p3-sheet__bar .p3-edit { display: flex; align-items: center; gap: calc(var(--p)*12); padding: calc(var(--p)*7) calc(var(--p)*14) calc(var(--p)*7) calc(var(--p)*8); border: 0; background: rgba(255,255,255,.09); border-radius: calc(var(--p)*11); color: var(--ink-2); font-size: calc(var(--p)*14); }
 .app-shell .p3-sheet__bar .p3-edit i { display: grid; place-items: center; width: calc(var(--p)*30); height: calc(var(--p)*30); border-radius: calc(var(--p)*7); background: rgba(var(--q26),.3); }
-.app-shell :is(.p3-tools, .p3-sheet__bar) .p3-edit--on { color: #fff; border-color: rgba(255,255,255,.5); background: rgba(var(--q44),.3); }
-.app-shell .p3-floors { display: flex; gap: calc(var(--p)*4); padding: calc(var(--p)*4); border: 1px solid rgba(255,255,255,.16); border-radius: calc(var(--p)*13*var(--hd-r,1)); background: rgba(var(--q41),.45); pointer-events: auto; }
-.app-shell .p3-hello .p3-floors button { display: block; min-height: calc(var(--p)*40); padding: 0 calc(var(--p)*14); border: 0; border-radius: calc(var(--p)*9*var(--hd-r,1)); color: var(--ink-2); transition: background .3s, color .3s; }
+.app-shell :is(.p3-tools, .p3-sheet__bar) .p3-edit--on { color: #fff; background: rgba(var(--q44),.5); }
+.app-shell .p3-floors { display: flex; gap: calc(var(--p)*4); padding: calc(var(--p)*4); border: 0; border-radius: calc(var(--p)*13*var(--hd-r,1)); background: rgba(255,255,255,.09); pointer-events: auto; }
+.app-shell .p3-hello .p3-floors button { display: block; min-height: calc(var(--p)*40); padding: 0 calc(var(--p)*14); border: 0; background: none; border-radius: calc(var(--p)*9*var(--hd-r,1)); color: var(--ink-2); transition: background .3s, color .3s; }
 .app-shell .p3-hello .p3-floors button[aria-pressed="true"] { background: rgba(var(--q44),.45); color: #fff; }
 .app-shell .p3-sky { --u: calc(var(--p)*5.4); pointer-events: auto; }
 .app-shell .p3-sky .context-header { padding: 0; margin: 0; min-height: 0; }
@@ -284,6 +284,39 @@ export const themePlan3d = String.raw`
 .app-shell .p3-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .app-shell .p3-panel .p3-scroll { --u: calc(var(--p)*6); margin: 0 calc(var(--p)*-6); padding: calc(var(--p)*2) calc(var(--p)*6) calc(var(--p)*10); font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); }
 .app-shell .p3-panel .p3-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* The light version: pictures instead of 3D, and nothing around them that costs a slow device. */
+.app-shell .p3--lite .p3-view { touch-action: none; cursor: grab; }
+.app-shell .p3--lite :is(.p3-rail, .p3-panel, .p3-pin button, .p3-menu, .p3-sheet, .home-status, .p3-edit, .p3-floors) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.app-shell .p3--lite .p3-panel { background: linear-gradient(115deg, rgba(var(--q37),.97), rgba(var(--q38),.96) 55%, rgba(var(--q39),.94)); }
+.app-shell .p3--lite .p3-rail { background: linear-gradient(100deg, rgba(var(--q28),.95), rgba(var(--q29),.96) 60%, rgba(var(--q30),.95)); }
+.app-shell .p3--lite :is(.p3-pin--beat::before, .p3-dial__glow) { animation: none; }
+.app-shell .p3--phone.p3--lite .p3-zoom { display: flex; right: calc(var(--p)*20); bottom: calc(46% + var(--p)*84); animation: none; }
+.app-shell .p3--phone.p3--lite .p3-zoom button:not(.p3-zoom__turn) { display: none; }
+.app-shell .p3--lite:not(.p3--phone) .p3-invite { bottom: calc(var(--p)*116); }
+.app-shell .p3:not(.p3--phone) .p3-invite--slow { z-index: 6; bottom: calc(var(--p)*116); }
+.app-shell .p3--phone .p3-invite--slow { z-index: 6; }
+
+/* The whole house: one line for each kind of device, with what can be done to all of them. */
+.app-shell .p3-panel .p3-house { font: 500 calc(var(--p)*16)/1.3 var(--f-display); scrollbar-width: none; }
+.app-shell .p3-house::-webkit-scrollbar { display: none; }
+.app-shell .p3-sum { display: grid; gap: calc(var(--p)*8); list-style: none; }
+.app-shell .p3-sum__row { display: flex; align-items: center; min-height: calc(var(--p)*66); padding: 0 calc(var(--p)*10) 0 0; border-radius: calc(var(--p)*22*var(--hd-r,1)); background: linear-gradient(140deg, rgba(var(--q46),.9), rgba(var(--q47),.92)); }
+.app-shell .p3-sum__main { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: calc(var(--p)*12); text-align: left; border-radius: inherit; }
+.app-shell .p3-panel .p3-sum__main { padding: calc(var(--p)*8) calc(var(--p)*8) calc(var(--p)*8) calc(var(--p)*12); }
+.app-shell .p3-panel .p3-sum__main:disabled { opacity: 1; }
+.app-shell .p3-sum__main i { flex: none; display: grid; place-items: center; width: calc(var(--p)*42); height: calc(var(--p)*42); border-radius: var(--hd-round,50%); background: rgba(var(--q51),.32); color: var(--ink-2); transition: background .3s, color .3s; }
+.app-shell .p3-sum__row--on .p3-sum__main i { background: #fff; color: rgb(var(--q11)); }
+.app-shell .p3-sum__row--alert .p3-sum__main i { background: #ff6b6b; color: #fff; }
+.app-shell .p3-sum__main span { min-width: 0; display: flex; flex-direction: column; }
+.app-shell .p3-sum__main :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .p3-sum__main b { font-size: calc(var(--p)*15.5); font-weight: 600; }
+.app-shell .p3-sum__main small { color: var(--ink-2); font-size: calc(var(--p)*13); }
+.app-shell .p3-sum__row > div { flex: none; display: flex; gap: calc(var(--p)*6); }
+.app-shell .p3-sum__act { display: grid; place-items: center; width: calc(var(--p)*44); height: calc(var(--p)*44); border-radius: var(--hd-round,50%); background: rgba(var(--q51),.32); transition: transform .2s var(--pop), background .2s; }
+.app-shell .p3-sum__act:hover { background: rgba(var(--q44),.5); }
+.app-shell .p3-sum__act:active { transform: scale(.88); }
+.app-shell .p3-house .scene-section { margin: calc(var(--p)*18) 0 0; font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); }
 
 /* Home Assistant's own icons come in a fixed size; here they follow the chip they sit in, like HomeDeck's. */
 .app-shell .p3 .p3-scroll :is(.device-tile__icon, .room-card__icon, .widget-card__icon, .fam-icon) > .hd-ha-icon { --ha-icon-display: block; --mdc-icon-size: calc(var(--u)*2.9) !important; width: calc(var(--u)*2.9) !important; height: calc(var(--u)*2.9) !important; display: flex !important; align-items: center; justify-content: center; line-height: 0; }
@@ -391,17 +424,33 @@ export const themePlan3d = String.raw`
 .app-shell .p3-adds button:hover { filter: brightness(1.18); }
 .app-shell .p3-adds button:active { transform: scale(.96); }
 
-.app-shell .p3-sheet { position: absolute; z-index: 3; inset: calc(var(--p)*126) calc(var(--p)*60) calc(var(--p)*80) calc(var(--p)*172); display: flex; flex-direction: column; padding: calc(var(--p)*22) calc(var(--p)*24) 0; border: 1px solid var(--hd-frame,rgba(255,255,255,.2)); border-radius: calc(var(--p)*42*var(--hd-r,1)); background: linear-gradient(115deg, rgba(var(--q29),.97), rgba(var(--q53),.97) 60%, rgba(var(--q54),.96)); box-shadow: 0 calc(var(--p)*30) calc(var(--p)*80) rgba(var(--q40),.42); }
-.app-shell .p3-sheet__bar { position: absolute; z-index: 2; right: calc(var(--p)*22); top: calc(var(--p)*18); display: flex; align-items: center; gap: calc(var(--p)*12); }
+/* Another screen, in the place of the house and its panel: same stage, same clock above it. */
+.app-shell .p3-sheet { position: absolute; z-index: 3; inset: calc(var(--p)*222) calc(var(--p)*174) calc(var(--p)*103) calc(var(--p)*228); display: flex; flex-direction: column; }
+.app-shell .p3-sheet > .p3-scroll { -webkit-mask: linear-gradient(#000 calc(100% - var(--p)*36), transparent); mask: linear-gradient(#000 calc(100% - var(--p)*36), transparent); }
+/* Room at the sides for what sticks out of the cards (their edit buttons, their glow). */
+.app-shell .p3-sheet > .p3-scroll { margin-inline: calc(var(--p)*-16); padding-inline: calc(var(--p)*16); }
+.app-shell .p3--phone.p3--sheet .p3-hello > :not(.p3-clock) { opacity: 0; visibility: hidden; }
+.app-shell .p3-sheet--out { pointer-events: none; }
+.app-shell .p3--sheet :is(.p3-view, .p3-flat, .p3-tools, .p3-corner, .p3-zoom, .p3-invite, .p3-failed, .p3-panel) { opacity: 0; visibility: hidden; pointer-events: none; }
+.app-shell .p3--sheet .p3-view { transform: scale(.92) translateY(calc(var(--p)*24)); }
+.app-shell .p3--sheet .p3-panel { transform: translateX(calc(var(--p)*140)); }
+.app-shell.hd-motion .p3-view:not(.p3-view--away) { transition: opacity .45s .12s, transform .7s .08s var(--soft), visibility 0s; }
+.app-shell.hd-motion .p3-panel { transition: opacity .45s .14s, transform .7s .1s var(--soft), visibility 0s; }
+.app-shell.hd-motion :is(.p3-tools, .p3-corner, .p3-zoom, .p3-invite) { transition: opacity .4s .2s, visibility 0s; }
+.app-shell.hd-motion .p3--sheet.p3 :is(.p3-view, .p3-panel) { transition: opacity .28s, transform .4s ease-in, visibility 0s .4s; }
+.app-shell.hd-motion .p3--sheet :is(.p3-tools, .p3-corner, .p3-zoom, .p3-invite) { transition: opacity .2s, visibility 0s .2s; }
+.app-shell .p3-sheet__bar { position: absolute; z-index: 2; right: 0; top: calc(var(--p)*2); display: flex; align-items: center; gap: calc(var(--p)*12); }
 .app-shell .p3-sheet__bar .p3-round { display: grid; place-items: center; width: calc(var(--p)*44); height: calc(var(--p)*44); border-radius: 50%; background: rgba(var(--q41),.75); }
 .app-shell .p3-sheet__head { min-height: calc(var(--p)*48); margin-bottom: calc(var(--p)*18); padding-right: calc(var(--p)*260); }
 .app-shell .p3-sheet__head h2 { font: 600 calc(var(--p)*28)/1.2 var(--f-display); }
 .app-shell .p3-sheet__head p { color: var(--ink-2); font-size: calc(var(--p)*14); }
 .app-shell .p3-sheet .p3-scroll { --u: clamp(5.2px, calc(var(--p)*7.4), 10px); padding-bottom: calc(var(--p)*26); font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); }
 .app-shell .p3-sheet .p3-scroll--plan { padding-top: calc(var(--p)*52); }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-sheet { animation: p3-sheet .55s var(--soft); }
+.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-sheet { animation: p3-sheet .6s .18s var(--soft) backwards; }
+.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-sheet--out { animation: p3-sheet-out .3s ease-in forwards; }
 .app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-menu { animation: p3-unfold .3s var(--soft); }
 @keyframes p3-sheet { from { opacity: 0; transform: translateY(calc(var(--p)*46)) scale(.98); } }
+@keyframes p3-sheet-out { to { opacity: 0; transform: translateY(calc(var(--p)*30)) scale(.98); } }
 
 /* ---------- smaller screens keep the drawing and lose its margins ---------- */
 .app-shell .p3--compact .p3-stage { inset: calc(var(--p)*16) calc(var(--p)*16) calc(var(--p)*16) calc(var(--p)*62); border-radius: calc(var(--p)*44*var(--hd-r,1)); }
@@ -417,7 +466,7 @@ export const themePlan3d = String.raw`
 .app-shell .p3--compact .p3-corner { left: calc(var(--p)*84); bottom: calc(var(--p)*28); }
 .app-shell .p3--compact .p3-zoom { right: calc(var(--p)*412); bottom: calc(var(--p)*30); }
 .app-shell .p3--compact .p3-flat { inset: max(calc(var(--p)*154), var(--p3-under, 0px)) calc(var(--p)*406) calc(var(--p)*24) calc(var(--p)*72); }
-.app-shell .p3--compact .p3-sheet { inset: calc(var(--p)*34) calc(var(--p)*34) calc(var(--p)*34) calc(var(--p)*126); }
+.app-shell .p3--compact .p3-sheet { inset: calc(var(--p)*118) calc(var(--p)*50) calc(var(--p)*16) calc(var(--p)*146); }
 .app-shell .p3--compact .p3-menu--pages { left: calc(var(--p)*118); top: calc(var(--p)*110); max-height: calc(100% - var(--p)*150); }
 
 .app-shell .p3--short .p3-rail { top: calc(var(--p)*84); bottom: calc(var(--p)*30); padding: calc(var(--p)*16) 0; }
@@ -484,7 +533,7 @@ export const themePlan3d = String.raw`
 .app-shell .p3--phone .p3-hello h1 { max-width: calc(var(--p)*190); }
 .app-shell .p3--phone .p3-tools { margin-top: calc(var(--p)*16); gap: calc(var(--p)*8); }
 .app-shell .p3--phone .p3-hello .p3-tools button { display: flex; }
-.app-shell .p3--phone .p3-hello .p3-edit { padding: calc(var(--p)*6); gap: calc(var(--p)*8); background: rgba(var(--q41),.45); }
+.app-shell .p3--phone .p3-hello .p3-edit { padding: calc(var(--p)*6); gap: calc(var(--p)*8); }
 .app-shell .p3--phone .p3-hello .p3-edit:not(.p3-edit--on) { font-size: 0; gap: 0; }
 .app-shell .p3--phone .p3-sky { --u: calc(var(--p)*5); right: calc(var(--p)*14); top: calc(var(--p)*22 + env(safe-area-inset-top)); }
 .app-shell .p3--phone .p3-sky .weather-chip small { display: none; }
@@ -537,14 +586,15 @@ export const themePlan3d = String.raw`
 .app-shell .p3--phone .p3-flat { inset: max(calc(var(--p)*142), var(--p3-under, 0px)) calc(var(--p)*10) calc(46% + var(--p)*10) calc(var(--p)*10); }
 .app-shell .p3--phone .p3-flat .fp-stage { flex-basis: calc(var(--p)*190); }
 .app-shell .p3--phone.screen--editing .p3-rail { display: none; }
-.app-shell .p3--phone .p3-sheet { inset: calc(var(--p)*14) 0 0 0; padding: calc(var(--p)*18) calc(var(--p)*14) 0; border-radius: calc(var(--p)*32*var(--hd-r,1)) calc(var(--p)*32*var(--hd-r,1)) 0 0; border-width: 1px 0 0; z-index: 5; }
+.app-shell .p3--phone .p3-sheet { inset: calc(var(--p)*84 + env(safe-area-inset-top)) calc(var(--p)*16) 0; z-index: 5; }
+.app-shell .p3--phone.p3--sheet .p3-panel { transform: translateY(100%); }
 .app-shell .p3--phone .p3-sheet .p3-scroll { --u: calc(var(--p)*6.4); padding-bottom: calc(var(--p)*90); }
 .app-shell .p3--phone .p3-sheet .p3-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .app-shell .p3--phone .p3-sheet__head { padding-right: calc(var(--p)*130); }
 .app-shell .p3--phone .p3-sheet__bar .p3-edit:not(.p3-edit--on) { font-size: 0; gap: 0; padding: calc(var(--p)*6); }
 .app-shell .p3--phone.p3--sheet .p3-rail { z-index: 6; bottom: calc(var(--p)*14 + env(safe-area-inset-bottom)); background: rgba(var(--q37),.94); }
 .app-shell .p3--phone.p3--sheet .p3-menu--pages { bottom: calc(var(--p)*84); max-height: 70%; z-index: 7; }
-.app-shell.view-plan3d.hd-motion > .screen.p3--phone.p3 > .p3-sheet { animation: p3-from-below .5s var(--soft); }
+.app-shell.hd-motion .p3--phone .p3-rail { transition: bottom .5s var(--soft); }
 .app-shell .p3--phone .p3-card:not(.p3-card--tall) > .p3-dial { grid-row: 1 / span 2; }
 .app-shell .p3--phone .p3-sky .weather-chip svg { display: block; }
 .app-shell .p3--phone .p3-clock { gap: calc(var(--p)*8); }

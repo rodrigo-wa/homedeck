@@ -6,6 +6,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { buildPiece, paintPiece, Shapes } from "./furniture";
 import { joinWalls, type Run } from "./joints";
+import type { Picture } from "./lite";
 import type { Box, CoverLook, House3D, Insets, LightLook, LightSource, Part, Piece, Wall } from "./types";
 
 // The house in 3D. It draws only while something moves (camera, lights, the opening), so a wall tablet at
@@ -29,9 +30,11 @@ const FOV = 31;
 const AZ = -0.36;
 const POL = 0.8;
 const HIDDEN = 1; // Layer of the pieces that only cast shadows.
-/** A frame slower than this, on average, makes the plan simpler; than the second, gives it up. */
+/** A frame slower than this, on average, makes the plan simpler; than the second, gives it up at once. */
 const SLOW = 1000 / 22;
 const TOO_SLOW = 1000 / 7;
+/** Already felt by whoever is looking: counted from the opening on. */
+const HEAVY = 1000 / 12;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - (1 - t) ** 4;
@@ -69,7 +72,14 @@ export interface SceneOptions {
   onDrop: (id: string, at: Drop) => void;
   /** The device can't keep up even at the simplest, or lost its graphics for good. */
   onGiveUp: () => void;
+  /** Somebody asked for this quality: a slow device is only told about, once. */
+  onStruggle?: () => void;
+  /** Draws nothing by itself: it only takes pictures (see `photograph`), of this size in pixels. */
+  studio?: { w: number; h: number; az: number };
 }
+
+/** The room the house leaves around it in a picture, where the ground fades away. */
+const MARGIN = 1.32;
 
 export class PlanScene {
   private renderer: THREE.WebGLRenderer;
@@ -135,7 +145,7 @@ export class PlanScene {
   private paint: Array<[THREE.Color, string]> = [];
 
   constructor(private canvas: HTMLCanvasElement, private options: SceneOptions) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !options.studio, preserveDrawingBuffer: Boolean(options.studio) });
     this.renderer = renderer;
     this.quality = options.quality;
     renderer.setClearColor(0x000000, 0);
@@ -164,7 +174,10 @@ export class PlanScene {
     this.scene.add(this.ground());
     this.setTint(options.tint);
     this.compose();
+    this.watcher = new ResizeObserver(() => this.resize());
+    if (options.studio) { this.resize(); return; }
 
+    document.addEventListener("visibilitychange", this.seen);
     canvas.addEventListener("pointerdown", this.down);
     canvas.addEventListener("pointermove", this.move);
     canvas.addEventListener("pointerup", this.up);
@@ -172,7 +185,6 @@ export class PlanScene {
     canvas.addEventListener("wheel", this.wheel, { passive: false });
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.restored);
-    this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas.parentElement!);
     this.resize();
   }
@@ -182,6 +194,7 @@ export class PlanScene {
     cancelAnimationFrame(this.raf);
     this.watcher.disconnect();
     const { canvas } = this;
+    document.removeEventListener("visibilitychange", this.seen);
     canvas.removeEventListener("pointerdown", this.down);
     canvas.removeEventListener("pointermove", this.move);
     canvas.removeEventListener("pointerup", this.up);
@@ -837,6 +850,7 @@ export class PlanScene {
     const turn = (w * freeW) / (h * freeH) < 0.95 && whole.w > whole.d * 1.25 ? Math.PI / 2 : 0;
     // Changing the house, the walls run along the screen, so things slide straight.
     const az = this.edit ? 0 : AZ;
+    if (this.options.studio) { this.frameForPicture(whole, this.options.studio.az); return; }
     if (!this.framed || turn + az !== this.turned) { this.goal.az = az + turn; this.turned = turn + az; }
     this.goal.pol = this.edit ? 0.36 : this.framed ? 0.68 : POL;
     this.goal.x = box.x + box.w / 2; this.goal.z = box.z + box.d / 2;
@@ -857,7 +871,55 @@ export class PlanScene {
     ground.position.set(whole.x + whole.w / 2, -0.045, whole.z + whole.d / 2);
   }
 
+  /** The whole house from one side, with ground around it. */
+  private frameForPicture(whole: Box, az: number) {
+    const { away, sides } = PlanScene.seen(whole, az);
+    const tan = Math.tan((FOV * Math.PI) / 360);
+    const dist = Math.max(...sides.map(({ across, back, up }) => back + Math.max(Math.abs(across) / (tan * (this.size.w / this.size.h)), Math.abs(up) / tan))) * MARGIN;
+    this.goal = { x: away.x, z: away.z, az, pol: POL, dist };
+    const ground = this.scene.getObjectByName("ground")!;
+    const size = Math.max(whole.w, whole.d) * 2.2 + 18;
+    ground.scale.set(size, size, 1);
+    ground.position.set(away.x, -0.045, away.z);
+  }
+
+  /** The corners of a house as a camera on one side sees them. */
+  static seen(whole: Box, az: number) {
+    const back = new THREE.Vector3(Math.sin(POL) * Math.sin(az), Math.cos(POL), Math.sin(POL) * Math.cos(az));
+    const across = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const up = new THREE.Vector3().crossVectors(back, across);
+    const sides = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => [0, TALL].map((y) => { const v = new THREE.Vector3((sx * whole.w) / 2, y - 0.3, (sz * whole.d) / 2); return { across: v.dot(across), back: v.dot(back), up: v.dot(up) }; })));
+    return { away: { x: whole.x + whole.w / 2, z: whole.z + whole.d / 2 }, sides };
+  }
+
+  /** Everything in its place and drawn, now. `light`: the only lamp that is on, in white. */
+  pose(light: LightSource | null, full = 0) {
+    this.dropLamps();
+    if (light) {
+      this.addLamps([light]);
+      for (const part of this.lamps.values()) part.power = part.goal = full * light.reach ** 1.4;
+    }
+    this.start = -1e6;
+    this.shadowsDirty = true;
+    // Once to settle the walls and what hangs on them, once more with what depends on them.
+    if (!light) this.tick(performance.now());
+    this.shadowsDirty = true;
+    this.tick(performance.now());
+    // The moon's shadows are the same in every picture.
+    this.moon.shadow.autoUpdate = false;
+    return new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).toArray();
+  }
+
   private resize() {
+    const { studio } = this.options;
+    if (studio) {
+      this.size = { w: studio.w, h: studio.h };
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(studio.w, studio.h, false);
+      this.camera.aspect = studio.w / studio.h;
+      this.aim();
+      return;
+    }
     const box = this.canvas.parentElement!.getBoundingClientRect();
     // The opening scales the stage a little: its own size is what counts.
     const w = Math.max(1, this.canvas.parentElement!.clientWidth || Math.round(box.width)); const h = Math.max(1, this.canvas.parentElement!.clientHeight || Math.round(box.height));
@@ -956,12 +1018,22 @@ export class PlanScene {
     // The browser usually gives the graphics back in a moment; if it doesn't, the flat plan takes over.
     window.setTimeout(() => { if (!this.gone && this.renderer.getContext().isContextLost()) this.options.onGiveUp(); }, 6000);
   };
+  /** Another screen is in the place of the house: nothing is drawn until it is back. */
+  setAway(away: boolean) {
+    if (this.away === away) return;
+    this.away = away;
+    if (away) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.wake();
+  }
+  private away = false;
+
+  /** Back from another tab, the first frames say nothing about the device. */
+  private seen = () => { this.pace = { frames: 0, sum: 0, skip: 12 }; };
   private restored = () => { this.shadowsDirty = true; this.wake(); };
 
   /* ---------- drawing ---------- */
 
   wake() {
-    if (this.raf || this.gone || !this.house || this.renderer.getContext().isContextLost()) return;
+    if (this.raf || this.gone || this.away || this.options.studio || !this.house || this.renderer.getContext().isContextLost()) return;
     this.last = performance.now();
     this.pace.skip = Math.max(this.pace.skip, 3);
     this.raf = requestAnimationFrame(this.tick);
@@ -1082,6 +1154,7 @@ export class PlanScene {
     // While editing, the plain picture: nothing between the finger and what it drags.
     if (this.composer && !this.edit) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     this.options.onFrame();
+    if (this.options.studio) return;
     this.measure(raw, age);
     if (this.gone) return;
     if (busy || age < 3.2 + this.lamps.size * 0.12) this.raf = requestAnimationFrame(this.tick);
@@ -1089,21 +1162,24 @@ export class PlanScene {
 
   /** Watches how long frames take while something moves, and makes the plan lighter on a device that struggles. */
   private measure(raw: number, age: number) {
-    if (document.hidden || raw > 1500 || age < 2.8) return;
-    if (this.pace.skip > 0) { this.pace.skip -= 1; return; }
-    this.pace.frames += 1; this.pace.sum += raw;
-    if (this.pace.frames < 24) return;
+    if (document.hidden || age < 1.2) return;
+    // A very slow frame counts for several: at two a second, nobody waits for a dozen.
+    if (this.pace.skip > 0) { this.pace.skip -= raw > HEAVY ? 4 : 1; return; }
+    // While the house is put together only a device that is far from keeping up shows.
+    if (age < 2.8 && raw < HEAVY) return;
+    this.pace.frames += 1; this.pace.sum += Math.min(raw, 1500);
+    if (this.pace.frames < 24 && !(this.pace.frames > 3 && this.pace.sum > 1800)) return;
     const average = this.pace.sum / this.pace.frames;
     this.pace = { frames: 0, sum: 0, skip: 12 };
     if (average < SLOW) return;
-    if (this.quality < 2) {
-      this.quality += 1;
-      this.compose();
-      for (const part of this.lamps.values()) if (this.quality > 1 && part.light.castShadow) { part.light.shadow.mapSize.setScalar(256); part.light.shadow.dispose(); part.light.shadow.map = null; }
-      this.shadowsDirty = true;
-      this.resize();
-      this.options.onQuality(this.quality);
-    } else if (average > TOO_SLOW) this.options.onGiveUp();
+    if (this.options.onStruggle) { this.options.onStruggle(); return; }
+    if (this.quality > 1 || average > TOO_SLOW) { this.options.onGiveUp(); return; }
+    this.quality = average > HEAVY ? 2 : this.quality + 1;
+    this.compose();
+    for (const part of this.lamps.values()) if (this.quality > 1 && part.light.castShadow) { part.light.shadow.mapSize.setScalar(256); part.light.shadow.dispose(); part.light.shadow.map = null; }
+    this.shadowsDirty = true;
+    this.resize();
+    this.options.onQuality(this.quality);
   }
 
   private castShadows() {
@@ -1123,4 +1199,72 @@ export class PlanScene {
     this.camera.setViewOffset(this.size.w, this.size.h, this.shift.x * this.size.w, this.shift.y * this.size.h, this.size.w, this.size.h);
     this.camera.updateMatrixWorld();
   }
+}
+
+/* ---------- pictures for the light version ---------- */
+
+const PIXELS = 1.35e6;
+
+/** Takes the pictures of a house from one side (0 to 3): with the lamps off, and the light each source adds. It stops
+ * between one and the next, so the panel goes on answering; `late` says nobody is waiting any more. */
+export async function photograph({ full, house, looks, side, sources, tint }: { full: number; house: House3D; looks: CoverLook[]; side: number; sources: LightSource[]; tint: SceneOptions["tint"] }, late: () => boolean): Promise<Picture<HTMLCanvasElement> | null> {
+  const az = AZ + (side * Math.PI) / 2;
+  const { sides } = PlanScene.seen(house.bounds, az);
+  const shape = clamp(Math.max(...sides.map((one) => Math.abs(one.across))) / Math.max(...sides.map((one) => Math.abs(one.up))), 0.6, 2.2);
+  const w = Math.round(Math.sqrt(PIXELS * shape)); const h = Math.round(w / shape);
+  const canvas = document.createElement("canvas");
+  let broken = false;
+  canvas.addEventListener("webglcontextlost", () => { broken = true; });
+  const none = () => undefined;
+  const studio = new PlanScene(canvas, { still: true, quality: 1, tint, studio: { w, h, az }, onFrame: none, onTap: none, onQuality: none, onPick: none, onDrop: none, onGiveUp: none });
+  const sheet = (width: number, height: number, read = false) => { const made = document.createElement("canvas"); made.width = width; made.height = height; return [made, made.getContext("2d", read ? { willReadFrequently: true } : undefined)!] as const; };
+  const [, desk] = sheet(w, h, true);
+  // The ground melts away before the edge of the picture.
+  const [edge, fade] = sheet(w, h);
+  fade.fillRect(0, 0, w, h);
+  fade.globalCompositeOperation = "destination-in";
+  for (const [x2, y2] of [[w, 0], [0, h]]) {
+    const ramp = fade.createLinearGradient(0, 0, x2, y2);
+    for (const [at, alpha] of [[0, 0], [0.03, 0.12], [0.1, 1], [0.9, 1], [0.97, 0.12], [1, 0]]) ramp.addColorStop(at, `rgba(0,0,0,${alpha})`);
+    fade.fillStyle = ramp; fade.fillRect(0, 0, w, h);
+  }
+  const look = () => {
+    desk.globalCompositeOperation = "copy"; desk.drawImage(canvas, 0, 0);
+    desk.globalCompositeOperation = "destination-in"; desk.drawImage(edge, 0, 0);
+    return desk.getImageData(0, 0, w, h);
+  };
+  const breathe = () => new Promise((done) => window.setTimeout(done, 16));
+  try {
+    studio.setCovers(looks);
+    studio.load(house, [], "picture");
+    const matrix = studio.pose(null);
+    const dark = look();
+    const [base, baseInk] = sheet(w, h);
+    baseInk.putImageData(dark, 0, 0);
+    const lights: Picture<HTMLCanvasElement>["lights"] = [];
+    for (const source of sources) {
+      await breathe();
+      if (late()) return null;
+      studio.pose(source, full);
+      const lit = look();
+      // What has to go over the dark picture, as a screen, to give the lit one.
+      let x1 = w; let x2 = -1; let y1 = h; let y2 = -1;
+      for (let i = 0, at = 0; at < w * h; at += 1, i += 4) {
+        const before = dark.data[i + 3] / 255; const after = lit.data[i + 3] / 255;
+        const from0 = (dark.data[i] / 255) * before; const from1 = (dark.data[i + 1] / 255) * before; const from2 = (dark.data[i + 2] / 255) * before;
+        const add0 = Math.max(0, ((lit.data[i] / 255) * after - from0) / Math.max(0.02, 1 - from0)); const add1 = Math.max(0, ((lit.data[i + 1] / 255) * after - from1) / Math.max(0.02, 1 - from1)); const add2 = Math.max(0, ((lit.data[i + 2] / 255) * after - from2) / Math.max(0.02, 1 - from2));
+        const most = Math.max(add0, add1, add2);
+        if (most < 0.012) { lit.data[i + 3] = 0; continue; }
+        lit.data[i] = (add0 / most) * 255; lit.data[i + 1] = (add1 / most) * 255; lit.data[i + 2] = (add2 / most) * 255;
+        lit.data[i + 3] = Math.min(1, most) * 255;
+        const x = at % w; const y = (at - x) / w;
+        if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y;
+      }
+      if (x2 < 0) continue;
+      const [image, ink] = sheet(x2 - x1 + 1, y2 - y1 + 1);
+      ink.putImageData(lit, -x1, -y1);
+      lights.push({ id: source.id, x: x1, y: y1, w: image.width, h: image.height, image });
+    }
+    return broken ? null : { w, h, matrix, base, lights };
+  } finally { studio.dispose(); }
 }

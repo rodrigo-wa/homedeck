@@ -24,6 +24,7 @@ function withDefaults(config: HomeDeckConfig): HomeDeckConfig {
     free_devices: config.free_devices ?? [],
     free_rooms: config.free_rooms ?? [],
     view_mode: config.view_mode ?? "grid",
+    plan3d_quality: config.plan3d_quality ?? "auto",
     kids_background: config.kids_background ?? "sky",
     highlight_color: config.highlight_color ?? "#ffc94d",
     screensaver: { enabled: false, delay: 180, ...(config.screensaver as Partial<HomeDeckConfig["screensaver"]> | undefined) },

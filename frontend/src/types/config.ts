@@ -180,6 +180,8 @@ export interface HomeDeckConfig {
   free_rooms: string[];
   /** How Home and rooms are laid out. */
   view_mode: HomeDeckViewMode;
+  /** How the 3D plan is drawn on devices without a choice of their own: "auto" changes to the pictures of "lite" where the 3D is slow. */
+  plan3d_quality?: HomeDeckPlanQuality;
   /** Background of the Kids layout (Pro). */
   kids_background?: HomeDeckKidsScene;
   preferences: {
@@ -456,6 +458,8 @@ export interface HomeDeckBin {
   /** Calendars: only events whose title has this text ("Paper"); none means the next event. */
   match?: string;
 }
+
+export type HomeDeckPlanQuality = "auto" | "full" | "lite";
 
 export interface HomeDeckEnergy {
   /** Power the home is using now (W or kW). */

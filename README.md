@@ -41,7 +41,7 @@ the lights, climate, covers and media.
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-colors.jpg" alt="The same house on six backgrounds: Lilac, Ocean, Emerald, Wine, Graphite and Coral"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-phone.jpg" alt="3D plan on a phone" width="46%"> |
 
 No floor plan yet? You see an example made of your own rooms, and a short guide helps you draw yours.
-The 3D plan is a Pro layout. Its 3D part is downloaded only by those who use it.
+The 3D plan is a Pro layout. Its 3D part is downloaded only by those who use it. For slower tablets and wall panels there is a **Light** quality, which shows the same house and lights in pictures made once on the device.
 
 ### Recap: your home's year
 

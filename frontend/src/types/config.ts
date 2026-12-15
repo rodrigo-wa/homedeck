@@ -20,6 +20,7 @@ export type HomeDeckBackgroundPreset =
   | "fixed_plum"
   | "fixed_cobalt"
   | "fixed_violet"
+  | "fixed_lilac"
   | "fixed_magenta"
   | "fixed_coral"
   | "fixed_emerald"
@@ -29,7 +30,7 @@ export type HomeDeckBackgroundPreset =
   | "fixed_amber"
   | "fixed_lime";
 
-export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile";
+export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile" | "plan3d";
 /** The animated scenes behind the Kids layout. */
 export type HomeDeckKidsScene = "sky" | "ocean" | "space" | "candy" | "fairy" | "road";
 
@@ -482,6 +483,24 @@ export interface HomeDeckRoomPhoto {
 }
 
 export interface HomeDeckFloorplanRect { x: number; y: number; w: number; h: number }
+/** A piece of furniture: its middle in grid cells from the room's top left corner, degrees, and metres when resized. */
+/** `h`: its height, and `e`: its height off the floor, in metres, when somebody changed them. */
+export interface HomeDeckHousePiece { k: string; x: number; y: number; r?: number; w?: number; d?: number; h?: number; e?: number }
+/** A door, window, passage or extra wall: its middle in grid cells, across (0) or down (1) the plan, and metres wide.
+ * `c`: the curtains and blinds of a window, when somebody chose them (an empty list: none). */
+export interface HomeDeckHousePart { t: "door" | "window" | "open" | "wall"; x: number; y: number; s: 0 | 1; w: number; f?: number; c?: string[] }
+export interface HomeDeckHouse {
+  /** What a room is, when its name doesn't say it. */
+  kinds?: Record<string, string>;
+  /** The furniture of the rooms somebody furnished, by room id. */
+  pieces?: Record<string, HomeDeckHousePiece[]>;
+  /** Every opening and extra wall of the floor, once somebody changed one. */
+  parts?: HomeDeckHousePart[];
+  /** Wall height, 1 as drawn. */
+  height?: number;
+  /** How each curtain or blind is drawn, by entity, when somebody chose it. */
+  covers?: Record<string, string>;
+}
 export interface HomeDeckFloorplan {
   rooms: Record<string, HomeDeckFloorplanRect>;
   devices: Record<string, { x: number; y: number }>;
@@ -496,6 +515,8 @@ export interface HomeDeckFloorplan {
   show_names?: boolean;
   /** The floor the plan (and its Home card) opens on; the lowest when unset. */
   first_floor?: string;
+  /** The 3D plan's own doors, walls and furniture, by floor; without it they are worked out from the rooms. */
+  house?: Record<string, HomeDeckHouse>;
   /** The background image on the Home card too (on unless false); without it, the card draws the rooms. */
   card_image?: boolean;
 }

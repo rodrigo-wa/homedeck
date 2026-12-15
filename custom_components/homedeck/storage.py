@@ -31,6 +31,7 @@ _ALLOWED_BACKGROUNDS = {
     "fixed_plum",
     "fixed_cobalt",
     "fixed_violet",
+    "fixed_lilac",
     "fixed_magenta",
     "fixed_coral",
     "fixed_emerald",
@@ -41,7 +42,7 @@ _ALLOWED_BACKGROUNDS = {
     "fixed_lime",
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
-_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile"}
+_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
 _MAX_LAYOUTS = 300
@@ -263,6 +264,91 @@ def _plan_rect(rect: Any) -> dict[str, int] | None:
     return {"x": x, "y": y, "w": w, "h": h} if 0 <= x <= 47 and 0 <= y <= 31 and 1 <= w <= 48 and 1 <= h <= 32 else None
 
 
+_HOUSE_KINDS = {"living", "kitchen", "dining", "bedroom", "kids", "bath", "office", "laundry", "garage", "hall", "outdoor", "other"}
+_HOUSE_PARTS = {"door", "window", "open", "wall"}
+_HOUSE_COVER = re.compile(r"^cover\.[a-z0-9_]+$")
+_HOUSE_PIECE = re.compile(r"^[a-z0-9]{2,20}$")
+_HOUSE_COVER_KINDS = {"slats", "vertical", "roller", "zebra", "roman", "shutter", "curtain", "left", "right", "sheer"}
+
+
+def _between(value: Any, low: float, high: float) -> float | None:
+    """A number inside the limits, with three decimals, or None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        return None
+    return round(float(value), 3)
+
+
+def _normalize_house(value: Any) -> dict[str, dict[str, Any]]:
+    """The 3D plan's own doors, walls and furniture, by floor."""
+    if not isinstance(value, dict):
+        return {}
+    result: dict[str, dict[str, Any]] = {}
+    for floor, house in list(value.items())[:20]:
+        if not (isinstance(floor, str) and floor and len(floor) <= 64 and isinstance(house, dict)):
+            continue
+        clean: dict[str, Any] = {}
+        kinds = house.get("kinds")
+        if isinstance(kinds, dict):
+            kept = {room: kind for room, kind in list(kinds.items())[:_MAX_LAYOUT_ITEMS] if isinstance(room, str) and len(room) <= _MAX_KEY_LENGTH and isinstance(kind, str) and kind in _HOUSE_KINDS}
+            if kept:
+                clean["kinds"] = kept
+        pieces = house.get("pieces")
+        if isinstance(pieces, dict):
+            rooms: dict[str, list[dict[str, Any]]] = {}
+            for room, items in list(pieces.items())[:_MAX_LAYOUT_ITEMS]:
+                if not (isinstance(room, str) and room and len(room) <= _MAX_KEY_LENGTH and isinstance(items, list)):
+                    continue
+                # An empty list stays: that room was left without furniture on purpose.
+                rooms[room] = []
+                for item in items[:80]:
+                    if not (isinstance(item, dict) and isinstance(item.get("k"), str) and _HOUSE_PIECE.match(item["k"])):
+                        continue
+                    x, y = _between(item.get("x"), -50, 50), _between(item.get("y"), -50, 50)
+                    if x is None or y is None:
+                        continue
+                    piece: dict[str, Any] = {"k": item["k"], "x": x, "y": y}
+                    for key, low, high in (("r", 0, 360), ("w", 0.05, 15), ("d", 0.05, 15), ("h", 0.01, 5)):
+                        number = _between(item.get(key), low, high)
+                        if number:
+                            piece[key] = number
+                    # On the floor (0) is a choice too: a TV put down from the wall.
+                    lift = _between(item.get("e"), 0, 5)
+                    if lift is not None:
+                        piece["e"] = lift
+                    rooms[room].append(piece)
+            if rooms:
+                clean["pieces"] = rooms
+        parts = house.get("parts")
+        if isinstance(parts, list):
+            clean["parts"] = []
+            for item in parts[:200]:
+                if not (isinstance(item, dict) and isinstance(item.get("t"), str) and item["t"] in _HOUSE_PARTS and item.get("s") in (0, 1)):
+                    continue
+                x, y, width = _between(item.get("x"), -2, 50), _between(item.get("y"), -2, 34), _between(item.get("w"), 0.2, 30)
+                if x is None or y is None or width is None:
+                    continue
+                part: dict[str, Any] = {"t": item["t"], "x": x, "y": y, "s": int(item["s"]), "w": width}
+                flip = item.get("f")
+                if isinstance(flip, int) and not isinstance(flip, bool) and 1 <= flip <= 9:
+                    part["f"] = flip
+                covers = item.get("c")
+                if item["t"] == "window" and isinstance(covers, list):
+                    # An empty list stays: that window has no curtain on purpose.
+                    part["c"] = [cover for cover in covers if isinstance(cover, str) and len(cover) <= 255 and _HOUSE_COVER.match(cover)][:2]
+                clean["parts"].append(part)
+        height = _between(house.get("height"), 0.4, 1.6)
+        if height is not None:
+            clean["height"] = height
+        covers = house.get("covers")
+        if isinstance(covers, dict):
+            models = {cover: kind for cover, kind in list(covers.items())[:_MAX_LAYOUT_ITEMS] if isinstance(cover, str) and len(cover) <= 255 and _HOUSE_COVER.match(cover) and isinstance(kind, str) and kind in _HOUSE_COVER_KINDS}
+            if models:
+                clean["covers"] = models
+        if clean:
+            result[floor] = clean
+    return result
+
+
 def _normalize_floorplan(value: Any) -> dict[str, Any]:
     """The floor plan: each room's rectangle on a 48 x 32 grid, each device's spot inside its room
     (0 to 1 across and down) and the devices left off the plan."""
@@ -313,6 +399,9 @@ def _normalize_floorplan(value: Any) -> dict[str, Any]:
                 clean_labels[room_id] = {"x": round(float(x), 4), "y": round(float(y), 4)}
         if clean_labels:
             result["labels"] = clean_labels
+    house = _normalize_house(value.get("house"))
+    if house:
+        result["house"] = house
     if value.get("show_names") is True:
         result["show_names"] = True
     if value.get("card_image") is False:

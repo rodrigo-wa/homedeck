@@ -1,0 +1,1126 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { buildPiece, paintPiece, Shapes } from "./furniture";
+import { joinWalls, type Run } from "./joints";
+import type { Box, CoverLook, House3D, Insets, LightLook, LightSource, Part, Piece, Wall } from "./types";
+
+// The house in 3D. It draws only while something moves (camera, lights, the opening), so a wall tablet at
+// rest spends nothing. Shadows are made once, and again only when the house or its light sources change.
+// This file and furniture.ts become a file of their own, loaded only by the 3D plan layout.
+
+const THICK = 0.2;
+/** The light edge on top of a wall. */
+const CAP = 0.03;
+const TALL = 2.05;
+const LOW = 0.72;
+const INNER = 1.2;
+const FENCE = 0.3;
+const SHADE = 1.7;
+/** Every wall, while the house is being changed. */
+const EDITED = 0.95;
+/** Where the glass of a window starts and ends, in its wall. */
+const SILL = 0.42;
+const HEAD = 0.88;
+const FOV = 31;
+const AZ = -0.36;
+const POL = 0.8;
+const HIDDEN = 1; // Layer of the pieces that only cast shadows.
+/** A frame slower than this, on average, makes the plan simpler; than the second, gives it up. */
+const SLOW = 1000 / 22;
+const TOO_SLOW = 1000 / 7;
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const ease = (t: number) => 1 - (1 - t) ** 4;
+const spring = (t: number) => { const c = 1.5; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+
+interface View { x: number; z: number; az: number; pol: number; dist: number }
+interface WallPart { wall: Wall; bits: Array<{ mesh: THREE.Object3D; from: number; to: number }>; cap?: THREE.Mesh; height: number; delay: number; snap: boolean; front: number; sides: [string?, string?] }
+type Solid = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+export type EditMode = "pieces" | "parts";
+/** Where something was left: a piece, or a door or wall with the direction of its line. */
+export interface Drop { x: number; z: number; along?: "x" | "z" }
+interface Grab { id: string; dx: number; dz: number; live: boolean; at: Drop }
+const PART_COLORS: Record<Part["type"], string> = { door: "#ffc48f", window: "#9ad6ff", open: "#ffffff", wall: "#cbbcff" };
+const PICKED = "#f58b4c";
+/** A curtain or blind as built: `lay` puts it where `now` says (0 closed, 1 open). Seen from the street, over a wall
+ * that came down, its window would hide it: then it moves from `off`, inside, to the outer face of the wall. */
+interface CoverPart { key: string; group: THREE.Group; hang: THREE.Group; off: number; inner: boolean; front: number; wall: WallPart; w: number; now: number; goal: number; lay: (height: number, shut: number) => void }
+/** Puts a piece where it goes, at its size. `size`: how much of its height it has, while it appears or sinks with its wall. */
+const stand = (mesh: THREE.Object3D, size = 1, wide = 1) => { const { sx = 1, sy = 1, sz = 1, y = 0 } = mesh.userData.piece as Piece; mesh.scale.set(wide * sx, Math.max(0.001, size * sy), wide * sz); mesh.position.y = y * size; };
+interface LampPart { light: THREE.PointLight; power: number; goal: number; color: THREE.Color; aim: THREE.Color }
+
+export interface SceneOptions {
+  /** No animation (reduced motion, or animations off on this device). */
+  still: boolean;
+  /** 0 best, 1 without soft contact shadows, 2 the simplest. */
+  quality: number;
+  /** A color of the house, as drawn, in the background chosen in Settings. */
+  tint: (drawn: string) => string;
+  onFrame: () => void;
+  /** A tap on the plan, in metres (null outside the ground), and the curtain under it. */
+  onTap: (spot: { x: number; z: number } | null, cover?: string) => void;
+  onQuality: (quality: number) => void;
+  /** While editing: something was tapped (null: nothing there), or dragged to a new place. */
+  onPick: (id: string | null) => void;
+  onDrop: (id: string, at: Drop) => void;
+  /** The device can't keep up even at the simplest, or lost its graphics for good. */
+  onGiveUp: () => void;
+}
+
+export class PlanScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(FOV, 1, 1, 160);
+  private composer?: EffectComposer;
+  private tiny = new THREE.WebGLRenderTarget(4, 4);
+  private moon: THREE.DirectionalLight;
+  private home = new THREE.Group();
+  private shell = new THREE.Group();
+  private stuff = new THREE.Group();
+  private lights = new THREE.Group();
+  private marks = new THREE.Group();
+  private shapes = new Shapes();
+  private drapes = new THREE.Group();
+  private covers: CoverPart[] = [];
+  private looks: CoverLook[] = [];
+  private cloth = new THREE.MeshStandardMaterial({ roughness: 0.95, emissiveIntensity: 0.45, side: THREE.DoubleSide });
+  private slat = new THREE.MeshStandardMaterial({ roughness: 0.6, emissiveIntensity: 0.45 });
+  private voile = new THREE.MeshStandardMaterial({ roughness: 1, emissiveIntensity: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthWrite: false });
+  private air = new THREE.HemisphereLight("#a39be0", "#281f46", 0.66);
+  private glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.42, roughness: 0.15, emissiveIntensity: 0.35, depthWrite: false });
+  private leaf = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  private shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  private key = "";
+  private built = { shell: "", lamps: "" };
+  private edit: EditMode | null = null;
+  private chosen: string | null = null;
+  private grab: Grab | null = null;
+  private cast = 0;
+  private studio?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; target: THREE.WebGLRenderTarget };
+  private house?: House3D;
+  private floor = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  private grass = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  private side = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  private top = new THREE.MeshStandardMaterial({ roughness: 0.7, emissiveIntensity: 0.3 });
+  private walls: WallPart[] = [];
+  private posts: Array<{ body: THREE.Mesh; cap: THREE.Mesh; walls: WallPart[] }> = [];
+  private pieces: Solid[] = [];
+  private hung: Array<{ piece: Solid; wall: WallPart; size: number; down: number }> = [];
+  private lamps = new Map<string, LampPart>();
+  private now: View = { x: 0, z: 0, az: AZ - 0.75, pol: 0.42, dist: 40 };
+  private goal: View = { x: 0, z: 0, az: AZ, pol: POL, dist: 28 };
+  private framed: Box | null = null;
+  private room: string | null = null;
+  private turned = AZ;
+  private touched = false;
+  private insets: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
+  private shift = { x: 0, y: 0, gx: 0, gy: 0 };
+  private size = { w: 1, h: 1 };
+  private raf = 0;
+  private last = 0;
+  private start = 0;
+  private opened = false;
+  private shadowsDirty = true;
+  private quality: number;
+  private pace = { frames: 0, sum: 0, skip: 12 };
+  private pointers = new Map<number, { x: number; y: number }>();
+  private gesture = { moved: 0, pinch: 0 };
+  private watcher: ResizeObserver;
+  private gone = false;
+  /** Every color of the house that follows the background, as drawn. */
+  private paint: Array<[THREE.Color, string]> = [];
+
+  constructor(private canvas: HTMLCanvasElement, private options: SceneOptions) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+    this.renderer = renderer;
+    this.quality = options.quality;
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+    this.scene.environmentIntensity = 0.1;
+    pmrem.dispose();
+
+    const { air } = this;
+    this.home.add(this.shell, this.drapes, this.stuff, this.lights);
+    this.scene.add(air, this.home, this.marks);
+    const moon = new THREE.DirectionalLight("#b2aaf0", 1.1);
+    this.paint.push([air.color, "#a39be0"], [air.groundColor, "#281f46"], [moon.color, "#b2aaf0"], [this.floor.color, "#67608c"], [this.grass.color, "#4f5a78"], [this.side.color, "#7871a0"], [this.top.color, "#d6d1ee"], [this.top.emissive, "#6f68a0"], [this.glass.color, "#b9c4ff"], [this.glass.emissive, "#7f8ee8"], [this.leaf.color, "#a9a1d0"], [this.cloth.color, "#d3cbef"], [this.slat.color, "#c3bbe6"], [this.cloth.emissive, "#8b80bd"], [this.voile.color, "#e6e0f7"], [this.voile.emissive, "#8b80bd"], [this.slat.emissive, "#8b80bd"]);
+    moon.castShadow = true;
+    moon.shadow.mapSize.setScalar(this.quality > 1 ? 1024 : 2048);
+    moon.shadow.radius = 5;
+    moon.shadow.bias = -0.0006;
+    moon.shadow.normalBias = 0.03;
+    this.moon = moon;
+    this.scene.add(moon, moon.target);
+    this.scene.add(this.ground());
+    this.setTint(options.tint);
+    this.compose();
+
+    canvas.addEventListener("pointerdown", this.down);
+    canvas.addEventListener("pointermove", this.move);
+    canvas.addEventListener("pointerup", this.up);
+    canvas.addEventListener("pointercancel", this.up);
+    canvas.addEventListener("wheel", this.wheel, { passive: false });
+    canvas.addEventListener("webglcontextlost", this.lost);
+    canvas.addEventListener("webglcontextrestored", this.restored);
+    this.watcher = new ResizeObserver(() => this.resize());
+    this.watcher.observe(canvas.parentElement!);
+    this.resize();
+  }
+
+  dispose() {
+    this.gone = true;
+    cancelAnimationFrame(this.raf);
+    this.watcher.disconnect();
+    const { canvas } = this;
+    canvas.removeEventListener("pointerdown", this.down);
+    canvas.removeEventListener("pointermove", this.move);
+    canvas.removeEventListener("pointerup", this.up);
+    canvas.removeEventListener("pointercancel", this.up);
+    canvas.removeEventListener("wheel", this.wheel);
+    canvas.removeEventListener("webglcontextlost", this.lost);
+    canvas.removeEventListener("webglcontextrestored", this.restored);
+    this.clear();
+    this.empty(this.marks);
+    this.shapes.trim(new Set());
+    this.studio?.target.dispose();
+    this.scene.environment?.dispose();
+    this.moon.shadow.dispose();
+    this.dropComposer();
+    this.tiny.dispose();
+    this.renderer.dispose();
+    // Browsers keep only a few of these alive: give it back now, not when the memory is cleaned.
+    this.renderer.forceContextLoss();
+  }
+
+  /* ---------- building ---------- */
+
+  private compose() {
+    this.dropComposer();
+    if (this.quality > 0) return;
+    const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType }));
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    const ao = new GTAOPass(this.scene, this.camera, 4, 4);
+    ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 16 });
+    ao.blendIntensity = 0.95;
+    composer.addPass(ao);
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+  }
+
+  private dropComposer() {
+    this.composer?.passes.forEach((pass) => pass.dispose());
+    this.composer?.dispose();
+    this.composer = undefined;
+  }
+
+  private clear() {
+    this.empty(this.shell); this.walls = []; this.posts = [];
+    this.empty(this.drapes); this.covers = [];
+    this.stuff.clear(); this.pieces = []; this.hung = [];
+    this.dropLamps();
+  }
+
+  private empty(group: THREE.Group) {
+    group.traverse((item) => { if (item instanceof THREE.Mesh) item.geometry.dispose(); if (item instanceof THREE.InstancedMesh) item.dispose(); });
+    group.clear();
+  }
+
+  private dropLamps() {
+    for (const { light } of this.lamps.values()) light.shadow.dispose();
+    this.lights.clear(); this.lamps.clear();
+  }
+
+  /** Shows a floor of the house: its walls rise, the furniture lands and the lamps come on. The same floor
+   * again (`key`), with something changed in it, only changes that. */
+  load(house: House3D, sources: LightSource[], key: string) {
+    const first = !this.house;
+    const again = !first && key === this.key;
+    const moved = !again || JSON.stringify(this.house?.bounds) !== JSON.stringify(house.bounds);
+    const shell = JSON.stringify([house.rooms.map((room) => [room.kind, room.floor]), house.walls]);
+    const lamps = JSON.stringify(sources);
+    this.key = key;
+    if (!again) this.clear();
+    this.house = house;
+    if (!again || shell !== this.built.shell) { this.buildShell(house, again); this.built.shell = shell; }
+    this.buildCovers();
+    this.buildPieces(house);
+    if (!again || lamps !== this.built.lamps) { this.dropLamps(); this.addLamps(sources); this.built.lamps = lamps; }
+    this.mark();
+    this.shadowsDirty = true;
+    if (again) { if (moved) this.aim(); this.wake(); return; }
+
+    this.framed = null; this.room = null;
+    this.touched = false;
+    this.aim();
+    if (first) this.now = { ...this.goal, ...(this.options.still ? {} : { az: this.goal.az - 0.75, pol: 0.42, dist: this.goal.dist * 1.45 }) };
+    else if (!this.options.still) this.now = { ...this.now, dist: this.goal.dist * 1.2 };
+    this.opened = false;
+    this.start = this.options.still ? -1e6 : 0;
+    this.pace = { frames: 0, sum: 0, skip: 12 };
+    this.wake();
+  }
+
+  private buildPieces(house: House3D) {
+    this.stuff.clear(); this.pieces = []; this.hung = [];
+    for (const piece of house.pieces) {
+      const mesh = buildPiece(piece, this.shapes);
+      if (!mesh) continue;
+      stand(mesh);
+      paintPiece(mesh, this.options.tint);
+      this.pieces.push(mesh); this.stuff.add(mesh);
+      if (!piece.hang) continue;
+      let best: WallPart | undefined; let least = 0.5;
+      for (const part of this.walls) {
+        const { door, fence, x1, x2, z1, z2 } = part.wall;
+        if (door || fence) continue;
+        const gap = Math.hypot(Math.max(x1 - piece.x, 0, piece.x - x2), Math.max(z1 - piece.z, 0, piece.z - z2));
+        if (gap < least) { least = gap; best = part; }
+      }
+      if (best) this.hung.push({ piece: mesh, wall: best, size: 1, down: 0 });
+    }
+    this.shapes.trim(new Set(this.pieces.map((piece) => piece.geometry)));
+  }
+
+  private buildShell(house: House3D, again: boolean) {
+    this.empty(this.shell); this.walls = [];
+    const { bounds } = house;
+    const cx = bounds.x + bounds.w / 2; const cz = bounds.z + bounds.d / 2;
+    const reach = Math.hypot(bounds.w, bounds.d) / 2 + 2;
+    this.moon.position.set(cx - 2.6, 15, cz - 5.5);
+    this.moon.target.position.set(cx, 0, cz);
+    this.moon.target.updateMatrixWorld();
+    Object.assign(this.moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 20 + reach });
+    this.moon.shadow.camera.updateProjectionMatrix();
+
+    for (const room of house.rooms) for (const part of room.floor) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.w, 0.04, part.d), room.kind === "outdoor" ? this.grass : this.floor);
+      mesh.position.set(part.x + part.w / 2, -0.02, part.z + part.d / 2);
+      mesh.receiveShadow = true;
+      this.shell.add(mesh);
+    }
+    this.buildWalls(house.walls, again);
+  }
+
+  private ground() {
+    // The ground melts into the page behind it: the floor has no edge, as if the room went on in the dark.
+    const draw = document.createElement("canvas");
+    draw.width = draw.height = 256;
+    const ctx = draw.getContext("2d")!;
+    const fade = ctx.createRadialGradient(128, 128, 30, 128, 128, 128);
+    fade.addColorStop(0, "#fff"); fade.addColorStop(0.45, "#bbb"); fade.addColorStop(1, "#000");
+    ctx.fillStyle = fade; ctx.fillRect(0, 0, 256, 256);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#4b4673", roughness: 0.95, transparent: true, alphaMap: new THREE.CanvasTexture(draw), depthWrite: false }));
+    ground.name = "ground";
+    // It is drawn before anything else see-through: the glass and the sheer curtains go over it.
+    ground.renderOrder = -1;
+    this.paint.push([ground.material.color, "#4b4673"]);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    return ground;
+  }
+
+  private buildWalls(walls: Wall[], again: boolean) {
+    const { glass, leaf, shade, side, top } = this;
+    const { posts, runs } = joinWalls(walls, THICK, THICK * 0.6);
+    const wait = Math.min(0.045, 0.8 / Math.max(1, runs.length));
+    const made = new Map<Run, WallPart>();
+    const block = (w: number, h: number, d: number, look: THREE.Material, x: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), look);
+      mesh.position.set(x, 0, z);
+      mesh.receiveShadow = look !== glass;
+      this.shell.add(mesh);
+      return mesh;
+    };
+    runs.forEach((run, index) => {
+      const { along: way, at, cut, wall } = run;
+      const along = way === "x";
+      const thick = wall.fence ? THICK * 0.6 : THICK;
+      const from = run.from + cut[0]; const to = run.to - cut[1];
+      const long = to - from;
+      const middle = (from + to) / 2;
+      const x = along ? middle : at; const z = along ? at : middle;
+      const w = along ? long : thick; const d = along ? thick : long;
+      const bits: WallPart["bits"] = [];
+      // The rooms on its two sides: toward larger x or z, and toward smaller.
+      const sides: WallPart["sides"] = [this.house?.roomAt(along ? x : x + 0.3, along ? z + 0.3 : z)?.id, this.house?.roomAt(along ? x : x - 0.3, along ? z - 0.3 : z)?.id];
+      const bit = (low: number, high: number, bw: number, bd: number, look: THREE.Material, px = x, pz = z) => {
+        const mesh = block(bw, 1, bd, look, px, pz);
+        bits.push({ mesh, from: low, to: high });
+        return mesh;
+      };
+      const keep = (cap?: THREE.Mesh) => { const part: WallPart = { wall, bits, cap, height: 0.01, delay: 0.12 + index * wait, snap: again, front: 0, sides }; this.walls.push(part); made.set(run, part); };
+      if (long < 0.01) { keep(); return; }
+      if (wall.door) {
+        // The leaf hangs from one end of the opening, a little open on the way out and well open inside.
+        const flip = wall.flip ?? 0;
+        const end = flip & 1 ? 1 : -1;
+        const swing = (wall.out ? 0.5 : 1.15) * (flip & 2 ? 1 : -1) * end;
+        const mesh = bit(0, 0.96, long - 0.04, 0.055, leaf, along ? x + (end * long) / 2 : x, along ? z : z + (end * long) / 2);
+        mesh.geometry.translate((-end * long) / 2, 0, 0);
+        mesh.rotation.y = (along ? 0 : -Math.PI / 2) - swing;
+        mesh.castShadow = true;
+        keep();
+        return;
+      }
+      if (wall.window) {
+        bit(0, SILL, w, d, side);
+        bit(HEAD, 1, w, d, side);
+        bit(SILL, HEAD, along ? w : 0.05, along ? 0.05 : d, glass);
+        const bars = Math.max(1, Math.round(long / 0.9));
+        for (let i = 0; i <= bars; i += 1) { const off = -long / 2 + 0.0225 + ((long - 0.045) * i) / bars; bit(SILL, HEAD, along ? 0.045 : 0.075, along ? 0.075 : 0.045, top, along ? x + off : x, along ? z : z + off); }
+      } else bit(0, 1, w, d, side);
+      keep(block(w, CAP, d, top, x, z));
+      if (wall.fence) return;
+      // What casts the shadow is a thin core of constant height: the light stays inside the room even when the wall is lowered.
+      // Through a window, the light of the room goes out.
+      const ends = [run.from - (cut[0] ? 0.035 : 0), run.to + (cut[1] ? 0.035 : 0)];
+      const core = ends[1] - ends[0]; const mid = (ends[0] + ends[1]) / 2;
+      for (const [low, high] of wall.window ? [[0, SILL], [HEAD, 1]] : [[0, 1]]) {
+        const mesh = block(along ? core : 0.07, SHADE * (high - low), along ? 0.07 : core, shade, along ? mid : at, along ? at : mid);
+        mesh.position.y = SHADE * low;
+        mesh.castShadow = true; mesh.receiveShadow = false;
+        mesh.layers.set(HIDDEN);
+      }
+    });
+    this.posts = posts.map((post) => ({ body: block(post.size, 1, post.size, side, post.x, post.z), cap: block(post.size, CAP, post.size, top, post.x, post.z), walls: post.runs.map((run) => made.get(run)!) }));
+  }
+
+  /* ---------- curtains and blinds ---------- */
+
+  setCovers(looks: CoverLook[]) {
+    const form = (list: CoverLook[]) => JSON.stringify(list.map(({ open: _, ...rest }) => rest));
+    const same = form(looks) === form(this.looks);
+    if (same && looks.every((look, i) => look.open === this.looks[i].open)) return;
+    this.looks = looks;
+    if (!same) this.buildCovers();
+    for (const look of looks) for (const cover of this.covers) if (cover.key === `${look.part}|${look.id}`) cover.goal = look.open;
+    this.wake();
+  }
+
+  private buildCovers() {
+    const before = new Map(this.covers.map((cover) => [cover.key, cover.now]));
+    this.empty(this.drapes); this.covers = [];
+    for (const look of this.looks) {
+      const part = this.house?.parts.find((item) => item.id === look.part && item.type === "window");
+      const along = part?.along === "x";
+      const wall = part && this.walls.find(({ wall: item }) => item.window && (along ? item.z1 === item.z2 && Math.abs(item.z1 - part.z) < 0.4 && part.x > item.x1 && part.x < item.x2 : item.x1 === item.x2 && Math.abs(item.x1 - part.x) < 0.4 && part.z > item.z1 && part.z < item.z2));
+      if (!part || !wall) continue;
+      const { x1, x2, z1, z2 } = wall.wall;
+      const w = Math.max(0.3, Math.hypot(x2 - x1, z2 - z1));
+      const group = new THREE.Group();
+      // Its own x runs along the wall and its z into the room.
+      group.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+      group.rotation.y = (along ? 0 : Math.PI / 2) + (look.side > 0 ? 0 : along ? Math.PI : -Math.PI);
+      const { kind } = look;
+      const soft = kind === "curtain" || kind === "left" || kind === "right" || kind === "sheer";
+      const off = THICK / 2 + (soft || kind === "vertical" ? 0.055 : 0.03) + look.layer * 0.07;
+      const hang = new THREE.Group();
+      group.add(hang);
+      const add = <T extends THREE.Mesh>(mesh: T, to = hang): T => { mesh.receiveShadow = true; to.add(mesh); return mesh; };
+      // As with the walls, what stops the light is a plate of constant height, seen only by the shadows.
+      const plate = () => { const mesh = add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.05).translate(0.5, -0.5, 0), this.shade), group); mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(HIDDEN); mesh.position.y = SHADE * HEAD; return mesh; };
+      const spot = new THREE.Matrix4(); const size = new THREE.Vector3(); const place = new THREE.Vector3(); const tilt = new THREE.Quaternion();
+      /** The same shape many times: `put` places each one. */
+      const many = (n: number, shape: THREE.BufferGeometry, look: THREE.Material) => {
+        const mesh = add(new THREE.InstancedMesh(shape, look, n));
+        mesh.frustumCulled = false;
+        return { mesh, put: (i: number, x: number, y: number, z: number, high: number, wide = 1) => mesh.setMatrixAt(i, spot.compose(place.set(x, y, z), tilt, size.set(wide, high, 1))) };
+      };
+      const [railW, railH, railD] = soft ? [w + 0.16, 0.03, 0.03] : kind === "shutter" ? [w + 0.06, 0.13, 0.12] : [w + 0.04, 0.06, 0.07];
+      const rail = add(new THREE.Mesh(kind === "roller" || kind === "zebra" ? new THREE.CylinderGeometry(0.036, 0.036, railW, 14).rotateZ(Math.PI / 2) : new THREE.BoxGeometry(railW, railH, railD), this.top));
+      const full = HEAD - SILL;
+      let lay: CoverPart["lay"];
+      if (soft) {
+        // Cloth in folds: two halves, or one that goes to a side.
+        const ends = kind === "left" ? [-1] : kind === "right" ? [1] : [-1, 1];
+        const each = w / ends.length;
+        const folds = Math.max(3, Math.round((each * 2) / 0.3));
+        const shape = new THREE.PlaneGeometry(1, 1, folds * 8, 1).translate(0.5, -0.5, 0);
+        const spots = shape.getAttribute("position");
+        for (let i = 0; i < spots.count; i += 1) spots.setZ(i, Math.sin(spots.getX(i) * folds * Math.PI * 2) * 0.032);
+        shape.computeVertexNormals();
+        // Light goes through a sheer one.
+        const sheer = kind === "sheer";
+        const halves = ends.map((s, i) => ({ s, cloth: add(new THREE.Mesh(i ? shape.clone() : shape, sheer ? this.voile : this.cloth)), core: sheer ? null : plate() }));
+        if (sheer) for (const { cloth } of halves) cloth.renderOrder = 1;
+        lay = (height, shut) => {
+          const top = height * (HEAD + 0.05);
+          rail.position.y = top;
+          for (const { cloth, core, s } of halves) {
+            const wide = THREE.MathUtils.lerp(0.26 * each, each + 0.015, shut);
+            cloth.position.set((s * (w + 0.06)) / 2, top, 0); cloth.scale.set(-s * (wide + 0.03), height * (full + 0.14), 1);
+            if (core) { core.position.x = (s * w) / 2; core.scale.set(-s * wide, SHADE * full, 1); }
+          }
+        };
+      } else {
+        const core = plate();
+        core.position.x = -w / 2;
+        const dark = (shut: number, down = 1, wide = 1) => { core.visible = shut > 0.02; core.scale.set(w * wide, SHADE * full * Math.max(0.01, down), 1); };
+        if (kind === "vertical") {
+          const n = Math.max(4, Math.round(w / 0.12));
+          const { mesh, put } = many(n, new THREE.BoxGeometry(1, 1, 0.012).translate(0, -0.5, 0), this.slat);
+          lay = (height, shut) => {
+            const top = height * (HEAD + 0.02);
+            rail.position.y = top + 0.02;
+            // Open, the strips turn and gather at one side.
+            const step = THREE.MathUtils.lerp(0.026, w / n, shut);
+            tilt.setFromAxisAngle(place.set(0, 1, 0), THREE.MathUtils.lerp(1.35, 0.2, shut));
+            for (let i = 0; i < n; i += 1) put(i, -w / 2 + step * (i + 0.5), top, 0, height * (full + 0.06), (w / n) * 0.94);
+            mesh.instanceMatrix.needsUpdate = true;
+            dark(shut, 1, Math.max(0.01, shut));
+          };
+        } else if (kind === "roller" || kind === "zebra") {
+          const sheet = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.03, 1, 0.008).translate(0, -0.5, 0), kind === "zebra" ? this.voile : this.cloth));
+          const foot = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.01, 0.026, 0.026), this.top));
+          const bands = kind === "zebra" ? many(6, new THREE.BoxGeometry(w - 0.03, 1, 0.014).translate(0, -0.5, 0), this.cloth) : null;
+          lay = (height, shut) => {
+            const top = height * (HEAD + 0.015); const long = Math.max(0.05, height * (full + 0.03) * shut);
+            rail.position.y = top + 0.02;
+            sheet.position.y = top; sheet.scale.y = long;
+            foot.position.y = top - long;
+            if (bands) {
+              // The bands come off the roll from below: the last one is at the foot.
+              const pitch = (height * (full + 0.03)) / 6;
+              for (let i = 0; i < 6; i += 1) { const low = long - i * pitch; const high = Math.max(0, Math.min(low, pitch * 0.56)); bands.put(i, 0, top - Math.max(0, low - high), 0, Math.max(0.0001, high)); }
+              bands.mesh.instanceMatrix.needsUpdate = true;
+            }
+            dark(shut, shut);
+          };
+        } else {
+          // Horizontal pieces that come down one after the other: thin slats, the bars of a shutter, the folds of a roman blind.
+          const n = kind === "slats" ? 13 : kind === "shutter" ? 10 : 5;
+          const deep = kind === "slats" ? 0.008 : kind === "shutter" ? 0.026 : 0.022;
+          const { mesh, put } = many(n, new THREE.BoxGeometry(kind === "shutter" ? w + 0.02 : w - 0.02, 1, deep).translate(0, -0.5, 0), kind === "roman" ? this.cloth : this.slat);
+          const cords = kind === "slats" ? [-1, 1].map((s) => { const cord = add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 1, 0.012).translate(0, -0.5, 0), this.top)); cord.position.x = s * w * 0.32; cord.position.z = 0.016; return cord; }) : [];
+          lay = (height, shut) => {
+            const top = height * (HEAD + 0.01);
+            const pitch = THREE.MathUtils.lerp(kind === "slats" ? 0.011 : kind === "shutter" ? 0.004 : 0.026, (height * (full + 0.02)) / n, shut);
+            rail.position.y = top + (kind === "shutter" ? 0.05 : 0.02);
+            if (kind === "slats") tilt.setFromAxisAngle(place.set(1, 0, 0), THREE.MathUtils.lerp(1.2, 0.5, shut)); else tilt.identity();
+            for (let i = 0; i < n; i += 1) {
+              if (kind === "roman") put(i, 0, top - i * pitch, (i % 2 ? 0.012 : 0) + (1 - shut) * 0.006 * (n - i), Math.max(0.13, pitch * 1.03));
+              else put(i, 0, top - i * pitch, 0, kind === "slats" ? Math.max(0.05, pitch * 1.02) : pitch * 0.88);
+            }
+            for (const cord of cords) { cord.position.y = top; cord.scale.y = n * pitch; }
+            mesh.instanceMatrix.needsUpdate = true;
+            dark(shut, shut);
+          };
+        }
+      }
+      const key = `${look.part}|${look.id}`;
+      // With a new house it starts open and closes once the walls are up.
+      const cover: CoverPart = { key, group, hang, off, inner: Boolean(wall.wall.out && wall.wall.out[along ? 1 : 0] * look.side < 0), front: -1, wall, w, now: before.get(key) ?? (this.opened ? look.open : 1), goal: look.open, lay };
+      lay(wall.height, 1 - cover.now);
+      this.covers.push(cover); this.drapes.add(group);
+    }
+    this.shadowsDirty = true;
+  }
+
+  /** The curtain or blind under a point of the screen, unless something stands before it. */
+  private coverAt(event: PointerEvent): string | undefined {
+    const ray = this.ray(event.clientX, event.clientY);
+    const finger = Math.min(0.25, this.grain * (event.pointerType === "mouse" ? 4 : 14));
+    let best: CoverPart | undefined; let least = Infinity;
+    for (const cover of this.covers) {
+      const { height } = cover.wall;
+      const box = new THREE.Box3(new THREE.Vector3(-cover.w / 2 - finger, height * SILL - finger, -THICK / 2 - 0.1), new THREE.Vector3(cover.w / 2 + finger, height * HEAD + finger, THICK / 2 + 0.16));
+      const at = ray.ray.clone().applyMatrix4(cover.group.matrixWorld.clone().invert()).intersectBox(box, new THREE.Vector3());
+      if (!at) continue;
+      const gap = at.applyMatrix4(cover.group.matrixWorld).distanceTo(ray.ray.origin);
+      if (gap < least) { least = gap; best = cover; }
+    }
+    if (!best) return undefined;
+    const wall = ray.intersectObjects(this.shell.children, false)[0];
+    return wall && wall.distance < least - 0.4 ? undefined : best.key.slice(best.key.indexOf("|") + 1);
+  }
+
+  /* ---------- lights ---------- */
+
+  /** How many light sources can have shadows of their own (each takes one of the graphics' texture slots). */
+  static budget(quality: number) { return quality > 1 ? 5 : quality > 0 ? 8 : 10; }
+
+  private addLamps(sources: LightSource[]) {
+    const most = Math.min(PlanScene.budget(this.quality), this.renderer.capabilities.maxTextures - 6);
+    sources.forEach((source, index) => {
+      const shadows = index < most;
+      // Without a shadow of its own a light would cross the walls, so it stays small.
+      const light = new THREE.PointLight("#ffffff", 0, shadows ? 7.5 * source.reach : 2.6 * source.reach, 1.7);
+      light.position.set(source.x, 1.32, source.z);
+      if (shadows) {
+        light.castShadow = true;
+        light.shadow.mapSize.setScalar(this.quality > 1 ? 256 : 512);
+        light.shadow.camera.near = 0.08;
+        light.shadow.camera.far = 8 * source.reach + 1;
+        light.shadow.radius = 4;
+        light.shadow.bias = -0.004;
+        light.shadow.normalBias = 0.03;
+      }
+      this.lights.add(light);
+      this.lamps.set(source.id, { light, power: 0, goal: 0, color: new THREE.Color("#fff"), aim: new THREE.Color("#fff") });
+    });
+  }
+
+  setLamp(id: string, look: LightLook) {
+    const part = this.lamps.get(id);
+    if (!part) return;
+    const before = part.aim.getHex();
+    part.aim.set(look.color);
+    if (part.goal === look.power && before === part.aim.getHex()) return;
+    // A lamp that was off takes its color at once: it shouldn't come on through the old one.
+    if (part.power < 0.05) part.color.copy(part.aim);
+    part.goal = look.power;
+    this.wake();
+  }
+
+  /* ---------- camera ---------- */
+
+  /** Flies to a room (its rectangle), or back to the whole house. */
+  focus(box: Box | null, room: string | null = null) { this.framed = box; this.room = box && room; this.touched = false; this.aim(); this.wake(); }
+
+  zoom(by: number) { this.goal.dist = clamp(this.goal.dist * by, 5, 70); this.touched = true; this.wake(); }
+
+  setInsets(insets: Insets) { this.insets = insets; this.aim(); this.wake(); }
+
+  setTint(tint: SceneOptions["tint"]) {
+    this.options.tint = tint;
+    for (const [color, drawn] of this.paint) color.set(tint(drawn));
+    for (const piece of new Map(this.pieces.map((one) => [one.geometry, one])).values()) paintPiece(piece, tint);
+    this.wake();
+  }
+
+  setStill(still: boolean) { this.options.still = still; }
+
+  /* ---------- changing the house ---------- */
+
+  /** Starts changing the furniture or the doors and walls (null ends it): the view goes up and the light comes on. */
+  setEdit(mode: EditMode | null) {
+    if (mode === this.edit) return;
+    if (!mode !== !this.edit) this.touched = false;
+    this.edit = mode;
+    this.grab = null;
+    this.chosen = null;
+    this.mark(); this.aim(); this.wake();
+  }
+
+  /** Outlines a piece (or a door, a window, a wall). */
+  select(id: string | null) { if (id === this.chosen) return; this.chosen = id; this.mark(); this.wake(); }
+
+  /** The stage pixel above what is selected, for its buttons. */
+  selectedAt(): { x: number; y: number } | null {
+    if (!this.edit || !this.chosen) return null;
+    if (this.edit === "pieces") { const piece = this.pieceOf(this.chosen); return piece && this.project(piece.position.x, piece.position.y + (piece.geometry.boundingBox?.max.y ?? 0.5) * piece.scale.y + 0.25, piece.position.z); }
+    const part = this.house?.parts.find((item) => item.id === this.chosen);
+    if (!part) return null;
+    const at = this.grab?.live ? this.grab.at : part;
+    return this.project(at.x, EDITED * this.house!.height + 0.3, at.z);
+  }
+
+  /** The point of the floor under a point of the screen, or null outside the stage. */
+  pointAt(clientX: number, clientY: number): { x: number; z: number } | null {
+    const box = this.canvas.getBoundingClientRect();
+    if (clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom) return null;
+    const hit = this.ray(clientX, clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return hit && { x: hit.x, z: hit.z };
+  }
+
+  private ray(clientX: number, clientY: number) {
+    const box = this.canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
+    return ray;
+  }
+
+  private pieceOf(id: string) { return this.pieces.find((piece) => piece.userData.piece.id === id) ?? null; }
+  /** Metres under one pixel of the stage. */
+  private get grain() { return (2 * this.now.dist * Math.tan((FOV * Math.PI) / 360)) / this.size.h; }
+
+  private hit(event: PointerEvent): { id: string; x: number; z: number } | null {
+    const { ray } = this.ray(event.clientX, event.clientY);
+    const finger = this.grain * (event.pointerType === "mouse" ? 8 : 18);
+    const on = (y: number) => ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+    if (this.edit === "parts") {
+      const at = on(EDITED * (this.house?.height ?? 1));
+      if (!at || !this.house) return null;
+      let best: Part | null = null; let least = Math.max(0.3, finger);
+      for (const part of this.house.parts) {
+        const along = part.along === "x" ? at.x - part.x : at.z - part.z; const off = part.along === "x" ? at.z - part.z : at.x - part.x;
+        const gap = Math.hypot(Math.max(0, Math.abs(along) - part.w / 2), off);
+        if (gap < least) { least = gap; best = part; }
+      }
+      return best && { id: best.id, x: at.x, z: at.z };
+    }
+    // Of what is under the finger, the smallest wins: the chair before its table, the table before its rug.
+    let best: Solid | null = null; let least = Infinity;
+    for (const piece of this.pieces) {
+      const shape = piece.geometry.boundingBox!;
+      const size = shape.getSize(new THREE.Vector3());
+      const box = shape.clone().expandByVector(new THREE.Vector3(Math.max(0, finger - size.x / 2), 0.02, Math.max(0, finger - size.z / 2)));
+      const local = ray.clone().applyMatrix4(piece.matrixWorld.clone().invert());
+      if (!local.intersectBox(box, new THREE.Vector3())) continue;
+      const area = size.x * piece.scale.x * size.z * piece.scale.z * (piece.userData.piece.id === this.chosen ? 0.4 : 1);
+      if (area < least) { least = area; best = piece; }
+    }
+    const at = best && on(best.userData.piece.y ?? 0);
+    return best && at ? { id: best.userData.piece.id, x: at.x, z: at.z } : null;
+  }
+
+  /** A piece stops against a wall it comes near to. */
+  private snap(piece: Solid, x: number, z: number): Drop {
+    const house = this.house!;
+    const kind = String(piece.userData.piece.kind);
+    const box = piece.geometry.boundingBox!;
+    const cos = Math.cos(piece.rotation.y); const sin = Math.sin(piece.rotation.y);
+    const corners = [box.min.x, box.max.x].flatMap((cx) => [box.min.z, box.max.z].map((cz) => [cx * piece.scale.x, cz * piece.scale.z])).map(([cx, cz]) => [cx * cos + cz * sin, cz * cos - cx * sin]);
+    const left = Math.min(...corners.map((c) => c[0])); const right = Math.max(...corners.map((c) => c[0]));
+    const back = Math.min(...corners.map((c) => c[1])); const front = Math.max(...corners.map((c) => c[1]));
+    const spot = { x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20 };
+    if (!kind.endsWith("rug")) {
+      const lines = [...house.lines, ...house.parts.filter((part) => part.type === "wall").map((part) => { const middle = part.along === "x" ? part.x : part.z; return { along: part.along, at: part.along === "x" ? part.z : part.x, from: middle - part.w / 2, to: middle + part.w / 2 }; })];
+      for (const axis of ["x", "z"] as const) {
+        const other = axis === "x" ? z : x; const value = axis === "x" ? x : z;
+        const low = axis === "x" ? left : back; const high = axis === "x" ? right : front;
+        let least = 0.24;
+        for (const line of lines) {
+          if (line.along === axis || other < line.from - 0.05 || other > line.to + 0.05) continue;
+          for (const want of [line.at + THICK / 2 + 0.01 - low, line.at - THICK / 2 - 0.01 - high]) if (Math.abs(want - value) < least) { least = Math.abs(want - value); spot[axis] = want; }
+        }
+      }
+    }
+    const { bounds } = house;
+    return { x: clamp(spot.x, bounds.x, bounds.x + bounds.w), z: clamp(spot.z, bounds.z, bounds.z + bounds.d) };
+  }
+
+  /** A door or a window runs along the nearest wall; a wall goes anywhere. */
+  private slideTo(part: Part, x: number, z: number): Drop {
+    const { bounds, lines, parts } = this.house!;
+    if (part.type === "wall") return { x: clamp(Math.round(x * 20) / 20, bounds.x, bounds.x + bounds.w), z: clamp(Math.round(z * 20) / 20, bounds.z, bounds.z + bounds.d), along: part.along };
+    const all = [...lines, ...parts.filter((item) => item.type === "wall").map((item) => { const middle = item.along === "x" ? item.x : item.z; return { along: item.along, at: item.along === "x" ? item.z : item.x, from: middle - item.w / 2, to: middle + item.w / 2 }; })];
+    let best: Drop = { x: part.x, z: part.z, along: part.along }; let least = Infinity;
+    for (const line of all) {
+      const half = Math.min(part.w / 2 + 0.1, (line.to - line.from) / 2);
+      const at = clamp(Math.round((line.along === "x" ? x : z) * 20) / 20, line.from + half, line.to - half);
+      const spot = line.along === "x" ? { x: at, z: line.at } : { x: line.at, z: at };
+      // A wall too short for it is the last choice.
+      const gap = Math.hypot(spot.x - x, spot.z - z) + (line.to - line.from < part.w ? 1.5 : 0);
+      if (gap < least) { least = gap; best = { ...spot, along: line.along }; }
+    }
+    return best;
+  }
+
+  private drag(event: PointerEvent) {
+    const grab = this.grab!;
+    const height = this.edit === "parts" ? EDITED * this.house!.height : this.pieceOf(grab.id)?.userData.piece.y ?? 0;
+    const at = this.ray(event.clientX, event.clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
+    if (!at) return;
+    if (!grab.live) { grab.live = true; if (this.chosen !== grab.id) { this.chosen = grab.id; this.options.onPick(grab.id); } }
+    if (this.edit === "pieces") {
+      const piece = this.pieceOf(grab.id);
+      if (!piece) return;
+      grab.at = this.snap(piece, at.x + grab.dx, at.z + grab.dz);
+      piece.position.set(grab.at.x, height + 0.06, grab.at.z);
+      const time = performance.now();
+      if (this.quality < 2 && time - this.cast > 110) { this.cast = time; this.shadowsDirty = true; }
+    } else {
+      const part = this.house!.parts.find((item) => item.id === grab.id);
+      if (!part) return;
+      grab.at = this.slideTo(part, at.x + grab.dx, at.z + grab.dz);
+    }
+    this.mark(); this.wake();
+  }
+
+  /** Draws the outline of what is selected and, for doors and walls, a handle on each. */
+  private mark() {
+    this.empty(this.marks);
+    const { house } = this;
+    if (!house || !this.edit) return;
+    const plate = (w: number, h: number, d: number, color: string, opacity: number, solid = false) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthTest: solid, depthWrite: false, toneMapped: false }));
+      this.marks.add(mesh);
+      return mesh;
+    };
+    if (this.edit === "pieces") {
+      const piece = this.chosen && this.pieceOf(this.chosen);
+      if (!piece) return;
+      const box = piece.geometry.boundingBox!;
+      const w = (box.max.x - box.min.x) * piece.scale.x + 0.14; const d = (box.max.z - box.min.z) * piece.scale.z + 0.14;
+      const ring = new THREE.Group();
+      ring.position.set(piece.position.x, piece.position.y + 0.03, piece.position.z);
+      ring.rotation.y = piece.rotation.y;
+      const cx = ((box.min.x + box.max.x) / 2) * piece.scale.x; const cz = ((box.min.z + box.max.z) / 2) * piece.scale.z;
+      plate(w, 0.01, d, PICKED, 0.2).position.set(cx, 0, cz);
+      for (const s of [-1, 1]) { plate(w, 0.02, 0.045, PICKED, 1).position.set(cx, 0, cz + (s * d) / 2); plate(0.045, 0.02, d, PICKED, 1).position.set(cx + (s * w) / 2, 0, cz); }
+      // A dot marks the front of the piece.
+      plate(0.16, 0.02, 0.16, PICKED, 1).position.set(cx, 0, cz + d / 2 + 0.16);
+      ring.add(...this.marks.children);
+      this.marks.add(ring);
+      return;
+    }
+    for (const part of house.parts) {
+      const on = part.id === this.chosen;
+      const at = on && this.grab?.live ? { ...part, ...this.grab.at } : part;
+      const w = part.w - 0.06; const d = on ? 0.3 : 0.2;
+      plate(at.along === "x" ? w : d, 0.05, at.along === "x" ? d : w, on ? PICKED : PART_COLORS[part.type], on ? 1 : 0.82).position.set(at.x, EDITED * house.height + 0.04, at.z);
+    }
+  }
+
+  /** A small picture of a piece, for the library. */
+  thumb(kind: string, w: number, d: number): string {
+    const size = 144;
+    if (!this.studio) {
+      const scene = new THREE.Scene();
+      const sun = new THREE.DirectionalLight("#ffffff", 2.3);
+      sun.position.set(2, 5, 3);
+      scene.add(new THREE.HemisphereLight("#ffffff", "#8d86b8", 1.7), sun);
+      this.studio = { scene, camera: new THREE.PerspectiveCamera(24, 1, 0.1, 60), target: new THREE.WebGLRenderTarget(size, size, { samples: 4 }) };
+    }
+    const { camera, scene, target } = this.studio;
+    const shapes = new Shapes();
+    const mesh = buildPiece({ kind, x: 0, z: 0, w, d }, shapes);
+    if (!mesh) return "";
+    paintPiece(mesh, this.options.tint);
+    scene.add(mesh);
+    const ball = mesh.geometry.boundingBox!.getBoundingSphere(new THREE.Sphere());
+    camera.position.copy(ball.center).add(new THREE.Vector3(0.62, 0.66, 1).normalize().multiplyScalar((ball.radius * 1.04) / Math.sin((12 * Math.PI) / 180)));
+    camera.lookAt(ball.center);
+    this.renderer.setRenderTarget(target);
+    this.renderer.clear();
+    this.renderer.render(scene, camera);
+    const pixels = new Uint8Array(size * size * 4);
+    this.renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+    this.renderer.setRenderTarget(null);
+    scene.remove(mesh);
+    shapes.trim(new Set());
+    const draw = document.createElement("canvas");
+    draw.width = draw.height = size;
+    const ctx = draw.getContext("2d")!;
+    const image = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+      const from = ((size - 1 - y) * size + x) * 4; const to = (y * size + x) * 4;
+      const alpha = pixels[from + 3] / 255;
+      for (let c = 0; c < 3; c += 1) image.data[to + c] = alpha ? 255 * Math.min(1, pixels[from + c] / 255 / alpha) ** (1 / 2.2) : 0;
+      image.data[to + 3] = pixels[from + 3];
+    }
+    ctx.putImageData(image, 0, 0);
+    return draw.toDataURL();
+  }
+
+  /** The stage pixel over a point of the house. */
+  project(x: number, y: number, z: number): { x: number; y: number } {
+    const p = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (0.5 - p.y * 0.5) * this.size.h };
+  }
+
+  /** Where the view looks, on the plan (for the mini plan). */
+  get center() { return { x: this.now.x, z: this.now.z, az: this.now.az }; }
+
+  /** Works out where the camera goes for what it should show, in the space the panel leaves free. */
+  private aim() {
+    const { left, right, top, bottom } = this.insets;
+    const { w, h } = this.size;
+    this.shift.gx = (right - left) / 2 / w;
+    this.shift.gy = (bottom - top) / 2 / h;
+    if (!this.house || this.touched) return;
+    const freeW = Math.max(0.2, (w - left - right) / w); const freeH = Math.max(0.2, (h - top - bottom) / h);
+    const whole = this.house.bounds;
+    const box = this.framed ?? whole;
+    // A wide house on an upright screen turns its long side up the screen.
+    const turn = (w * freeW) / (h * freeH) < 0.95 && whole.w > whole.d * 1.25 ? Math.PI / 2 : 0;
+    // Changing the house, the walls run along the screen, so things slide straight.
+    const az = this.edit ? 0 : AZ;
+    if (!this.framed || turn + az !== this.turned) { this.goal.az = az + turn; this.turned = turn + az; }
+    this.goal.pol = this.edit ? 0.36 : this.framed ? 0.68 : POL;
+    this.goal.x = box.x + box.w / 2; this.goal.z = box.z + box.d / 2;
+    const { az: side, pol } = this.goal;
+    const tan = Math.tan((FOV * Math.PI) / 360);
+    const back = new THREE.Vector3(Math.sin(pol) * Math.sin(side), Math.cos(pol), Math.sin(pol) * Math.cos(side));
+    const across = new THREE.Vector3(Math.cos(side), 0, -Math.sin(side));
+    const up = new THREE.Vector3().crossVectors(back, across);
+    let dist = 5;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, TALL * 0.8]) {
+      const v = new THREE.Vector3((sx * box.w) / 2, y - 0.3, (sz * box.d) / 2);
+      dist = Math.max(dist, v.dot(back) + Math.abs(v.dot(across)) / (tan * (w / h) * freeW), v.dot(back) + Math.abs(v.dot(up)) / (tan * freeH));
+    }
+    this.goal.dist = this.framed ? Math.max(dist * 1.16, 8) : dist * 1.05;
+    const ground = this.scene.getObjectByName("ground")!;
+    const size = Math.max(whole.w, whole.d) * 2.2 + 18;
+    ground.scale.set(size, size, 1);
+    ground.position.set(whole.x + whole.w / 2, -0.045, whole.z + whole.d / 2);
+  }
+
+  private resize() {
+    const box = this.canvas.parentElement!.getBoundingClientRect();
+    // The opening scales the stage a little: its own size is what counts.
+    const w = Math.max(1, this.canvas.parentElement!.clientWidth || Math.round(box.width)); const h = Math.max(1, this.canvas.parentElement!.clientHeight || Math.round(box.height));
+    this.size = { w, h };
+    const most = [2, 1.25, 1][this.quality] ?? 1;
+    const pixels = [3.2e6, 1.6e6, 9e5][this.quality] ?? 9e5;
+    const ratio = Math.min(window.devicePixelRatio || 1, most, Math.max(0.6, Math.sqrt(pixels / (w * h))));
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    this.composer?.setPixelRatio(ratio);
+    this.composer?.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.aim();
+    this.wake();
+  }
+
+  private down = (event: PointerEvent) => {
+    try { this.canvas.setPointerCapture(event.pointerId); } catch { /* a pointer that is already gone */ }
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pointers.size === 1) this.gesture.moved = 0;
+    this.gesture.pinch = 0;
+    if (this.pointers.size > 1) this.drop(false);
+    else if (this.edit) {
+      const hit = this.hit(event);
+      const from = hit && (this.edit === "pieces" ? this.pieceOf(hit.id)?.position : this.house?.parts.find((part) => part.id === hit.id));
+      this.grab = hit && from ? { id: hit.id, dx: from.x - hit.x, dz: from.z - hit.z, live: false, at: { x: from.x, z: from.z } } : null;
+    }
+  };
+
+  private move = (event: PointerEvent) => {
+    const before = this.pointers.get(event.pointerId);
+    if (!before) return;
+    const dx = event.clientX - before.x; const dy = event.clientY - before.y;
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.gesture.moved += Math.abs(dx) + Math.abs(dy);
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      const gap = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      if (this.gesture.pinch) this.zoom(this.gesture.pinch / gap);
+      this.gesture.pinch = gap;
+      // Two fingers also slide the plan.
+      this.slide(dx / 2, dy / 2);
+    } else if (this.grab) { if (this.gesture.moved > 6) this.drag(event); }
+    else if (this.edit ? !event.shiftKey : event.shiftKey) { if (this.gesture.moved > 6) this.slide(dx, dy); }
+    else if (this.gesture.moved > 6) {
+      this.touched = true;
+      this.goal.az -= dx * 0.0055;
+      this.goal.pol = clamp(this.goal.pol - dy * 0.004, 0.12, 1.12);
+      this.wake();
+    }
+  };
+
+  /** Lets go of what was being dragged: where it is now, or back where it was. */
+  private drop(keep: boolean) {
+    const { grab } = this;
+    this.grab = null;
+    if (!grab?.live) return;
+    const piece = this.edit === "pieces" && this.pieceOf(grab.id);
+    if (piece) { stand(piece); if (!keep) { piece.position.x = piece.userData.piece.x; piece.position.z = piece.userData.piece.z; } }
+    this.shadowsDirty = true;
+    this.mark(); this.wake();
+    if (keep) this.options.onDrop(grab.id, grab.at);
+  }
+
+  private slide(dx: number, dy: number) {
+    const whole = this.house?.bounds;
+    if (!whole) return;
+    this.touched = true;
+    const k = (this.now.dist / this.size.h) * 0.6;
+    const cos = Math.cos(this.now.az); const sin = Math.sin(this.now.az);
+    this.goal.x = clamp(this.goal.x - (dx * cos + dy * sin) * k, whole.x - 1, whole.x + whole.w + 1);
+    this.goal.z = clamp(this.goal.z - (-dx * sin + dy * cos) * k, whole.z - 1, whole.z + whole.d + 1);
+    this.wake();
+  }
+
+  private up = (event: PointerEvent) => {
+    const tap = this.pointers.size === 1 && this.pointers.has(event.pointerId) && this.gesture.moved <= 6 && event.type === "pointerup";
+    this.pointers.delete(event.pointerId);
+    this.gesture.pinch = 0;
+    const { grab } = this;
+    if (this.edit) {
+      this.drop(event.type === "pointerup");
+      if (tap) this.options.onPick(grab?.id ?? null);
+      return;
+    }
+    if (!tap) return;
+    const hit = this.ray(event.clientX, event.clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), new THREE.Vector3());
+    this.options.onTap(hit && { x: hit.x, z: hit.z }, this.coverAt(event));
+  };
+
+  private wheel = (event: WheelEvent) => { event.preventDefault(); this.zoom(Math.exp(event.deltaY * 0.0011)); };
+
+  private lost = (event: Event) => {
+    event.preventDefault();
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    // The browser usually gives the graphics back in a moment; if it doesn't, the flat plan takes over.
+    window.setTimeout(() => { if (!this.gone && this.renderer.getContext().isContextLost()) this.options.onGiveUp(); }, 6000);
+  };
+  private restored = () => { this.shadowsDirty = true; this.wake(); };
+
+  /* ---------- drawing ---------- */
+
+  wake() {
+    if (this.raf || this.gone || !this.house || this.renderer.getContext().isContextLost()) return;
+    this.last = performance.now();
+    this.pace.skip = Math.max(this.pace.skip, 3);
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /** The height of a wall between rooms. With a room open, what stands between it and the viewer comes down and the
+   * walls at its back go up, all the way around as the view turns. */
+  private inside({ sides, wall }: WallPart) {
+    const { framed, room } = this;
+    if (!framed || !room || (sides[0] === room && sides[1] === room)) return INNER;
+    const ax = Math.sin(this.now.az); const az = Math.cos(this.now.az);
+    const side = sides[0] === room ? -1 : sides[1] === room ? 1 : 0;
+    // A wall of the room, by the way it faces.
+    if (side) return THREE.MathUtils.lerp(TALL, LOW, THREE.MathUtils.smoothstep(side * (wall.z1 === wall.z2 ? az : ax), -0.15, 0.45));
+    // Another one, by where it stands.
+    const ahead = ((wall.x1 + wall.x2) / 2 - framed.x - framed.w / 2) * ax + ((wall.z1 + wall.z2) / 2 - framed.z - framed.d / 2) * az;
+    const edge = (Math.abs(ax) * framed.w + Math.abs(az) * framed.d) / 2;
+    return THREE.MathUtils.lerp(INNER, LOW, THREE.MathUtils.smoothstep(ahead - edge, -0.4, 0.8));
+  }
+
+  private tick = (time: number) => {
+    this.raf = 0;
+    const raw = time - this.last;
+    const dt = clamp(raw / 1000, 0.001, 0.05);
+    this.last = time;
+    if (!this.start) this.start = time;
+    const { still } = this.options;
+    const age = (time - this.start) / 1000;
+    let busy = false;
+    const step = still ? 1 : 1 - Math.exp(-dt * 4.6);
+    for (const key of ["x", "z", "az", "pol", "dist"] as const) {
+      const gap = this.goal[key] - this.now[key];
+      if (Math.abs(gap) > 0.0006) { this.now[key] += gap * step; busy = true; } else this.now[key] = this.goal[key];
+    }
+    for (const [key, aim] of [["x", "gx"], ["y", "gy"]] as const) {
+      const gap = this.shift[aim] - this.shift[key];
+      if (Math.abs(gap) > 0.0004 && !(age < 0.1)) { this.shift[key] += gap * step; busy = true; } else this.shift[key] = this.shift[aim];
+    }
+    this.place();
+
+    // Walls rise at the start; from then on, the outside ones facing the camera come down to open the view.
+    let reshaped = false;
+    for (const part of this.walls) {
+      const { out, fence } = part.wall;
+      const facing = out ? out[0] * Math.sin(this.now.az) + out[1] * Math.cos(this.now.az) : 0;
+      part.front = out ? THREE.MathUtils.smoothstep(facing, -0.15, 0.45) : 0;
+      const full = (this.house?.height ?? 1) * (fence ? FENCE : this.edit ? EDITED : out ? THREE.MathUtils.lerp(TALL, LOW, part.front) : this.inside(part));
+      const want = Math.max(0.01, full * ease(clamp((age - part.delay) / 0.9, 0, 1)));
+      const gap = want - part.height;
+      if (part.snap) { part.height = want; part.snap = false; reshaped = true; }
+      else if (Math.abs(gap) > 0.002) { part.height += age < 2.4 || still ? gap : gap * Math.min(1, step * 1.6); reshaped = true; }
+      for (const { from, mesh, to } of part.bits) { mesh.scale.y = part.height * (to - from); mesh.position.y = part.height * from; }
+      if (part.cap) part.cap.position.y = part.height;
+    }
+    // A corner is as tall as the tallest wall that reaches it.
+    for (const { body, cap, walls } of this.posts) { const height = Math.max(...walls.map((wall) => wall.height)); body.scale.y = height; cap.position.y = height; }
+    for (const cover of this.covers) {
+      const front = cover.inner ? cover.wall.front : 0;
+      if (front !== cover.front) { cover.front = front; cover.hang.position.z = THREE.MathUtils.lerp(cover.off, -cover.off, front); }
+      const gap = age < 1.5 ? 0 : cover.goal - cover.now;
+      if (gap === 0 && !reshaped) continue;
+      if (gap !== 0) {
+        const last = still || Math.abs(gap) < 0.004;
+        cover.now = last ? cover.goal : cover.now + gap * (1 - Math.exp(-dt * 2.6));
+        busy = true;
+        if (last || (this.quality < 2 && time - this.cast > 110)) { this.cast = time; this.shadowsDirty = true; }
+      }
+      cover.lay(cover.wall.height, 1 - cover.now);
+    }
+    if (age < 2.6) {
+      const wait = Math.min(0.028, 1.2 / Math.max(1, this.pieces.length));
+      this.pieces.forEach((piece, i) => {
+        const t = clamp((age - 0.55 - i * wait) / 0.7, 0, 1);
+        piece.visible = t > 0;
+        const size = Math.max(0.001, spring(t));
+        stand(piece, size, size);
+        piece.position.y = (piece.userData.piece.y ?? 0) + (1 - ease(t)) * 1.1;
+      });
+      reshaped = true;
+    } else if (!this.opened) {
+      this.opened = true;
+      this.pieces.forEach((piece) => { piece.visible = true; stand(piece); });
+      this.mark();
+      this.shadowsDirty = true;
+    }
+    if (this.opened) for (const item of this.hung) {
+      const size = this.edit || this.grab ? 1 : THREE.MathUtils.smoothstep(item.wall.height / (this.house?.height ?? 1), LOW + 0.04, INNER - 0.04);
+      // A picture or a clock comes down to a wall lower than itself.
+      const { y = 0, d = 1 } = item.piece.userData.piece as Piece;
+      const high = item.piece.geometry.boundingBox!.max.y * item.piece.scale.y;
+      const down = this.edit || this.grab || y < 0.9 || d > 0.16 ? 0 : Math.max(0, y - Math.max(0.3, item.wall.height - 0.85 * high / Math.max(0.1, item.size)));
+      if (Math.abs(size - item.size) < 0.001 && Math.abs(down - item.down) < 0.001) continue;
+      item.size = size; item.down = down;
+      // It sinks with its wall.
+      item.piece.visible = size > 0.02;
+      stand(item.piece, size);
+      item.piece.position.y -= down * size;
+      if (size === 0 || size === 1 || (this.quality < 2 && time - this.cast > 110)) { this.cast = time; this.shadowsDirty = true; }
+    }
+    if (reshaped) busy = true;
+
+    const glow = still ? 1 : 1 - Math.exp(-dt * 7);
+    const bright = this.edit ? 1.9 : 0.66;
+    if (Math.abs(bright - this.air.intensity) > 0.005) { this.air.intensity += (bright - this.air.intensity) * glow; busy = true; } else this.air.intensity = bright;
+    let lampIndex = 0;
+    for (const part of this.lamps.values()) {
+      const goal = age < 1.5 + lampIndex * 0.12 ? 0 : part.goal;
+      lampIndex += 1;
+      if (Math.abs(goal - part.power) > 0.01) { part.power += (goal - part.power) * glow; busy = true; } else part.power = goal;
+      part.color.lerp(part.aim, glow);
+      if (Math.abs(part.color.r - part.aim.r) + Math.abs(part.color.g - part.aim.g) + Math.abs(part.color.b - part.aim.b) > 0.004) busy = true;
+      part.light.color.copy(part.color);
+      part.light.intensity = part.power;
+    }
+
+    // The furniture lands under the lights, so its shadows move only until then.
+    if (this.shadowsDirty || (age < 2.6 && this.quality < 2)) this.castShadows();
+    // While editing, the plain picture: nothing between the finger and what it drags.
+    if (this.composer && !this.edit) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
+    this.options.onFrame();
+    this.measure(raw, age);
+    if (this.gone) return;
+    if (busy || age < 3.2 + this.lamps.size * 0.12) this.raf = requestAnimationFrame(this.tick);
+  };
+
+  /** Watches how long frames take while something moves, and makes the plan lighter on a device that struggles. */
+  private measure(raw: number, age: number) {
+    if (document.hidden || raw > 1500 || age < 2.8) return;
+    if (this.pace.skip > 0) { this.pace.skip -= 1; return; }
+    this.pace.frames += 1; this.pace.sum += raw;
+    if (this.pace.frames < 24) return;
+    const average = this.pace.sum / this.pace.frames;
+    this.pace = { frames: 0, sum: 0, skip: 12 };
+    if (average < SLOW) return;
+    if (this.quality < 2) {
+      this.quality += 1;
+      this.compose();
+      for (const part of this.lamps.values()) if (this.quality > 1 && part.light.castShadow) { part.light.shadow.mapSize.setScalar(256); part.light.shadow.dispose(); part.light.shadow.map = null; }
+      this.shadowsDirty = true;
+      this.resize();
+      this.options.onQuality(this.quality);
+    } else if (average > TOO_SLOW) this.options.onGiveUp();
+  }
+
+  private castShadows() {
+    this.shadowsDirty = false;
+    this.camera.layers.enable(HIDDEN);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.setRenderTarget(this.tiny);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.camera.layers.disable(HIDDEN);
+  }
+
+  private place() {
+    const { x, z, az, pol, dist } = this.now;
+    this.camera.position.set(x + dist * Math.sin(pol) * Math.sin(az), dist * Math.cos(pol) + 0.3, z + dist * Math.sin(pol) * Math.cos(az));
+    this.camera.lookAt(x, 0.3, z);
+    this.camera.setViewOffset(this.size.w, this.size.h, this.shift.x * this.size.w, this.shift.y * this.size.h, this.size.w, this.size.h);
+    this.camera.updateMatrixWorld();
+  }
+}

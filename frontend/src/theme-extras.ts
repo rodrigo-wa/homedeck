@@ -1221,7 +1221,8 @@ export const themeExtras = String.raw`
 @keyframes hd-page-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes hd-pane-in { from { opacity: 0; transform: translateX(18px); } }
 /* The header (clock, weather, people) is the same on every page: it stays put while the rest arrives. */
-.app-shell.hd-motion > .screen > :not(.context-header, .navigation-dock) { animation: hd-page-in .48s cubic-bezier(.2,.8,.2,1) both; }
+/* Windows over the page have their own entrance, and are measured as they open: moving them would leave them off place. */
+.app-shell.hd-motion > .screen > :not(.context-header, .navigation-dock, .hd-sheet-backdrop, .weather-modal) { animation: hd-page-in .48s cubic-bezier(.2,.8,.2,1) both; }
 .app-shell.hd-motion .room-pane { animation: hd-pane-in .42s cubic-bezier(.2,.8,.2,1) both; }
 .app-shell.hd-motion .sb-main > :not(.context-header) { animation: hd-pane-in .42s cubic-bezier(.2,.8,.2,1) both; }
 /* Cards arrive one after another. */

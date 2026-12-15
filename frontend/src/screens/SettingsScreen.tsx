@@ -29,6 +29,7 @@ import { LICENSE_ERRORS } from "../components/ProSheet";
 import { getDefaultPanel, setSystemDefault, setUserDefault, type DefaultPanelState } from "../api/defaultPanel";
 import { EntityPicker } from "../components/EntityPicker";
 import { FeedbackSheet } from "../components/FeedbackSheet";
+import { HeavyLayoutSheet } from "../components/HeavyLayoutSheet";
 import { LayoutPicker, Thumb as LayoutThumb, VIEW_MODES } from "../components/LayoutPicker";
 import { OPEN_METEO } from "../weather";
 import { DEFAULT_ACCENT, DEFAULT_CARDS, DEFAULT_HIGHLIGHT, FREE_BACKGROUNDS, FREE_VIEW_MODES, freeDevices, freeRoomIds, freeUsage, isControllable, panelRoomIds, desktopUrl, SUPPORT_EMAIL, usePlan } from "../plan";
@@ -76,6 +77,7 @@ const BACKGROUNDS: Array<[HomeDeckBackgroundPreset, TranslationKey, string]> = [
   ["fixed_plum", "backgroundPlum", "linear-gradient(135deg,#3d2a55,#1e1430,#0d0816)"],
   ["fixed_cobalt", "backgroundCobalt", "linear-gradient(135deg,#4f86ff,#1f4fd8 50%,#12307f)"],
   ["fixed_violet", "backgroundViolet", "linear-gradient(135deg,#a06bff,#6a2fd6 50%,#3d1a86)"],
+  ["fixed_lilac", "backgroundLilac", "radial-gradient(circle at 92% 88%,#ee9fd6,transparent 60%), radial-gradient(circle at 5% 95%,#8256e6,transparent 65%), linear-gradient(160deg,#a596fa,#cfcdfc 45%,#c3b4f5)"],
   ["fixed_magenta", "backgroundMagenta", "linear-gradient(135deg,#f0609f,#c42a7e 50%,#7a1650)"],
   ["fixed_coral", "backgroundCoral", "linear-gradient(135deg,#ff8a62,#e2533f 50%,#94302a)"],
   ["fixed_emerald", "backgroundEmerald", "linear-gradient(135deg,#3fd0a0,#0f9a6e 50%,#0a5e48)"],
@@ -121,6 +123,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
   const [importing, setImporting] = useState<Element | null>(null);
   const [imported, setImported] = useState(false);
   const [feedback, setFeedback] = useState(false);
+  const [heavy, setHeavy] = useState(false);
   const [hideHaSidebar, setHideHaSidebar] = useState(hideSidebarPreferred);
   // Pro-only options stay visible with a lock; choosing one opens the Pro sheet.
   const locked = (condition: boolean) => !plan.pro && condition;
@@ -247,7 +250,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
       <section className="st-content">
         {section === "layout" && <section className="st-panel">
           <h2>{t("viewMode")}</h2><p>{t("viewModeHint")}</p>
-          <LayoutPicker onChange={(view_mode) => update({ view_mode })} t={t} value={plan.pro || FREE_VIEW_MODES.includes(draft.view_mode) ? draft.view_mode : "grid"} />
+          <LayoutPicker onChange={(view_mode) => { if (view_mode === "plan3d" && draft.view_mode !== "plan3d") setHeavy(true); else update({ view_mode }); }} t={t} value={plan.pro || FREE_VIEW_MODES.includes(draft.view_mode) ? draft.view_mode : "grid"} />
           {devView && <p className="st-device-note"><HDIcon name="tablet" size={16} />{t("deviceOwnLayout").replace("{layout}", t(VIEW_MODES.find((mode) => mode.id === devView)?.name ?? "viewGrid"))}</p>}
         </section>}
 
@@ -492,6 +495,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
         </section>}
       </section>
     </div>
+    {heavy && <HeavyLayoutSheet language={language} onApply={() => { setHeavy(false); update({ view_mode: "plan3d" }); }} onClose={() => setHeavy(false)} onDevice={() => { setHeavy(false); setSection("device"); }} t={t} />}
     {feedback && <FeedbackSheet hass={hass} language={language} onClose={() => setFeedback(false)} t={t} />}
     {managing && <EntityPicker filter={isControllable} language={language} onClose={() => setManaging(false)} onToggle={(id) => {
       const current = freeDevices(draft, rooms);

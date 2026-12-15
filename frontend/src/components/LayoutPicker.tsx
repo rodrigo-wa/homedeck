@@ -11,6 +11,7 @@ export const VIEW_MODES: Array<{ id: HomeDeckViewMode; name: TranslationKey; des
   { id: "kids", name: "viewKids", description: "viewKidsDescription" },
   { id: "photo", name: "viewPhoto", description: "viewPhotoDescription" },
   { id: "mobile", name: "viewMobile", description: "viewMobileDescription" },
+  { id: "plan3d", name: "viewPlan3d", description: "viewPlan3dDescription" },
 ];
 
 /** Miniature drawing of each layout, so the choice is visual. */
@@ -22,6 +23,7 @@ export function Thumb({ mode }: { mode: HomeDeckViewMode }) {
     {mode === "kids" && <><span className="lp-kids-sun" /><span className="lp-kids-cloud" /><span className="lp-kids-hill" /><span className="lp-kh"><b /><em /><em /></span><b className="lp-kt" /><span className="lp-kc"><i /><i /><i /></span><span className="lp-kg">{Array.from({ length: 10 }, (_, i) => <i key={i}><em /></i>)}</span><b className="lp-kd" /></>}
     {mode === "photo" && <><span className="lp-ph-photo"><b /><i /></span><span className="lp-ph-panel">{Array.from({ length: 6 }, (_, i) => <i className={i < 2 ? "lp-on" : ""} key={i} />)}</span></>}
     {mode === "mobile" && <span className="lp-mb"><b className="lp-mb-time" /><span className="lp-mb-dots"><i className="lp-on" /><i /><i /><i /></span><span className="lp-mb-cards"><i className="lp-on" /><i /><i /><i /></span><b className="lp-mb-island" /></span>}
+    {mode === "plan3d" && <span className="lp-p3"><b className="lp-p3-rail" /><svg viewBox="0 0 60 40"><path className="lp-p3-floor" d="M30 7 54 19 30 33 6 21z" /><path className="lp-p3-room" d="M30 7 42 13 18 27 6 21z" /><path className="lp-p3-wall" d="M6 21v-7L30 1v6zM30 1l24 12v6L30 7zM42 13v-5L18 21v6z" /></svg><b className="lp-p3-panel"><i /></b></span>}
     {mode === "focus" && <><span className="lp-hero"><b /><strong /><em /></span><span className="lp-dots"><i className="lp-on" /><i /><i /></span></>}
   </span>;
 }

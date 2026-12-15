@@ -4,6 +4,7 @@ import { HDIcon, RoomIcon, type IconName } from "../components/HDIcon";
 import { DashboardImport, type ImportChoice } from "../components/DashboardImport";
 import { HDSelect } from "../components/HDSelect";
 import { applyImport, roomsWith } from "../dashboardImport";
+import { HeavyLayoutSheet } from "../components/HeavyLayoutSheet";
 import { LayoutPicker, VIEW_MODES } from "../components/LayoutPicker";
 import { KIDS_SCENES } from "../components/KidsScene";
 import { keepAwakeMode, setKeepAwakeMode, useDevicePref } from "../devicePrefs";
@@ -47,6 +48,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
   const [weather, setWeather] = useState(() => ({ ...config.weather, entity_id: config.weather.entity_id === "auto" || weatherEntities.some((entity) => entity.entity_id === config.weather.entity_id) ? config.weather.entity_id : "auto" }));
   const [navigation, setNavigation] = useState(config.navigation);
   const [viewMode, setViewMode] = useState(config.view_mode);
+  const [heavy, setHeavy] = useState(false);
   const [kidsScene, setKidsScene] = useState(config.kids_background ?? "sky");
   const [screensaver, setScreensaver] = useState(config.screensaver);
   // Choices kept on this device (like in Settings → Device): they apply right away.
@@ -74,7 +76,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
   const complete = async () => { if (selectedRooms.length === 0) return; setSaving(true); try { const built: HomeDeckConfig = { ...config, version: 9, view_mode: viewMode, kids_background: kidsScene, screensaver, onboarding_complete: true, selected_rooms: selectedRooms, theme: "glass", accent_color: accentColor, background, home, global_actions: globalActions, navigation, layout: { ...config.layout, density: "comfortable" }, weather }; await onComplete(imported ? applyImport(built, imported.dashboard, { pages: imported.pages, onlyThese: imported.onlyThese, rooms: data.rooms, selectRooms: false }) : built); } finally { setSaving(false); } };
   const actions = (back: number, next?: number) => <div className="setup-actions"><button className="secondary-button" onClick={() => setStep(back)} type="button">{t("back")}</button>{next != null && <button className="primary-button" onClick={() => setStep(next)} type="button">{t("continue")} <HDIcon name="chevron" size={17} /></button>}</div>;
 
-  return <main className="screen onboarding-screen theme-glass" style={style}>
+  return <><main className="screen onboarding-screen theme-glass" style={style}>
     <header className="onboarding-topbar"><div className="brand"><span className="brand__mark"><HDIcon name="home" size={19} /></span><span>{t("appName")}</span></div><div className="step-dots" aria-label={`${step + 1} / ${STEPS}`}>{Array.from({ length: STEPS }, (_, item) => <i className={item <= step ? "step-dot step-dot--active" : "step-dot"} key={item} />)}</div></header>
     <section className="onboarding-content">
       {step === 0 && <div className="welcome-panel onboarding-dashboard-welcome"><span className="eyebrow">HOMEDECK</span><h1>{t("welcomeTitle")}</h1><p>{t("welcomeDescription")}</p><button className="primary-button primary-button--large" onClick={() => setStep(1)} type="button">{t("getStarted")} <HDIcon name="chevron" size={18} /></button></div>}
@@ -85,7 +87,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
         <div className="setup-actions"><button className="secondary-button" onClick={() => setStep(0)} type="button">{t("back")}</button></div>
       </div> : actions(0, 2)}</div>}
       {step === 2 && <div className="setup-panel setup-panel--wide onboarding-appearance"><span className="eyebrow">{t("appearance")}</span><h1>{t("setupAppearanceTitleSimple")}</h1><p>{t("setupAppearanceDescriptionSimple")}</p><div className="onboarding-live-demo"><article><span>{t("security")}</span><strong>{t("allSecure")}</strong><small>{t("monitoredSample")}</small><HDIcon name="shield" size={21} /></article><article className="active"><span>{t("roomsPage")}</span><strong>{t("livingRoomSample")}</strong><small>{t("lightsSample")}</small><HDIcon name="sofa" size={21} /></article></div><div className="onboarding-color-section"><div><strong>{t("accentColor")}</strong><small>{t("accentLampDescription")}</small></div><div className="accent-suggestions">{ACCENTS.map((color) => <button aria-label={`${t("accentColor")} ${color}`} aria-pressed={accentColor.toLowerCase() === color} className={!plan.pro && color !== DEFAULT_ACCENT ? "pro-locked" : undefined} key={color} onClick={() => (!plan.pro && color !== DEFAULT_ACCENT ? plan.upsell("feature") : setAccentColor(color))} style={{ background: color }} type="button" />)}</div></div><div className="onboarding-background-heading"><strong>{t("background")}</strong><small>{t("backgroundLiveDescription")}</small></div><div className="background-grid onboarding-backgrounds">{BACKGROUNDS.map(([preset, label, preview]) => <button aria-pressed={background.preset === preset} className={background.preset === preset ? "background-option background-option--selected" : "background-option"} key={preset} onClick={() => (!plan.pro && !FREE_BACKGROUNDS.includes(preset) ? plan.upsell("feature") : setBackground({ ...background, preset }))} type="button"><i style={{ background: preview }} /><span>{t(label)}</span>{!plan.pro && !FREE_BACKGROUNDS.includes(preset) ? <small>Pro</small> : preset.startsWith("adaptive_") && <small>{t("automatic")}</small>}</button>)}</div>{actions(1, 3)}</div>}
-      {step === 3 && <div className="setup-panel setup-panel--wide onboarding-layout"><span className="eyebrow">{t("viewMode")}</span><h1>{t("setupLayoutTitle")}</h1><p>{t("setupLayoutDescription")}</p><LayoutPicker onChange={setViewMode} t={t} value={viewMode} />
+      {step === 3 && <div className="setup-panel setup-panel--wide onboarding-layout"><span className="eyebrow">{t("viewMode")}</span><h1>{t("setupLayoutTitle")}</h1><p>{t("setupLayoutDescription")}</p><LayoutPicker onChange={(mode) => { if (mode === "plan3d" && viewMode !== "plan3d") setHeavy(true); else setViewMode(mode); }} t={t} value={viewMode} />
         {/* Kids layout: pick its animated scene right here. */}
         {viewMode === "kids" && <div className="onboarding-kids"><h2>{t("kidsBackground")}</h2><p>{t("kidsBackgroundDescription")}</p><div className="st-kids-scenes">{KIDS_SCENES.map(([scene, label]) => <button aria-pressed={kidsScene === scene} key={scene} onClick={() => setKidsScene(scene)} type="button"><span className={`st-kids-scene st-kids-scene--${scene}`} /><span>{t(label)}</span></button>)}</div></div>}
         {actions(2, 4)}</div>}
@@ -99,5 +101,7 @@ export function OnboardingScreen({ config, data, hass, onComplete, t }: Onboardi
       </div>{actions(6, 8)}</div>}
       {step === 8 && <div className="setup-panel setup-panel--ready"><span className="welcome-panel__mark"><HDIcon name="home" size={34} /></span><span className="eyebrow">HOMEDECK</span><h1>{t("setupReadyTitle")}</h1><p>{t("setupReadyDescription")}</p><div className="setup-ready-summary"><span><strong>{selectedRooms.length}</strong>{t("roomsPage")}</span><span><strong className="ready-color" style={{ background: accentColor }} />{t("accentColor")}</span><span><strong>{t(BACKGROUNDS.find(([preset]) => preset === background.preset)?.[1] ?? "backgroundEmber")}</strong>{t("background")}</span><span><strong>{layoutName}</strong>{t("viewMode")}</span></div><div className="setup-actions"><button className="secondary-button" onClick={() => setStep(7)} type="button">{t("back")}</button><button className="primary-button" disabled={saving || selectedRooms.length === 0} onClick={() => void complete()} type="button">{saving ? t("saving") : t("buildDashboard")}</button></div></div>}
     </section>
-  </main>;
+  </main>
+    {heavy && <div className="app-shell app-shell--overlay" style={{ "--hd-accent": "#f4edd9" } as CSSProperties}><HeavyLayoutSheet language={hass.locale?.language ?? hass.language} onApply={() => { setHeavy(false); setViewMode("plan3d"); }} onClose={() => setHeavy(false)} t={t} /></div>}
+  </>;
 }

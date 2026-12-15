@@ -26,6 +26,8 @@ interface ContextHeaderProps {
   onSettings: () => void;
   /** Both halves, or only the clock or only weather, people and settings (split apart by the sidebar layout). */
   part?: "all" | "clock" | "status";
+  /** False when the layout shows the notices in a place of their own. */
+  notices?: boolean;
   t: (key: TranslationKey) => string;
 }
 
@@ -49,9 +51,15 @@ export function conditionIcon(condition?: string): IconName {
   }
 }
 
-export function ContextHeader({ config, hass, language, onSettings, part = "all", t }: ContextHeaderProps) {
-  const occasion = useContext(OccasionContext);
+/** The notices chosen in Settings → Home, while they have something to say. */
+export function HeaderNotices({ config, hass, language, t }: Pick<ContextHeaderProps, "config" | "hass" | "language" | "t">) {
   const customize = useCustomize();
+  if (!config.home.badges?.length) return null;
+  return <HeaderBadges hass={hass} ids={config.home.badges.filter((id) => !customize?.restricted(`entity:${id}`))} language={language} rules={config.home.badge_rules} styles={config.home.badge_styles} t={t} taps={config.home.badge_taps} texts={config.home.badge_texts} />;
+}
+
+export function ContextHeader({ config, hass, language, onSettings, notices = true, part = "all", t }: ContextHeaderProps) {
+  const occasion = useContext(OccasionContext);
   const [now, setNow] = useState(() => new Date());
   const [forecastOpen, setForecastOpen] = useState(false);
   // The forecast opens at the shell, so the dock and the Edit button stay behind it.
@@ -83,7 +91,7 @@ export function ContextHeader({ config, hass, language, onSettings, part = "all"
       <header className={part === "all" ? "context-header" : `context-header context-header--${part}`} ref={headerRef}>
         {part !== "status" && <div className="context-header__clock"><span>{date}{occasion && <b className={occasion.phase === "day" ? "hd-season-badge hd-season-badge--day" : "hd-season-badge"}>{occasion.badge}</b>}</span><div className="context-header__time">{config.home.show_clock && <strong>{time}</strong>}<AgendaButtons config={config} hass={hass} language={language} t={t} /></div></div>}
         {part !== "clock" && <div className="context-header__right">
-          {(config.home.badges?.length ?? 0) > 0 && <HeaderBadges hass={hass} ids={config.home.badges!.filter((id) => !customize?.restricted(`entity:${id}`))} language={language} rules={config.home.badge_rules} styles={config.home.badge_styles} t={t} taps={config.home.badge_taps} texts={config.home.badge_texts} />}
+          {notices && <HeaderNotices config={config} hass={hass} language={language} t={t} />}
           {config.home.show_presence && people.length > 0 && <div className="presence-stack" aria-label={`${presentPeople.length} ${t("peopleHome")}`}>{people.slice(0, 4).map((person, index) => <button aria-label={String(person.attributes.friendly_name ?? person.entity_id)} className={person.state === "home" ? "presence-avatar presence-avatar--home" : "presence-avatar"} key={person.entity_id} onClick={(event) => { const shell = event.currentTarget.closest(".app-shell"); if (shell) setPersonOpen({ id: person.entity_id, shell }); }} style={{ "--avatar": AVATAR_COLORS[index % AVATAR_COLORS.length] } as CSSProperties} title={`${person.attributes.friendly_name ?? person.entity_id}: ${person.state}`} type="button">{person.attributes.entity_picture ? <img alt="" src={person.attributes.entity_picture} /> : initials(String(person.attributes.friendly_name ?? person.entity_id.split(".")[1]))}</button>)}</div>}
           {config.home.show_weather && weather && (
             <button className="weather-chip" onClick={() => setForecastOpen(true)} title={t("weatherForecast")} type="button">

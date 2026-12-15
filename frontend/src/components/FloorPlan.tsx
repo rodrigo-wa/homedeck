@@ -232,7 +232,8 @@ export function shrinkImage(file: File, options: { photo?: boolean; max?: number
   });
 }
 
-export function FloorPlan(props: ScreenProps & { embedded?: boolean; onOpenRoom: (roomId: string) => void }) {
+/** `floor` and `onFloor`: the floor shown, when the screen around it chooses one too. */
+export function FloorPlan(props: ScreenProps & { embedded?: boolean; floor?: string; onFloor?: (floor: string) => void; onOpenRoom: (roomId: string) => void }) {
   const { config, data, editing, hass, language, onConfig, t } = props;
   const plan = config.floorplan ?? EMPTY;
   const floorNames = useFloorNames(hass);
@@ -249,7 +250,9 @@ export function FloorPlan(props: ScreenProps & { embedded?: boolean; onOpenRoom:
       .map(([key, list]) => ({ key, rooms: list, level: key === NO_FLOOR ? 999 : floorNames[key]?.level ?? 500 }))
       .sort((a, b) => a.level - b.level);
   }, [rooms, floorNames]);
-  const [floorKey, setFloorKey] = useState<string | null>(null);
+  const [ownKey, setOwnKey] = useState<string | null>(null);
+  const floorKey = props.floor ?? ownKey;
+  const setFloorKey = (key: string) => { setOwnKey(key); props.onFloor?.(key); };
   // The floor chosen here, else the one set to open first (Edit mode), else the lowest.
   const floor = floors.find((item) => item.key === floorKey) ?? floors.find((item) => item.key === plan.first_floor) ?? floors[0];
 

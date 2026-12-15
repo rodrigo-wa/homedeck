@@ -61,6 +61,14 @@ export const themePlan = String.raw`
 .app-shell .hd-feedback__message { min-height: calc(var(--u)*16); resize: vertical; }
 .app-shell .hd-feedback__note { color: var(--ink-3); font: 500 calc(var(--u)*1.5)/1.3 var(--f-body); }
 .app-shell .hd-feedback .hd-pro__error a { color: inherit; }
+/* Before the 3D plan becomes the layout of every device. */
+.app-shell .hd-heavy > p { margin: 0; color: var(--ink-2); font: 500 calc(var(--u)*1.85)/1.45 var(--f-body); }
+.app-shell .hd-heavy > .hd-heavy__risk { padding: calc(var(--u)*1.5) calc(var(--u)*1.8); border: 1px solid rgba(255,201,77,.45); border-radius: calc(var(--u)*2*var(--hd-r,1)); background: rgba(255,201,77,.12); color: var(--ink); }
+.app-shell .hd-heavy__path { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*.8); margin: 0; padding: 0; list-style: none; font: 600 calc(var(--u)*1.8)/1.3 var(--f-body); }
+.app-shell .hd-heavy__path li { display: flex; align-items: center; gap: calc(var(--u)*.8); }
+.app-shell .hd-heavy__path li:not(:last-child)::after { content: "›"; color: var(--ink-3); }
+.app-shell .hd-heavy__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(var(--u)*1.2); }
+.app-shell .hd-heavy__actions button { flex: 1 1 calc(var(--u)*20); width: auto; min-height: calc(var(--u)*6); margin: 0; justify-content: center; text-align: center; }
 .app-shell .hd-pro__error { margin: 0; color: #ff9a8f; font: 600 calc(var(--u)*1.65)/1.3 var(--f-body); }
 
 /* Locks on Pro options */

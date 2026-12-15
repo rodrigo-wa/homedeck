@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.20.0
+
+- New **3D plan** layout (Pro, Settings → Layout): the floor plan you drew becomes a 3D house, with walls, doors and furniture made from its rooms, lit by your own lamps in their real brightness and color. Drag to turn it, pinch to zoom, tap a room and the camera flies there, tap a lamp for the menu around it (full brightness, night light, next color, details, turn off).
+- 3D plan: the bar on the left chooses what the house shows (lights, climate, covers, media or all devices) and the glass panel controls the room: a color or temperature ring, the thermostat, a cover you drag, the player with its artwork. Open doors and windows and unlocked locks always show, in red.
+- 3D plan: it has floors, the other screens (scenes, media, security, pages) open over it, and on a phone the panel sits below. The 3D part is downloaded only by those who use this layout, draws only when something changes and gets simpler by itself on slow devices; if a device still can't keep up, it shows the flat plan.
+- 3D plan: the screen, the panel and the house itself take the color of the background you choose (the general one or this device's own), and the corners follow the cards setting. Special dates don't show in this layout.
+- 3D plan: **3D house editor** (Edit plan → 3D house): 200 pieces of furniture and objects to tap or drag onto the house, move with a finger (they stop against the walls), turn, resize, duplicate and remove; doors, windows, passages and inner walls that slide along the walls; wall height; what each room is; and undo. Anything you don't touch stays automatic, and you can go back to automatic. Rooms are still drawn in the Rooms tab.
+- 3D plan: if you haven't drawn your floor plan yet, you see an example house made of your own rooms and an invitation to draw yours, with a two-step guide (the rooms, then furniture and doors). A room whose name doesn't say what it is ("Sam") gets a question in the editor and is furnished to match. When rooms are drawn again, doors and windows follow the walls.
+- Floor plan: when floors are created, changed or deleted in Home Assistant, the background image, doors and furniture go with their rooms.
+- 3D plan: with a room open, the inner walls move too: the ones in front of it come down and the ones behind it go up as you turn the view.
+- 3D plan: curtains and blinds show in the windows and open and close with the real ones. Tap a window to control its curtain; the editor lets you choose which one belongs to which window.
+- 3D plan: the library has 13 groups (sofas, kitchen, kids, office, leisure and fitness, decor, garden, garage...) and a search: racing simulator, armchairs, open closet, pool table, piano, home gym, barbecue, swimming pool and much more. Small things, like a laptop, a microwave or a lamp, stand on the table or counter under them.
+- 3D plan: every piece also has a height and a height off the floor, for shelves, pictures, TVs and wall cabinets.
+- 3D plan: ten curtain styles to choose from at the window: horizontal or vertical blind, roller shutter, roller, day and night, roman, a curtain on both sides, to the left or to the right, and sheer.
+- 3D plan: walls meet in full corners, with no gaps, and inner walls reach their neighbors by themselves.
+- 3D plan: the top has the clock, the calendar and reminders, the notices, people and weather, plus the state of the home with its all on and all off buttons, following the same options as the other layouts. The Home button is always at the foot of the side menu and goes back to the whole house.
+- 3D plan: before it becomes the layout of every device, a notice explains that it is heavy. If you choose not to apply it, you see how to use it on just one device.
+- new **Lilac** background (Pro, Settings → Appearance), for any layout;
+- Detail windows: in some layouts a strip at the bottom of the screen was left undimmed.
+
 ## 0.19.5
 
 - Appliance card (Pro, Edit mode → Add appliance): a washing machine, dryer, dishwasher or oven with the time left, when it will be ready, the program or current step and a ring that follows the cycle. Choose the appliance and its readings are found automatically (Home Connect, LG ThinQ, SmartThings, Miele, Whirlpool and others, with Home Assistant in any language); each one can be swapped or left out. A tap opens the details, with start, pause, resume and stop when the integration offers them (stop asks for a second tap). When it's done, the card stays on "Finished" until someone opens it, for up to 12 hours. An appliance that isn't smart works too, with a plug that measures power.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import { useScrollFades } from "../scrollFades";
 import { useOverlayFit } from "../overlayFit";
 import type { CSSProperties, ReactNode } from "react";
@@ -19,6 +19,9 @@ import { HassContext } from "./HDIcon";
 import type { Occasion } from "../seasons";
 
 type Palette = [string, string, string, string];
+
+/** The colors of the background now, for a layout that paints itself with them (the 3D plan). */
+export const PaletteContext = createContext<{ palette: readonly string[]; preset: string }>({ palette: ["#7d68e0", "#5f3fc4", "#d583c8", "#3a2e86"], preset: "fixed_lilac" });
 type Stop = [number, Palette];
 
 const ADAPTIVE: Record<string, Stop[]> = {
@@ -92,6 +95,7 @@ const FIXED: Record<string, Palette> = {
   fixed_plum: ["#3d2a55", "#1e1430", "#6a4a86", "#0d0816"],
   fixed_cobalt: ["#1f4fd8", "#12307f", "#4f86ff", "#0a1a4a"],
   fixed_violet: ["#6a2fd6", "#3d1a86", "#a06bff", "#1f0d4a"],
+  fixed_lilac: ["#7d68e0", "#5f3fc4", "#d583c8", "#3a2e86"],
   fixed_magenta: ["#c42a7e", "#7a1650", "#f0609f", "#3f0a2a"],
   fixed_coral: ["#e2533f", "#94302a", "#ff8a62", "#4a1512"],
   fixed_emerald: ["#0f9a6e", "#0a5e48", "#3fd0a0", "#053026"],
@@ -239,6 +243,8 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
   const { pro } = usePlan();
   // The Kids layout draws its own animated scene instead of the regular background.
   const kids = mode === "kids";
+  // The 3D plan has a look of its own, where garlands and snow don't belong; the screensaver keeps the dates.
+  const festive = mode === "plan3d" ? undefined : season;
   const kidsScene = config.kids_background ?? "sky";
   const level = activityLevel(config, data, hass);
   const highlight = /^#[0-9a-f]{6}$/i.test(config.highlight_color ?? "") ? config.highlight_color : "#ffc94d";
@@ -266,9 +272,9 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
       <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>
       {kids && <KidsScene scene={kidsScene} />}
       {sky && <SkyScene sky={sky} />}
-      {season && (season.occasion?.effect || season.fireworks) && <SeasonLayer effect={season.occasion?.effect ?? null} fireworks={season.fireworks} intensity={season.occasion?.phase === "lead" ? 0.45 : 1} />}
-      {season?.occasion && (season.occasion.phase === "day" || season.occasion.id === "christmas") && <SeasonDecor id={season.occasion.id} />}
-      <HassContext.Provider value={hass}><OccasionContext.Provider value={season?.occasion ?? null}><SparklinesContext.Provider value={Boolean(config.cards?.sparklines)}><SensorSinceContext.Provider value={Boolean(config.cards?.sensor_since)}><LiveCamerasContext.Provider value={config.live_cameras !== false}><PlayersContext.Provider value={config.cards?.players !== false}><CameraWholeContext.Provider value={Boolean(config.camera_whole)}><RoomPowerContext.Provider value={config.cards?.room_power !== false}>{children}</RoomPowerContext.Provider></CameraWholeContext.Provider></PlayersContext.Provider></LiveCamerasContext.Provider></SensorSinceContext.Provider></SparklinesContext.Provider></OccasionContext.Provider></HassContext.Provider>
+      {festive && (festive.occasion?.effect || festive.fireworks) && <SeasonLayer effect={festive.occasion?.effect ?? null} fireworks={festive.fireworks} intensity={festive.occasion?.phase === "lead" ? 0.45 : 1} />}
+      {festive?.occasion && (festive.occasion.phase === "day" || festive.occasion.id === "christmas") && <SeasonDecor id={festive.occasion.id} />}
+      <PaletteContext.Provider value={{ palette, preset: config.background.preset }}><HassContext.Provider value={hass}><OccasionContext.Provider value={season?.occasion ?? null}><SparklinesContext.Provider value={Boolean(config.cards?.sparklines)}><SensorSinceContext.Provider value={Boolean(config.cards?.sensor_since)}><LiveCamerasContext.Provider value={config.live_cameras !== false}><PlayersContext.Provider value={config.cards?.players !== false}><CameraWholeContext.Provider value={Boolean(config.camera_whole)}><RoomPowerContext.Provider value={config.cards?.room_power !== false}>{children}</RoomPowerContext.Provider></CameraWholeContext.Provider></PlayersContext.Provider></LiveCamerasContext.Provider></SensorSinceContext.Provider></SparklinesContext.Provider></OccasionContext.Provider></HassContext.Provider></PaletteContext.Provider>
     </div>
   );
 }

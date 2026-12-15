@@ -3,6 +3,7 @@ import { setClockFormat } from "./clock";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { getConfig, saveConfig as persistConfig } from "./api/config";
+import { followFloors } from "./planFloors";
 import { discoverRooms } from "./api/discovery";
 import { activateLicense, claimCheckout, getLicense, type LicenseStatus } from "./api/license";
 import { HDIcon } from "./components/HDIcon";
@@ -16,6 +17,7 @@ import { ListLayout } from "./screens/layouts/ListLayout";
 import { SidebarLayout, type NavLink } from "./screens/layouts/SidebarLayout";
 import { PhotoLayout } from "./screens/layouts/PhotoLayout";
 import { MobileLayout } from "./screens/layouts/MobileLayout";
+import { Plan3DLayout } from "./screens/layouts/Plan3DLayout";
 import { Screensaver } from "./components/Screensaver";
 import { pauseCameras } from "./cameraPause";
 import { DoorbellPopup, useDoorbell } from "./components/Doorbell";
@@ -188,6 +190,11 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     const migrated = migrateLayouts(config, data);
     if (migrated) void saveConfig(migrated);
   }, [config, data, saveConfig]);
+  // Floors created, changed or deleted in Home Assistant: the plan's image, doors and furniture go with the rooms.
+  useEffect(() => {
+    if (!config || !data || !config.onboarding_complete || hass.user?.is_admin === false) return;
+    if (followFloors(config.floorplan, data.rooms)) void updateConfig((current) => ({ ...current, floorplan: followFloors(current.floorplan, data.rooms) ?? current.floorplan }));
+  }, [config?.floorplan, data, updateConfig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const limits = license?.limits ?? DEFAULT_LIMITS;
   const allowed = useMemo(() => (pro || !config || !data ? null : new Set(freeDevices(config, data.rooms))), [pro, config, data]);
@@ -469,6 +476,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   const planOpen = activePage === "plan" && !selectedRoom && Boolean(view.navigation.plan);
   let screen;
   if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
+  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
   else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
   else if (mode === "sidebar") screen = <SidebarLayout {...screenProps} custom={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} customId={planOpen ? "plan" : undefined} links={links} onNavigate={navigate} onSelectRoom={openRoom} page={pageRef} roomId={selectedRoom?.id ?? null} />;
   else if (planOpen) screen = <FloorPlan {...screenProps} onOpenRoom={openRoom} />;
@@ -482,11 +490,11 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // A new page fades in (transitions on): the key changes with the page, not with the room inside it, which
   // animates its own content; the Sidebar layout animates its right side itself.
-  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" ? mode : selectedRoom ? "rooms" : activePage;
+  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" || mode === "plan3d" ? mode : selectedRoom ? "rooms" : activePage;
   return withPlan(
     <DynamicShell config={view} data={visibleData} hass={hass} mode={mode} season={season}>
       <Fragment key={pageKey}>{screen}</Fragment>
-      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
+      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && mode !== "plan3d" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
       {!locked && <button aria-label={editing ? t("doneEditing") : t("editScreen")} aria-pressed={editing} className={editing ? "edit-fab edit-fab--on" : "edit-fab"} onClick={() => setEditing((current) => !current)} type="button">
         <HDIcon name={editing ? "check" : "pencil"} size={20} />
       </button>}

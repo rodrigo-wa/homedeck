@@ -22,7 +22,17 @@ someone suggests them.
 
 ## A look inside
 
-### Recap: your home's year (new)
+### The 3D plan: your home, alive (new)
+
+Your floor plan becomes a 3D house, lit by your own lamps in their real brightness and color. Turn
+it, tap a room and the camera flies there; the glass panel beside it controls the lights, climate,
+covers and media. The editor has 200 pieces of furniture, doors, windows, inner walls and ten
+curtain styles that open and close with the real ones.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d.jpg" alt="3D plan layout: a furnished house lit by its lamps, with the living room's controls beside it"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-edit.jpg" alt="3D house editor with the furniture library" width="66%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-phone.jpg" alt="3D plan on a phone" width="19%"></p>
+
+### Recap: your home's year
 
 A glowing button opens the story of your home's year in animated slides: hours of light and the
 most used light, the busiest hour, energy against last year and what the sun made, the hottest and
@@ -44,7 +54,7 @@ the moon and stars, clouds, rain, snow, fog and storms.
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky.jpg" alt="Live sky at dusk with pink clouds over the room cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky-day.jpg" alt="Live sky on a sunny day with the sun over the cards"> |
 
-### Seven layouts, one home
+### Eight layouts, one home
 
 | Grid | Sidebar |
 |:---:|:---:|
@@ -54,7 +64,7 @@ the moon and stars, clouds, rain, snow, fog and storms.
 | **Photo** | **Floor plan** |
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/photo.jpg" alt="Photo layout: a photo of the room beside its cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan.jpg" alt="Floor plan page with rooms lit up and devices in place"> |
 
-### Made for the phone (new)
+### Made for the phone
 
 The Mobile layout: a big clock and a greeting, your rooms as bubbles that glow while a light is on,
 "Now" with what is on in the house (tap to turn it off, hold to open it) and the tabs on a floating
@@ -154,7 +164,7 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 
 ## What you get
 
-- **Seven layouts:** Grid, Sidebar, List, Focus, Kids, Photo and Mobile. Every screen, including
+- **Eight layouts:** Grid, Sidebar, List, Focus, Kids, Photo, Mobile and 3D plan. Every screen, including
   Media, Security, Scenes and your own pages, follows the one you pick, and each tablet or phone can
   have its own.
 - **Recap:** the story of your home's year in animated slides, and a dashboard of its history with
@@ -218,7 +228,7 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 
 - **Free:** up to 4 rooms and 10 controllable devices (lights, switches, fans, covers,
   climate, media and locks). Sensors and scenes don't count. Grid and List layouts.
-- **Pro:** unlimited rooms and devices, all seven layouts (Kids, Photo and Mobile included), the
+- **Pro:** unlimited rooms and devices, all eight layouts (Kids, Photo, Mobile and 3D plan included), the
   Recap's memory of every day, Live sky, the floor plan, the vehicle and appliance cards, text color, double and large cards, your own pages,
   the energy card, animations, sensor charts on cards, the doorbell pop-up, special dates, the full media player, the small sensor size,
   camera pages and big camera sizes, devices inside cards, visibility rules, who can see, the waste

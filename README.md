@@ -1,6 +1,7 @@
 # HomeDeck
 
-<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/home.jpg" alt="HomeDeck Home screen with weather, sun, energy and room cards"></p>
+<p align="center"><a href="https://homedeck.pro/wiki/plan3d/"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-live.webp" alt="The 3D plan: a furnished house turning, its lights coming on room by room and changing color" width="800"></a><br>
+<b>New: the 3D plan.</b> Your home in 3D, lit by your real lights. <a href="https://homedeck.pro/video/homedeck-3d-plan.mp4">Watch the video</a> · <a href="https://homedeck.pro/wiki/plan3d/">How it works</a></p>
 
 <p align="center"><b>A beautiful, local dashboard for Home Assistant that builds itself.</b><br>
 No YAML, no cards to configure: add a light to an area and it shows up in the right room.</p>
@@ -10,6 +11,8 @@ No YAML, no cards to configure: add a light to an area and it shows up in the ri
 </p>
 
 <p align="center"><a href="https://homedeck.pro">Website</a> · <a href="https://homedeck.pro/wiki/">Wiki</a> · <a href="https://homedeck.pro/video/homedeck-en.mp4">1-minute video</a> · <a href="https://github.com/rodrigo-wa/homedeck/blob/main/CHANGELOG.md">What's new</a> · <a href="https://homedeck.pro/desktop/">HomeDeck Desktop for Mac and Windows</a></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/home.jpg" alt="HomeDeck Home screen with weather, sun, energy and room cards"></p>
 
 HomeDeck reads your `Areas → Devices → Entities`, organizes your home by room and keeps every
 setting and command inside Home Assistant.
@@ -24,13 +27,21 @@ someone suggests them.
 
 ### The 3D plan: your home, alive (new)
 
-Your floor plan becomes a 3D house, lit by your own lamps in their real brightness and color. Turn
-it, tap a room and the camera flies there; the glass panel beside it controls the lights, climate,
-covers and media. The editor has 200 pieces of furniture, doors, windows, inner walls and ten
-curtain styles that open and close with the real ones.
+Your floor plan becomes a furnished 3D house, lit by your own lamps in their real brightness and
+color. Turn it, zoom in, tap a room and the camera flies there; the glass panel beside it controls
+the lights, climate, covers and media.
 
 <p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d.jpg" alt="3D plan layout: a furnished house lit by its lamps, with the living room's controls beside it"></p>
-<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-edit.jpg" alt="3D house editor with the furniture library" width="66%"> <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-phone.jpg" alt="3D plan on a phone" width="19%"></p>
+
+| Tap a lamp | Furnish your house |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-lamp.jpg" alt="The living room in 3D with a menu around a lamp: full brightness, night light, next color, details"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-edit.jpg" alt="3D house editor with the furniture library beside the house"> |
+| Full brightness, night light, next color and details, around your finger | 200 pieces, doors, windows, inner walls and ten curtain styles that move with the real ones |
+| **Takes the color of your background** | **On the phone too** |
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-colors.jpg" alt="The same house on six backgrounds: Lilac, Ocean, Emerald, Wine, Graphite and Coral"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-phone.jpg" alt="3D plan on a phone" width="46%"> |
+
+No floor plan yet? You see an example made of your own rooms, and a short guide helps you draw yours.
+The 3D plan is a Pro layout. Its 3D part is downloaded only by those who use it.
 
 ### Recap: your home's year
 

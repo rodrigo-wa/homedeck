@@ -1,7 +1,7 @@
 # HomeDeck
 
 <p align="center"><a href="https://homedeck.pro/wiki/plan3d/"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-live.webp" alt="The 3D plan: a furnished house turning, its lights coming on room by room and changing color" width="800"></a><br>
-<b>New: the 3D plan.</b> Your home in 3D, lit by your real lights. <a href="https://homedeck.pro/video/homedeck-3d-plan.mp4">Watch the video</a> · <a href="https://homedeck.pro/wiki/plan3d/">How it works</a></p>
+<b>New: the Stage layout and the 3D plan.</b> Your cards on the 3D plan's stage, and your home in 3D lit by your real lights. <a href="#stage-your-cards-on-the-3d-plans-stage-new">See the Stage</a> · <a href="https://homedeck.pro/video/homedeck-3d-plan.mp4">Watch the 3D video</a> · <a href="https://homedeck.pro/wiki/plan3d/">How it works</a></p>
 
 <p align="center"><b>A beautiful, local dashboard for Home Assistant that builds itself.</b><br>
 No YAML, no cards to configure: add a light to an area and it shows up in the right room.</p>
@@ -25,7 +25,26 @@ someone suggests them.
 
 ## A look inside
 
-### The 3D plan: your home, alive (new)
+### Stage: your cards on the 3D plan's stage (new)
+
+The look and motion of the 3D plan, with no floor plan to draw: your cards, room by room, the menu
+on the left and the glass panel on the right. Tap a card and it switches while the panel follows
+with its controls: color or temperature ring, thermostat, cover, player with its artwork. Pick a
+room and only its cards stay; the house at the foot of the menu brings everything back.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/stage.jpg" alt="Stage layout: the living room's cards in the middle and its light in the glass panel on the right"></p>
+
+| The whole house | Cards or list |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/stage-home.jpg" alt="Stage layout with every room's cards and the whole house summary in the panel"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/stage-list.jpg" alt="Stage layout in list view on the Ocean background"> |
+| Lights, climate, covers and media for the whole house, with actions for all at once | Switch to rows with one button; the menu filters lights, climate, covers or media |
+| **On the phone** | **The 3D house in any layout** |
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/stage-phone.jpg" alt="Stage layout on a phone" width="46%"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-in-grid.jpg" alt="The 3D house as the floor plan page of the Grid layout"> |
+| The panel comes up when you call it and goes down when pulled | The floor plan page can show the 3D house, inside the layout you use |
+
+Stage is a Pro layout. On slower tablets its effects follow the same **Light** quality as the 3D plan. [Guide](https://homedeck.pro/wiki/layouts/#stage)
+
+### The 3D plan: your home, alive
 
 Your floor plan becomes a furnished 3D house, lit by your own lamps in their real brightness and
 color. Turn it, zoom in, tap a room and the camera flies there; the glass panel beside it controls
@@ -65,7 +84,7 @@ the moon and stars, clouds, rain, snow, fog and storms.
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky.jpg" alt="Live sky at dusk with pink clouds over the room cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky-day.jpg" alt="Live sky on a sunny day with the sun over the cards"> |
 
-### Eight layouts, one home
+### Nine layouts, one home
 
 | Grid | Sidebar |
 |:---:|:---:|
@@ -175,7 +194,7 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 
 ## What you get
 
-- **Eight layouts:** Grid, Sidebar, List, Focus, Kids, Photo, Mobile and 3D plan. Every screen, including
+- **Nine layouts:** Grid, Sidebar, List, Focus, Kids, Photo, Mobile, 3D plan and Stage. Every screen, including
   Media, Security, Scenes and your own pages, follows the one you pick, and each tablet or phone can
   have its own.
 - **Recap:** the story of your home's year in animated slides, and a dashboard of its history with

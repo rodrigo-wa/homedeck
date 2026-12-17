@@ -76,6 +76,8 @@ export interface SceneOptions {
   onStruggle?: () => void;
   /** Draws nothing by itself: it only takes pictures (see `photograph`), of this size in pixels. */
   studio?: { w: number; h: number; az: number };
+  /** The house stands on the page of another layout: a soft shadow around it instead of the dark floor of a stage. */
+  bare?: boolean;
 }
 
 /** The room the house leaves around it in a picture, where the ground fades away. */
@@ -864,11 +866,8 @@ export class PlanScene {
       const v = new THREE.Vector3((sx * box.w) / 2, y - 0.3, (sz * box.d) / 2);
       dist = Math.max(dist, v.dot(back) + Math.abs(v.dot(across)) / (tan * (w / h) * freeW), v.dot(back) + Math.abs(v.dot(up)) / (tan * freeH));
     }
-    this.goal.dist = this.framed ? Math.max(dist * 1.16, 8) : dist * 1.05;
-    const ground = this.scene.getObjectByName("ground")!;
-    const size = Math.max(whole.w, whole.d) * 2.2 + 18;
-    ground.scale.set(size, size, 1);
-    ground.position.set(whole.x + whole.w / 2, -0.045, whole.z + whole.d / 2);
+    this.goal.dist = this.framed ? Math.max(dist * 1.16, 8) : dist * (this.options.bare && !this.edit ? 0.92 : 1.05);
+    this.layGround(whole);
   }
 
   /** The whole house from one side, with ground around it. */
@@ -877,10 +876,14 @@ export class PlanScene {
     const tan = Math.tan((FOV * Math.PI) / 360);
     const dist = Math.max(...sides.map(({ across, back, up }) => back + Math.max(Math.abs(across) / (tan * (this.size.w / this.size.h)), Math.abs(up) / tan))) * MARGIN;
     this.goal = { x: away.x, z: away.z, az, pol: POL, dist };
-    const ground = this.scene.getObjectByName("ground")!;
+    this.layGround(whole);
+  }
+
+  private layGround(whole: Box) {
+    const ground = this.scene.getObjectByName("ground") as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
     const size = Math.max(whole.w, whole.d) * 2.2 + 18;
-    ground.scale.set(size, size, 1);
-    ground.position.set(away.x, -0.045, away.z);
+    if (this.options.bare) { ground.scale.set(whole.w * 1.5, whole.d * 1.5, 1); ground.material.opacity = 0.6; } else ground.scale.set(size, size, 1);
+    ground.position.set(whole.x + whole.w / 2, -0.045, whole.z + whole.d / 2);
   }
 
   /** The corners of a house as a camera on one side sees them. */
@@ -1207,7 +1210,7 @@ const PIXELS = 1.35e6;
 
 /** Takes the pictures of a house from one side (0 to 3): with the lamps off, and the light each source adds. It stops
  * between one and the next, so the panel goes on answering; `late` says nobody is waiting any more. */
-export async function photograph({ full, house, looks, side, sources, tint }: { full: number; house: House3D; looks: CoverLook[]; side: number; sources: LightSource[]; tint: SceneOptions["tint"] }, late: () => boolean): Promise<Picture<HTMLCanvasElement> | null> {
+export async function photograph({ bare, full, house, looks, side, sources, tint }: { bare?: boolean; full: number; house: House3D; looks: CoverLook[]; side: number; sources: LightSource[]; tint: SceneOptions["tint"] }, late: () => boolean): Promise<Picture<HTMLCanvasElement> | null> {
   const az = AZ + (side * Math.PI) / 2;
   const { sides } = PlanScene.seen(house.bounds, az);
   const shape = clamp(Math.max(...sides.map((one) => Math.abs(one.across))) / Math.max(...sides.map((one) => Math.abs(one.up))), 0.6, 2.2);
@@ -1216,7 +1219,7 @@ export async function photograph({ full, house, looks, side, sources, tint }: { 
   let broken = false;
   canvas.addEventListener("webglcontextlost", () => { broken = true; });
   const none = () => undefined;
-  const studio = new PlanScene(canvas, { still: true, quality: 1, tint, studio: { w, h, az }, onFrame: none, onTap: none, onQuality: none, onPick: none, onDrop: none, onGiveUp: none });
+  const studio = new PlanScene(canvas, { still: true, quality: 1, tint, studio: { w, h, az }, bare, onFrame: none, onTap: none, onQuality: none, onPick: none, onDrop: none, onGiveUp: none });
   const sheet = (width: number, height: number, read = false) => { const made = document.createElement("canvas"); made.width = width; made.height = height; return [made, made.getContext("2d", read ? { willReadFrequently: true } : undefined)!] as const; };
   const [, desk] = sheet(w, h, true);
   // The ground melts away before the edge of the picture.

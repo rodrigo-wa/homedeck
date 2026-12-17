@@ -170,6 +170,8 @@ const locale = {
     "sectionStartFoldedShort": "Ingeklapt",
     "sectionBeside": "Naast de vorige sectie",
     "sectionBesideShort": "Ernaast",
+    "viewStage": "Podium",
+    "viewStageDescription": "Je kaarten of rijen per ruimte in de stijl van de 3D-plattegrond, met een glazen paneel dat volgt wat je aanraakt",
     "viewPlan3d": "3D-plattegrond",
     "viewPlan3dDescription": "Je plattegrond als 3D-huis, verlicht door je eigen lampen: draai het, tik op een ruimte en bedien alles in een glazen paneel",
     "viewMobile": "Mobiel",

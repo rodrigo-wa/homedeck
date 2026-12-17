@@ -6,7 +6,7 @@ import type { DiscoveredEntity } from "../types/discovery";
 import type { HassEntity, HomeAssistant } from "../types/home-assistant";
 import { HDIcon } from "./HDIcon";
 import { HDSelect } from "./HDSelect";
-import { ClimateRangePick, useClimateRange } from "./ClimateRange";
+import { ClimateRangePick, useClimateRange, useClimateTarget } from "./ClimateRange";
 import { coverMove, SELECTS, plantReadings, selectOption, selectOptions, vacuumActions } from "../devices";
 
 // Extra controls shown when a card is double size. Every control stops at the card: taps on them
@@ -198,11 +198,11 @@ function CoverControls({ entity, state, t, call }: WideProps & { call: Call }) {
 
 /** Like the climate card of the main dashboard: target on a ring, modes and − / +. */
 function ClimateControls({ entity, hass, language, state, t, call }: WideProps & { call: Call }) {
-  const target = num(state.attributes.temperature);
+  const single = useClimateTarget(hass, state);
+  const target = single?.value;
   const range = useClimateRange(hass, state);
   const min = num(state.attributes.min_temp) ?? 7;
   const max = num(state.attributes.max_temp) ?? 35;
-  const step = num(state.attributes.target_temp_step) ?? 0.5;
   const available = (state.attributes.hvac_modes ?? []).map(String);
   const modes = [...CLIMATE_MODES.filter((mode) => available.includes(mode)).slice(0, 2), ...(available.includes("off") ? ["off"] : [])];
   const presets = !entity.climate_no_presets && (Number(state.attributes.supported_features) & 16) && Array.isArray(state.attributes.preset_modes) ? state.attributes.preset_modes.map(String).filter((preset) => preset !== "none") : [];
@@ -211,7 +211,6 @@ function ClimateControls({ entity, hass, language, state, t, call }: WideProps &
   // heat_cool: the ring lights the band between the two targets.
   const at = (value: number) => Math.min(1, Math.max(0, (value - min) / (max - min || 1)));
   const band = range && !off ? { from: at(range.low), size: Math.max(0, at(range.high) - at(range.low)) } : null;
-  const set = (value: number) => call("climate", "set_temperature", { temperature: Math.min(max, Math.max(min, Math.round(value / step) * step)) });
   return <div className="tile-wide__controls tile-climate">
     <div className={`tile-ring tile-ring--${state.state}`}>
       <svg aria-hidden="true" viewBox="0 0 100 100">
@@ -228,9 +227,9 @@ function ClimateControls({ entity, hass, language, state, t, call }: WideProps &
       {modes.map((mode) => <button aria-pressed={state.state === mode} key={mode} onClick={() => call("climate", "set_hvac_mode", { hvac_mode: mode })} type="button">{mode === "off" ? t("climateOff") : hvacLabel(mode, language)}</button>)}
     </div>}
     {range && !off && <ClimateRangePick language={language} range={range} t={t} />}
-    {target != null && <div className="tile-step">
-      <button aria-label={t("decreaseTemperature")} disabled={off || target <= min} onClick={() => set(target - step)} type="button"><HDIcon name="minus" size={18} /></button>
-      <button aria-label={t("increaseTemperature")} disabled={off || target >= max} onClick={() => set(target + step)} type="button"><HDIcon name="plus" size={18} /></button>
+    {single && <div className="tile-step">
+      <button aria-label={t("decreaseTemperature")} disabled={off || !single.can(-1)} onClick={() => single.change(-1)} type="button"><HDIcon name="minus" size={18} /></button>
+      <button aria-label={t("increaseTemperature")} disabled={off || !single.can(1)} onClick={() => single.change(1)} type="button"><HDIcon name="plus" size={18} /></button>
     </div>}
   </div>;
 }

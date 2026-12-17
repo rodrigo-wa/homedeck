@@ -31,6 +31,8 @@ interface ContextHeaderProps {
   t: (key: TranslationKey) => string;
 }
 
+const MOST_PEOPLE = 8;
+const MOST_ON_PHONE = 5;
 const AVATAR_COLORS = ["#f0a86a", "#f3c96b", "#8cc4ec", "#b6a3e8"];
 
 function initials(name: string): string {
@@ -77,6 +79,9 @@ export function ContextHeader({ config, hass, language, onSettings, notices = tr
   // Everyone in Home Assistant, or only the people chosen in Settings → Home.
   const chosenPeople = config.home.presence_people ?? [];
   const people = useMemo(() => Object.values(hass.states).filter((state) => state.entity_id.startsWith("person.") && (chosenPeople.length === 0 || chosenPeople.includes(state.entity_id))), [hass.states, chosenPeople.join()]);
+  // The whole family fits; a house with even more people says how many are left out.
+  const most = window.matchMedia("(max-width: 720px)").matches ? MOST_ON_PHONE : MOST_PEOPLE;
+  const shownPeople = people.length > most ? people.slice(0, most - 1) : people;
   const presentPeople = people.filter((person) => person.state === "home");
   // A tap on someone opens where they are (map, phone sensors); drawn over the whole panel.
   const [personOpen, setPersonOpen] = useState<{ id: string; shell: Element } | null>(null);
@@ -92,7 +97,7 @@ export function ContextHeader({ config, hass, language, onSettings, notices = tr
         {part !== "status" && <div className="context-header__clock"><span>{date}{occasion && <b className={occasion.phase === "day" ? "hd-season-badge hd-season-badge--day" : "hd-season-badge"}>{occasion.badge}</b>}</span><div className="context-header__time">{config.home.show_clock && <strong>{time}</strong>}<AgendaButtons config={config} hass={hass} language={language} t={t} /></div></div>}
         {part !== "clock" && <div className="context-header__right">
           {notices && <HeaderNotices config={config} hass={hass} language={language} t={t} />}
-          {config.home.show_presence && people.length > 0 && <div className="presence-stack" aria-label={`${presentPeople.length} ${t("peopleHome")}`}>{people.slice(0, 4).map((person, index) => <button aria-label={String(person.attributes.friendly_name ?? person.entity_id)} className={person.state === "home" ? "presence-avatar presence-avatar--home" : "presence-avatar"} key={person.entity_id} onClick={(event) => { const shell = event.currentTarget.closest(".app-shell"); if (shell) setPersonOpen({ id: person.entity_id, shell }); }} style={{ "--avatar": AVATAR_COLORS[index % AVATAR_COLORS.length] } as CSSProperties} title={`${person.attributes.friendly_name ?? person.entity_id}: ${person.state}`} type="button">{person.attributes.entity_picture ? <img alt="" src={person.attributes.entity_picture} /> : initials(String(person.attributes.friendly_name ?? person.entity_id.split(".")[1]))}</button>)}</div>}
+          {config.home.show_presence && people.length > 0 && <div className={people.length > 4 ? "presence-stack presence-stack--many" : "presence-stack"} aria-label={`${presentPeople.length} ${t("peopleHome")}`}>{shownPeople.map((person, index) => <button aria-label={String(person.attributes.friendly_name ?? person.entity_id)} className={person.state === "home" ? "presence-avatar presence-avatar--home" : "presence-avatar"} key={person.entity_id} onClick={(event) => { const shell = event.currentTarget.closest(".app-shell"); if (shell) setPersonOpen({ id: person.entity_id, shell }); }} style={{ "--avatar": AVATAR_COLORS[index % AVATAR_COLORS.length] } as CSSProperties} title={`${person.attributes.friendly_name ?? person.entity_id}: ${person.state}`} type="button">{person.attributes.entity_picture ? <img alt="" src={person.attributes.entity_picture} /> : initials(String(person.attributes.friendly_name ?? person.entity_id.split(".")[1]))}</button>)}{people.length > shownPeople.length && <span className="presence-avatar presence-avatar--more">+{people.length - shownPeople.length}</span>}</div>}
           {config.home.show_weather && weather && (
             <button className="weather-chip" onClick={() => setForecastOpen(true)} title={t("weatherForecast")} type="button">
               <HDIcon name={conditionIcon(condition)} size={20} />

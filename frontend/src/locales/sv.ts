@@ -170,6 +170,8 @@ const locale = {
     "sectionStartFoldedShort": "Ihopfälld",
     "sectionBeside": "Bredvid föregående sektion",
     "sectionBesideShort": "Bredvid",
+    "viewStage": "Podium",
+    "viewStageDescription": "Dina kort eller rader per rum i 3D-planritningens stil, med en glaspanel som följer det du trycker på",
     "viewPlan3d": "3D-planritning",
     "viewPlan3dDescription": "Din planritning som ett 3D-hus, upplyst av dina egna lampor: vrid det, tryck på ett rum och styr allt i en glaspanel",
     "viewMobile": "Mobil",

@@ -6,11 +6,13 @@ import { HDIcon } from "./HDIcon";
 // Thermostats in heat_cool (Auto on a Nest) keep the room between two temperatures: they heat up to the
 // low one and cool down to the high one, and have no single target (`temperature` is null). These
 // controls change either end. Home Assistant wants both in the same call, so quick taps are gathered
-// and sent once.
+// and sent once. The single target of heat and cool works the same way (useClimateTarget).
 
 const SEND_DELAY = 700;
 /** How long the tapped values stay on screen if the thermostat never confirms them. */
 const CONFIRM_WAIT = 8000;
+/** How long they stay after the thermostat reports something else. */
+const SETTLE_WAIT = 1500;
 
 type Side = "low" | "high";
 interface Range { low: number; high: number }
@@ -31,59 +33,99 @@ export function climateRange(state?: HassEntity): Range | null {
   return low != null && high != null ? { low, high } : null;
 }
 
-export function useClimateRange(hass: HomeAssistant, state?: HassEntity): ClimateRangeControl | null {
-  const reported = climateRange(state);
-  const [draft, setDraft] = useState<Range | null>(null);
-  const pending = useRef<{ entityId: string; range: Range } | null>(null);
+/** How a thermostat counts: its limits, and the next value one tap away (a value between steps goes to the nearest one that way). */
+function scaleOf(hass: HomeAssistant, state?: HassEntity) {
+  const fahrenheit = hass.config?.unit_system?.temperature === "°F";
+  // Many thermostats don't say their step. Half a degree Fahrenheit is too fine for most: they round it back to where it was.
+  const step = num(state?.attributes.target_temp_step) || (fahrenheit ? 1 : 0.5);
+  const min = num(state?.attributes.min_temp) ?? (fahrenheit ? 45 : 7);
+  const max = num(state?.attributes.max_temp) ?? (fahrenheit ? 95 : 35);
+  const next = (value: number, direction: 1 | -1) => {
+    const steps = value / step;
+    return Number(((direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1) * step).toFixed(2));
+  };
+  return { fahrenheit, min, max, next };
+}
+
+/** Values tapped here: shown at once, gathered into one call, and kept until the thermostat reports them. */
+function useTapped<T>(hass: HomeAssistant, entityId: string | undefined, reported: T | null, toData: (value: T) => Record<string, number>) {
+  const reportedKey = JSON.stringify(reported);
+  const [draft, setDraft] = useState<{ entityId: string; value: T } | null>(null);
+  const pending = useRef<{ entityId: string; value: T; data: Record<string, number> } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const waiting = useRef<number | undefined>(undefined);
   const latest = useRef(hass);
   latest.current = hass;
 
+  const letGo = (after: number) => {
+    window.clearTimeout(waiting.current);
+    waiting.current = window.setTimeout(() => { if (!pending.current) setDraft(null); }, after);
+  };
   const send = () => {
     window.clearTimeout(timer.current);
     const job = pending.current;
     if (!job) return;
     pending.current = null;
-    latest.current.callService("climate", "set_temperature", { entity_id: job.entityId, target_temp_low: job.range.low, target_temp_high: job.range.high })
+    latest.current.callService("climate", "set_temperature", { entity_id: job.entityId, ...job.data })
       .catch(() => { if (!pending.current) setDraft(null); });
-    window.clearTimeout(waiting.current);
-    waiting.current = window.setTimeout(() => { if (!pending.current) setDraft(null); }, CONFIRM_WAIT);
+    letGo(CONFIRM_WAIT);
   };
-  // Leaving the screen right after a tap still sends it.
+  // Leaving the screen right after a tap still sends it, and so does going to another thermostat.
   const flush = useRef(send);
   flush.current = send;
-  useEffect(() => () => { flush.current(); window.clearTimeout(waiting.current); }, []);
-  // The thermostat reports new values (the ones asked for, or its own): they take over from the taps.
-  useEffect(() => { if (!pending.current) setDraft(null); }, [reported?.low, reported?.high]);
+  useEffect(() => () => { flush.current(); window.clearTimeout(waiting.current); }, [entityId]);
+  // The thermostat reports what was asked for: done. Any other value may be the answer to an earlier tap,
+  // so it waits a moment before it takes over.
+  useEffect(() => {
+    if (pending.current || !draft) return;
+    if (JSON.stringify(draft.value) === reportedKey) setDraft(null); else letGo(SETTLE_WAIT);
+  }, [reportedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state || !reported) return null;
-  const fahrenheit = hass.config?.unit_system?.temperature === "°F";
-  const step = num(state.attributes.target_temp_step) || (fahrenheit ? 1 : 0.5);
+  const shown = draft && draft.entityId === entityId ? draft.value : reported;
+  return {
+    shown,
+    // Taps build on the last one even before the screen is drawn again (two fingers, one on each end).
+    current: () => (pending.current?.entityId === entityId && pending.current ? pending.current.value : shown),
+    set: (value: T) => {
+      if (!entityId) return;
+      setDraft({ entityId, value });
+      pending.current = { entityId, value, data: toData(value) };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => flush.current(), SEND_DELAY);
+    },
+  };
+}
+
+export function useClimateRange(hass: HomeAssistant, state?: HassEntity): ClimateRangeControl | null {
+  const tapped = useTapped<Range>(hass, state?.entity_id, climateRange(state), (range) => ({ target_temp_low: range.low, target_temp_high: range.high }));
+  const { fahrenheit, min, max, next } = scaleOf(hass, state);
+  if (!climateRange(state) || !tapped.shown) return null;
+  const current = () => tapped.current()!;
   // Most thermostats refuse a narrower band, the same gap a Nest keeps.
   const gap = fahrenheit ? 3 : 1.5;
-  const min = num(state.attributes.min_temp) ?? (fahrenheit ? 45 : 7);
-  const max = num(state.attributes.max_temp) ?? (fahrenheit ? 95 : 35);
-  const shown = draft ?? reported;
-  // Taps build on the last one even before the screen is drawn again (two fingers, one on each end).
-  const current = () => pending.current?.range ?? shown;
-  const moved = (side: Side, direction: 1 | -1) => Number((Math.round((current()[side] + direction * step) / step) * step).toFixed(2));
   const can = (side: Side, direction: 1 | -1) => {
-    const next = moved(side, direction);
-    if (next < min || next > max) return false;
+    const value = next(current()[side], direction);
+    if (value < min || value > max) return false;
     // Opening the band is always fine; closing it stops at the gap.
-    if (side === "low") return direction < 0 || current().high - next >= gap;
-    return direction > 0 || next - current().low >= gap;
+    if (side === "low") return direction < 0 || current().high - value >= gap;
+    return direction > 0 || value - current().low >= gap;
   };
-  const change = (side: Side, direction: 1 | -1) => {
-    if (!can(side, direction)) return;
-    const range = { ...current(), [side]: moved(side, direction) };
-    setDraft(range);
-    pending.current = { entityId: state.entity_id, range };
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => flush.current(), SEND_DELAY);
-  };
-  return { ...shown, min, max, can, change };
+  const change = (side: Side, direction: 1 | -1) => { if (can(side, direction)) tapped.set({ ...current(), [side]: next(current()[side], direction) }); };
+  return { ...tapped.shown, min, max, can, change };
+}
+
+export interface ClimateTargetControl { value: number; min: number; max: number; can: (direction: 1 | -1) => boolean; change: (direction: 1 | -1) => void }
+
+/** The single target of heat or cool, or null when the thermostat has none right now (off, fan only, heat_cool). */
+export function useClimateTarget(hass: HomeAssistant, state?: HassEntity): ClimateTargetControl | null {
+  const reported = num(state?.attributes.temperature) ?? null;
+  const tapped = useTapped<number>(hass, state?.entity_id, reported, (temperature) => ({ temperature }));
+  const { min, max, next } = scaleOf(hass, state);
+  if (reported == null || tapped.shown == null) return null;
+  const current = () => tapped.current()!;
+  const moved = (direction: 1 | -1) => Math.min(max, Math.max(min, next(current(), direction)));
+  const can = (direction: 1 | -1) => (direction > 0 ? current() < max : current() > min);
+  return { value: tapped.shown, min, max, can, change: (direction) => { if (can(direction)) tapped.set(moved(direction)); } };
 }
 
 interface ControlProps { language?: string; range: ClimateRangeControl; t: (key: TranslationKey) => string }

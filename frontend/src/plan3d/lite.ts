@@ -69,7 +69,7 @@ function digest(text: string): string {
 
 /* ---------- the plan ---------- */
 
-interface LiteOptions extends Pick<SceneOptions, "still" | "tint" | "onFrame" | "onTap"> {
+interface LiteOptions extends Pick<SceneOptions, "bare" | "still" | "tint" | "onFrame" | "onTap"> {
   /** The pictures are being taken (true), or are on the screen. */
   onBusy: (busy: boolean) => void;
   /** Not even the pictures could be taken. */
@@ -181,8 +181,8 @@ export class LitePlan {
     if (!house || house.rooms.length === 0 || this.gone) return;
     // A wide house on an upright screen turns its long side up the screen.
     if (!this.turned) { const free = this.free(); this.side = free.w / free.h < 0.95 && house.bounds.w > house.bounds.d * 1.25 ? 1 : 0; }
-    const { tint } = this.options;
-    const key = digest(JSON.stringify([DRAWN, this.side, house.height, house.bounds, house.rooms.map((room) => [room.kind, room.floor]), house.walls, house.pieces, house.parts, sources, looks, ["#67608c", "#a39be0", "#d6d1ee", "#4f5a78"].map(tint)]));
+    const { bare, tint } = this.options;
+    const key = digest(JSON.stringify([bare ? `${DRAWN}bare` : DRAWN, this.side, house.height, house.bounds, house.rooms.map((room) => [room.kind, room.floor]), house.walls, house.pieces, house.parts, sources, looks, ["#67608c", "#a39be0", "#d6d1ee", "#4f5a78"].map(tint)]));
     if (key === this.wanted) return;
     this.wanted = key;
     const job = ++this.job;
@@ -197,7 +197,7 @@ export class LitePlan {
         try {
           const { photograph } = await import("./scene");
           if (late()) return;
-          const taken = await photograph({ full: FULL_POWER, house, looks, side: this.side, sources, tint }, late);
+          const taken = await photograph({ bare, full: FULL_POWER, house, looks, side: this.side, sources, tint }, late);
           if (late()) return;
           if (!taken) throw new Error("no picture");
           picture = taken;

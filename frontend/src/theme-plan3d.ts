@@ -2,12 +2,12 @@
 // pastel sky, a glass rail on the left and the glass panel of the room on the right. Its colors
 // come from the background chosen in Settings (plan3d/tint.ts), and its corners from Settings → Cards. Every size is a multiple of --p, which the layout works out from the screen.
 export const themePlan3d = String.raw`
-.app-shell.view-plan3d > .screen.p3 {
+.app-shell:is(.view-plan3d, .view-stage) > .screen.p3 {
   display: block; height: calc(var(--hd-vh, 1vh)*100); min-height: 0; max-width: none; margin: 0; padding: 0; z-index: 1;
   --soft: cubic-bezier(.2,.8,.2,1); --pop: cubic-bezier(.3,1.5,.5,1); --ink-2: rgba(255,255,255,.62); --ink-3: rgba(255,255,255,.5);
   color: #fff; font: 500 calc(var(--p)*16)/1.3 var(--f-display);
 }
-.app-shell.view-plan3d :is(.edit-fab, .rc-fab) { display: none; }
+.app-shell:is(.view-plan3d, .view-stage) :is(.edit-fab, .rc-fab) { display: none; }
 /* Only this layout's own buttons and text start from nothing; the cards of HomeDeck keep theirs. */
 .app-shell :where(.p3-tools, .p3-corner, .p3-note, .p3-zoom, .p3-rail, .p3-pins, .p3-panel__head, .p3-menu, .p3-tabs, .p3-head, .p3-dial, .p3-dots, .p3-steps, .p3-sum, .p3-sheet__bar) button, .app-shell button.p3-mini { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .app-shell :where(.p3-hello h1, .p3-panel p, .p3-panel ul, .p3-menu p, .p3-menu ul, .p3-sheet h2, .p3-sheet__head p, .p3-note, .p3-failed) { margin: 0; padding: 0; }
@@ -146,9 +146,9 @@ export const themePlan3d = String.raw`
 .app-shell .p3-steps button:active { transform: scale(.88); }
 .app-shell .p3-steps .p3-steps__main { width: calc(var(--p)*66); height: calc(var(--p)*66); background: #fff; color: rgb(var(--q11)); }
 .app-shell .p3-flip svg { transform: scaleX(-1); }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-stage { animation: p3-rise 1s var(--soft) backwards; }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-rail { animation: p3-from-left .9s .35s var(--soft) backwards; }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-panel { animation: p3-from-right 1s .5s var(--soft) backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-stage { animation: p3-rise 1s var(--soft) backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-rail { animation: p3-from-left .9s .35s var(--soft) backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-panel { animation: p3-from-right 1s .5s var(--soft) backwards; }
 .app-shell.hd-motion :is(.p3-hello, .p3-sky, .p3-corner, .p3-zoom) { animation: p3-fade .9s 1s ease backwards; }
 .app-shell.hd-motion .p3-pin__dot { animation: p3-pop .5s calc(1.8s + var(--i)*.09s) var(--pop) backwards; }
 .app-shell.hd-motion .p3-panel__body { animation: p3-swap .5s var(--soft); }
@@ -217,6 +217,9 @@ export const themePlan3d = String.raw`
 .app-shell .p3-sky .context-header__right .weather-chip > b { font: 600 calc(var(--p)*14.5)/1.3 var(--f-display); }
 .app-shell .p3-sky .context-header__right .weather-chip > small { font: 500 calc(var(--p)*14.5)/1.3 var(--f-display); color: var(--ink-2); }
 .app-shell .p3-sky .presence-avatar { width: calc(var(--p)*30); height: calc(var(--p)*30); border-color: rgb(var(--q9)); color: #2b2440; font-size: calc(var(--p)*12); }
+.app-shell .p3-sky .presence-avatar--more { color: #fff; }
+.app-shell .p3--phone .p3-sky .presence-stack--many .presence-avatar { width: calc(var(--p)*26); height: calc(var(--p)*26); }
+.app-shell .p3--phone .p3-sky .presence-stack--many .presence-avatar:not(:first-child) { margin-left: calc(var(--p)*-10); }
 .app-shell .p3-sky .presence-avatar::after { border-color: rgb(var(--q9)); }
 /* The next days (Settings → Weather), when they were asked for. */
 .app-shell .p3-sky .weather-chip__days { gap: calc(var(--p)*14); margin-left: calc(var(--p)*7); padding-left: calc(var(--p)*14); }
@@ -446,9 +449,9 @@ export const themePlan3d = String.raw`
 .app-shell .p3-sheet__head p { color: var(--ink-2); font-size: calc(var(--p)*14); }
 .app-shell .p3-sheet .p3-scroll { --u: clamp(5.2px, calc(var(--p)*7.4), 10px); padding-bottom: calc(var(--p)*26); font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); }
 .app-shell .p3-sheet .p3-scroll--plan { padding-top: calc(var(--p)*52); }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-sheet { animation: p3-sheet .6s .18s var(--soft) backwards; }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-sheet--out { animation: p3-sheet-out .3s ease-in forwards; }
-.app-shell.view-plan3d.hd-motion > .screen.p3 > .p3-menu { animation: p3-unfold .3s var(--soft); }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-sheet { animation: p3-sheet .6s .18s var(--soft) backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-sheet--out { animation: p3-sheet-out .3s ease-in forwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3 > .p3-menu { animation: p3-unfold .3s var(--soft); }
 @keyframes p3-sheet { from { opacity: 0; transform: translateY(calc(var(--p)*46)) scale(.98); } }
 @keyframes p3-sheet-out { to { opacity: 0; transform: translateY(calc(var(--p)*30)) scale(.98); } }
 
@@ -488,15 +491,9 @@ export const themePlan3d = String.raw`
 .app-shell .p3--short .p3-range { --u: calc(var(--p)*4.6); }
 
 /* ---------- its drawing in the layout picker ---------- */
-:is(.app-shell, .onboarding-screen) .lp-thumb--plan3d { padding: 7px; background: linear-gradient(140deg, #a596fa, #cfcdfc 50%, #ee9fd6); }
-:is(.app-shell, .onboarding-screen) .lp-p3 { position: relative; flex: 1; width: 100%; height: 100%; display: grid; place-items: center; border-radius: 9px; background: linear-gradient(195deg, #0f0c25, #2f2962); }
-:is(.app-shell, .onboarding-screen) .lp-p3 svg { width: 58%; margin-right: 16%; overflow: visible; }
-:is(.app-shell, .onboarding-screen) .lp-p3-floor { fill: #57508a; }
-:is(.app-shell, .onboarding-screen) .lp-p3-room { fill: #ffc67a; }
-:is(.app-shell, .onboarding-screen) .lp-p3-wall { fill: #a79fd6; stroke: #e4e0f6; stroke-width: .8; stroke-linejoin: round; }
-:is(.app-shell, .onboarding-screen) .lp-p3-rail { position: absolute; left: -3px; top: 20%; bottom: 20%; width: 7px; border-radius: 4px; background: rgba(150,138,225,.95); }
-:is(.app-shell, .onboarding-screen) .lp-p3-panel { position: absolute; right: -2px; top: 18%; bottom: 10%; width: 24%; display: grid; place-items: center; border-radius: 6px; background: rgba(112,100,190,.95); }
-:is(.app-shell, .onboarding-screen) .lp-p3-panel i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #ffb070; border-left-color: #7fa8ff; background: #37316f; }
+:is(.app-shell, .onboarding-screen) :is(.lp-thumb--plan3d, .lp-thumb--stage) { padding: 0; background: linear-gradient(140deg, #a596fa, #cfcdfc 50%, #ee9fd6); }
+/* In the lists of Settings the drawing sits beside the arrow, which has a size and a turn of its own. */
+:is(.app-shell, .onboarding-screen) .lp-thumb:is(.lp-thumb--plan3d, .lp-thumb--stage) svg { display: block; flex: none; width: 100% !important; height: 100% !important; margin: 0; transform: none !important; rotate: none; opacity: 1; }
 
 /* ---------- phone: the panel comes up from below ---------- */
 .app-shell .p3--phone .p3-stage { inset: 0; border-radius: 0; box-shadow: none; }
@@ -526,8 +523,8 @@ export const themePlan3d = String.raw`
 .app-shell .p3--phone .p3-steps { justify-content: center; gap: calc(var(--p)*14); }
 .app-shell .p3--phone .p3-steps button { width: calc(var(--p)*42); height: calc(var(--p)*42); }
 .app-shell .p3--phone .p3-steps .p3-steps__main { width: calc(var(--p)*50); height: calc(var(--p)*50); }
-.app-shell.view-plan3d.hd-motion > .screen.p3--phone.p3 > .p3-rail { animation: p3-fade .8s .6s ease backwards; }
-.app-shell.view-plan3d.hd-motion > .screen.p3--phone.p3 > .p3-panel { animation: p3-from-below .9s .4s var(--soft) backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3--phone.p3 > .p3-rail { animation: p3-fade .8s .6s ease backwards; }
+.app-shell:is(.view-plan3d, .view-stage).hd-motion > .screen.p3--phone.p3 > .p3-panel { animation: p3-from-below .9s .4s var(--soft) backwards; }
 @keyframes p3-from-below { from { transform: translateY(100%); } }
 .app-shell .p3--phone .p3-hello { right: calc(var(--p)*20); }
 .app-shell .p3--phone .p3-hello h1 { max-width: calc(var(--p)*190); }
@@ -594,13 +591,20 @@ export const themePlan3d = String.raw`
 .app-shell .p3--phone .p3-sheet__bar .p3-edit:not(.p3-edit--on) { font-size: 0; gap: 0; padding: calc(var(--p)*6); }
 .app-shell .p3--phone.p3--sheet .p3-rail { z-index: 6; bottom: calc(var(--p)*14 + env(safe-area-inset-bottom)); background: rgba(var(--q37),.94); }
 .app-shell .p3--phone.p3--sheet .p3-menu--pages { bottom: calc(var(--p)*84); max-height: 70%; z-index: 7; }
-.app-shell.hd-motion .p3--phone .p3-rail { transition: bottom .5s var(--soft); }
+/* Only while a screen opens or closes: the house is placed by where the bar is, so the bar can't be on its way at the start. */
+.app-shell.hd-motion .p3--phone.p3--sheet .p3-rail { transition: bottom .5s var(--soft); }
+.app-shell.hd-motion .p3--phone .p3-sheet--out ~ .p3-rail { transition: bottom .4s var(--soft); }
 .app-shell .p3--phone .p3-card:not(.p3-card--tall) > .p3-dial { grid-row: 1 / span 2; }
 .app-shell .p3--phone .p3-sky .weather-chip svg { display: block; }
 .app-shell .p3--phone .p3-clock { gap: calc(var(--p)*8); }
 .app-shell .p3--phone .p3-hello .hd-agenda__button { display: grid; width: calc(var(--p)*34); height: calc(var(--p)*34); }
 .app-shell .p3--phone .p3-hello .home-status { min-height: calc(var(--p)*44); padding-left: calc(var(--p)*12); }
 .app-shell .p3--phone .p3-hello .home-status h1 { max-width: calc(var(--p)*190); font-size: calc(var(--p)*13); }
+.app-shell .p3--phone .p3-tools .hd-agenda { order: 1; flex: none; }
+.app-shell .p3--phone .p3-hello .p3-tools .hd-agenda__button { display: grid; width: calc(var(--p)*42); height: calc(var(--p)*42); }
+.app-shell .p3--phone .p3-tools .hd-agenda ~ .home-status { flex: 1 1 calc(var(--p)*176); flex-wrap: nowrap; justify-content: space-between; }
+.app-shell .p3--phone .p3-tools .hd-agenda ~ .home-status > div:first-child { flex: 1; min-width: 0; }
+.app-shell .p3--phone .p3-tools .hd-agenda ~ .home-status h1 { font-size: calc(var(--p)*12.5); line-height: 1.2; white-space: normal; }
 .app-shell .p3--phone .p3-hello .global-actions > button { display: flex; width: calc(var(--p)*34); height: calc(var(--p)*34); }
 .app-shell .p3--phone .p3-hello .hd-notices { margin-top: calc(var(--p)*10); }
 .app-shell .p3--phone .p3-hello .hd-notice { display: inline-flex; }
@@ -610,4 +614,51 @@ export const themePlan3d = String.raw`
 .app-shell .p3--phone .p3-rail__foot { margin: 0; }
 .app-shell .p3--phone .p3-rail__home { width: calc(var(--p)*44); height: calc(var(--p)*44); border-radius: var(--hd-pill,99px); background: none; color: rgba(255,255,255,.75); }
 .app-shell .p3--phone .p3-rail__home svg { width: calc(var(--p)*25); height: calc(var(--p)*25); }
+
+/* A pressed button answers by itself, without the light box the other layouts draw over it: most here have no shape. */
+.app-shell .p3 :is(.p3-panel, .p3-hello, .p3-sheet__bar, .p3-corner, .p3-zoom, .p3-menu, .p3-pins, .p3-invite, .p3-rail) button { -webkit-tap-highlight-color: transparent; }
+.app-shell .p3 :is(.p3-panel, .p3-hello, .p3-sheet__bar, .p3-corner, .p3-zoom, .p3-menu, .p3-pins, .p3-invite, .p3-rail) button:active:not(:disabled) { box-shadow: none; opacity: .72; }
+
+/* ---------- the house alone, as the floor plan page of any layout ---------- */
+.app-shell .fp-shows { display: flex; gap: calc(var(--u)*.8); --p: calc(var(--u)*.14); }
+.app-shell .fp-shows .hd-pill svg { flex: none; }
+.app-shell.view-kids .screen .fp-shows .hd-pill.hd-pill--on { background: #ffd43b; }
+.app-shell .fp-shows .hd-pill { padding-inline: calc(var(--u)*1.5); }
+.app-shell .fp--house .fp-bar { justify-content: flex-start; position: relative; z-index: 2; }
+.app-shell .p3.p3--embed { flex: 1 1 auto; height: auto; min-height: calc(var(--u)*30); background: none; overflow: visible; color: #fff; font: 500 calc(var(--p)*16)/1.3 var(--f-display);
+  --soft: cubic-bezier(.2,.8,.2,1); --pop: cubic-bezier(.3,1.5,.5,1); --ink-2: rgba(255,255,255,.62); --ink-3: rgba(255,255,255,.5); }
+.app-shell .p3.p3--embed .p3-stage { inset: 0 calc(var(--br,0px)*-1) calc(var(--bb,0px)*-1) calc(var(--bl,0px)*-1); border-radius: 0 0 var(--round,0) var(--round,0); background: none; box-shadow: none; overflow: hidden; }
+.app-shell .p3.p3--embed .p3-view:not(.p3-view--away), .app-shell .p3.p3--embed :is(.p3-zoom, .p3-flat, .p3-panel, .p3-invite, .p3-failed) { opacity: 1; visibility: visible; }
+.app-shell .p3.p3--embed .p3-zoom { display: flex; left: auto; right: calc(var(--br,0px) + var(--p)*16); top: calc(var(--p)*8); bottom: auto; gap: calc(var(--p)*20); pointer-events: auto; }
+.app-shell .p3.p3--embed .p3-flat { inset: 0; --u: inherit; pointer-events: auto; }
+.app-shell .p3.p3--embed .p3-flat--editing .fp-overlay { padding-left: 0; }
+.app-shell .p3.p3--embed .p3-panel { display: flex; left: auto; right: 0; top: 0; bottom: 0; width: calc(var(--p)*350); height: auto; pointer-events: auto; transform: none; }
+.app-shell .p3.p3--embed .p3-invite { left: calc(var(--bl,0px) + var(--p)*16); right: calc(var(--br,0px) + var(--p)*16); top: auto; bottom: calc(var(--bb,0px) + var(--p)*16); width: fit-content; max-width: calc(var(--p)*520); pointer-events: auto; }
+.app-shell .p3.p3--embed.p3--building .p3-zoom { right: calc(var(--br,0px) + var(--p)*366); }
+.app-shell .p3.p3--embed.p3--building .p3-invite { right: calc(var(--br,0px) + var(--p)*366); }
+.app-shell .p3.p3--embed.p3--phone { min-height: calc(var(--u)*46); }
+.app-shell .p3.p3--embed.p3--phone.p3--building { min-height: 0; }
+.app-shell .p3.p3--embed.p3--phone.p3--building .p3-panel { height: 54%; }
+.app-shell .p3.p3--embed.p3--phone .p3-panel { left: 0; top: auto; width: auto; height: 48%; }
+.app-shell .p3.p3--embed.p3--phone.p3--building .p3-zoom { right: calc(var(--br,0px) + var(--p)*16); }
+.app-shell .p3.p3--embed.p3--phone.p3--building .p3-invite { right: calc(var(--br,0px) + var(--p)*16); bottom: calc(54% + var(--p)*12); }
+/* The buttons lie over the house, which takes the whole place. What is zoomed in fades under the header. */
+.app-shell .fp.fp--over > .fp-bar { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; }
+.app-shell .fp--over > .fp-bar > * { pointer-events: auto; }
+.app-shell .p3.p3--embed .p3-view { transform: none; -webkit-mask: linear-gradient(transparent, #000 calc(var(--p)*26)); mask: linear-gradient(transparent, #000 calc(var(--p)*26)); }
+.app-shell .p3.p3--embed.p3--beside .p3-view { -webkit-mask: linear-gradient(transparent, #000 calc(var(--p)*26)), linear-gradient(90deg, transparent, #000 calc(var(--p)*26)); -webkit-mask-composite: source-in; mask: linear-gradient(transparent, #000 calc(var(--p)*26)) intersect, linear-gradient(90deg, transparent, #000 calc(var(--p)*26)); }
+/* In Stage the house has the whole stage, and the buttons the line of the close button. */
+.app-shell .p3-sheet--plan > .p3-scroll.p3-scroll--plan { padding-top: 0; padding-bottom: 0; overflow: visible; -webkit-mask: none; mask: none; }
+.app-shell .p3-sheet--plan .p3--embed.p3--phone:not(.p3--building) .p3-zoom { top: calc(var(--p)*62); right: calc(var(--br,0px) + var(--p)*10); }
+.app-shell .p3-sheet--plan .p3.p3--embed.p3--compact .p3-panel { bottom: calc(var(--p)*18); }
+.app-shell .p3-sheet--plan .p3-scroll--plan > .fp > .fp-bar { min-height: calc(var(--p)*48); }
+/* The page's own buttons stay on top, and what the plan puts on their line leaves them room (on a phone, a line). */
+.app-shell .p3-sheet--plan > .p3-sheet__bar { z-index: 6; }
+.app-shell .p3-sheet--plan .p3-scroll--plan > .fp:not(.fp--over) > .fp-bar { padding-right: calc(var(--p)*230); }
+.app-shell .p3--phone .p3-sheet--plan .p3-scroll--plan > .fp:not(.fp--over) > .fp-bar { padding-right: 0; }
+.app-shell .p3--phone .p3-sheet--plan .p3-scroll--plan > .fp:not(.fp--over) { margin-top: calc(var(--p)*52); }
+.app-shell .p3--phone.p3--sheet .p3-sheet--plan .p3.p3--embed .p3-panel { inset: auto 0 calc(var(--p)*86 + env(safe-area-inset-bottom)); height: 46%; transform: none; opacity: 1; visibility: visible; pointer-events: auto; }
+.app-shell .p3-sheet--plan .p3--embed.p3--compact:not(.p3--building) .p3-zoom { top: auto; bottom: calc(var(--bb,0px) + var(--p)*16); }
+.app-shell.hd-motion .p3.p3--embed .p3-panel { animation: p3-from-right .6s var(--soft) backwards; }
+.app-shell.hd-motion .p3.p3--embed.p3--phone .p3-panel { animation-name: p3-from-below; }
 `;

@@ -20,7 +20,7 @@ import { HistoryChart } from "./HistoryChart";
 import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
-import { ClimateRangeSteppers, useClimateRange } from "./ClimateRange";
+import { ClimateRangeSteppers, useClimateRange, useClimateTarget } from "./ClimateRange";
 import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows, numberIcon } from "./FamilyCards";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
@@ -73,12 +73,11 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   const state = hass.states[entity.entity_id];
   const attrs = state?.attributes ?? {};
   const unavailable = !state || ["unavailable", "unknown"].includes(state.state);
-  const [target, setTarget] = useState(num(attrs.temperature, num(attrs.current_temperature, 22)));
+  const target = useClimateTarget(hass, entity.domain === "climate" ? state : undefined);
   const climateBand = useClimateRange(hass, entity.domain === "climate" ? state : undefined);
   const [busy, setBusy] = useState(false);
   const [wheel, setWheel] = useState(false);
 
-  useEffect(() => { setTarget(num(attrs.temperature, num(attrs.current_temperature, 22))); }, [state?.last_updated]);
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", close);
@@ -156,13 +155,6 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
   // A plain number (a target temperature, minutes) has its unit's icon, unless one was chosen.
   const numberSign = (customize?.lookup(entity.entity_id) ?? entity).display_icon ? null : numberIcon(customize?.lookup(entity.entity_id) ?? entity, state);
 
-  const stepTarget = (delta: number) => {
-    const step = num(attrs.target_temp_step, 0.5);
-    const next = Math.min(num(attrs.max_temp, 35), Math.max(num(attrs.min_temp, 7), Math.round((target + delta * step) / step) * step));
-    setTarget(next);
-    void call("climate", "set_temperature", { temperature: next });
-  };
-
   return <div aria-labelledby="hd-detail-title" aria-modal="true" className="hd-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} role="dialog">
     <section className={`hd-sheet hd-detail ${domain === "camera" ? "hd-detail--camera" : ""} ${busy ? "hd-detail--busy" : ""}`}>
       <header className="hd-detail__header">
@@ -196,10 +188,10 @@ function EntityDetails({ entity, hass, language, onClose, roomName, t }: EntityM
         {domain === "climate" && <>
           {/* Two targets in heat_cool; one in heat or cool; none when the thermostat reports no target (off, fan only). */}
           {climateBand && <ClimateRangeSteppers language={language} range={climateBand} t={t} />}
-          {typeof attrs.temperature === "number" && <div className="hd-stepper">
-            <button aria-label={t("decreaseTemperature")} disabled={target <= num(attrs.min_temp, 7)} onClick={() => stepTarget(-1)} type="button"><HDIcon name="minus" size={22} /></button>
-            <span><small>{t("targetTemperature")}</small><strong>{target}°</strong></span>
-            <button aria-label={t("increaseTemperature")} disabled={target >= num(attrs.max_temp, 35)} onClick={() => stepTarget(1)} type="button"><HDIcon name="plus" size={22} /></button>
+          {target && <div className="hd-stepper">
+            <button aria-label={t("decreaseTemperature")} disabled={!target.can(-1)} onClick={() => target.change(-1)} type="button"><HDIcon name="minus" size={22} /></button>
+            <span><small>{t("targetTemperature")}</small><strong>{target.value}°</strong></span>
+            <button aria-label={t("increaseTemperature")} disabled={!target.can(1)} onClick={() => target.change(1)} type="button"><HDIcon name="plus" size={22} /></button>
           </div>}
           {/* Presets (comfort, standby, eco...), when the thermostat has them and they are not hidden in its options. */}
           {showPresets && presets.length > 0 && <div className="hd-detail__presets"><span className="eyebrow">{t("climatePreset")}</span><div className="hd-options" role="group" aria-label={t("climatePreset")}>{presets.map((preset) => <button aria-pressed={attrs.preset_mode === preset} key={preset} onClick={() => void call("climate", "set_preset_mode", { preset_mode: preset })} type="button">{presetLabel(preset, language)}</button>)}</div></div>}

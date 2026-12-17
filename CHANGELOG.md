@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.21.0
+
+- New **Stage** layout (Pro, Settings → Layout): your cards, by room, with the look of the 3D plan, its side bar and its glass panel. One tap on a card turns it on or off, and the panel follows: color or temperature ring, thermostat, cover, player with its artwork. Holding a card only brings the panel to it. There is no floor plan to draw;
+- Stage: with a room selected in the panel, only its cards stay on the screen; the Home button (the house, at the foot of the side bar) brings the whole house back;
+- Stage: two views, **cards** or **list**, switched by a button at the top and remembered on each device. The cards adjust to fill each line;
+- Stage: the side bar shows everything, or only lights, climate, covers or media, and the cards glide to their new places. With more than one floor, you can see one at a time. On a phone, the panel comes up when it is called and goes down when pulled;
+- Stage: in Edit, drag the rooms to change their order and tap one to change its cards: order, size, hiding, separators, lists, folders, vehicles and appliances. It is the same arrangement as in the other layouts;
+- Stage: its effects follow the same choice as the 3D plan: Automatic, Full or Light, for everyone or for one device only. In Automatic, a slow device changes to Light by itself.
+- Floor plan: in Settings → Navigation → Floor plan, choose which plan the menu opens: **Simple** (as before) or the **3D plan**, which takes the same place, inside the layout you use.
+- Header: everyone chosen in Settings → Home is shown, not just the first four. Above eight people (five on a phone), a number says how many are left out.
+- 3D plan on a phone: the calendar and to-do buttons moved to the row below, because the people's pictures covered one of them.
+- Fix: in the 3D plan on a phone, the house opened too low, behind the bar of buttons.
+- The little picture of the 3D plan layout was redrawn, and no longer shows up crooked in Settings → This device.
+- Fix: on thermostats with a single target (heat or cool), the + and − of the card and of the details could change nothing, mostly in °F. Now the value changes at once, quick taps add up and go in one call, and in °F the step is 1 degree when the thermostat doesn't give its own.
+- 3D plan and Stage: pressing the buttons of the glass panel and the side bar no longer draws a light box around them.
+
 ## 0.20.1
 
 - 3D plan: the Home button (the house, at the foot of the side bar) now lets go of the room and shows the whole house in the panel: lights, climate, covers, media, doors and locks, with actions for all of them at once (turn on and off, open and close, pause, turn climate off) and your scenes. Gates and garage doors are left out, and so are covers, climate and players that ask before switching. Tap a room or a device to go back to its controls.

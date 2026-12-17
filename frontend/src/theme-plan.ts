@@ -75,6 +75,7 @@ export const themePlan = String.raw`
 .app-shell .st-quality { margin-top: calc(var(--u)*3); }
 .app-shell .st-quality > p { margin: calc(var(--u)*.5) 0 0; color: var(--ink-2); font: 500 calc(var(--u)*1.7)/1.45 var(--f-body); }
 .app-shell .st-quality .hd-quality { margin-top: calc(var(--u)*1.4); }
+.app-shell .st-quality--sub { margin: calc(var(--u)*.4) 0 calc(var(--u)*1); }
 .app-shell .hd-heavy__path { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*.8); margin: 0; padding: 0; list-style: none; font: 600 calc(var(--u)*1.8)/1.3 var(--f-body); }
 .app-shell .hd-heavy__path li { display: flex; align-items: center; gap: calc(var(--u)*.8); }
 .app-shell .hd-heavy__path li:not(:last-child)::after { content: "›"; color: var(--ink-3); }

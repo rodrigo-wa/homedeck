@@ -6,6 +6,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from
 import { HDIcon, isIconName, RoomIcon, type IconName } from "../components/HDIcon";
 import { PageIconPicker } from "../components/RoomOptions";
 import { HDSegmented, HDSelect } from "../components/HDSelect";
+import { planViewText } from "../plan-view-i18n";
 import { NOTICE_OFF_DOMAINS, NOTICE_RUN_DOMAINS } from "../components/HeaderBadges";
 import { domainLabel, type TranslationKey } from "../i18n";
 import type { HomeDeckCondition, HomeDeckNoticeTap, HomeDeckBackgroundPreset, HomeDeckBin, HomeDeckBinColor, HomeDeckCardStyle, HomeDeckConfig, HomeDeckPageType } from "../types/config";
@@ -22,7 +23,7 @@ import { recapText } from "../recap-i18n";
 import type { Room } from "../types/discovery";
 import type { HomeAssistant } from "../types/home-assistant";
 import { hideSidebarPreferred, setHideSidebarPreferred } from "../sidebar";
-import { devicePlanQuality, setDevicePlanQuality, setPlanPace, roomBarHidden, setRoomBarHidden, setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
+import { devicePlanQuality, setDevicePlanQuality, setPlanPace, setStageSlow, roomBarHidden, setRoomBarHidden, setTextScale, setUiSize, textScale, TEXT_SCALE_MAX, TEXT_SCALE_MIN, uiSize, type SizeChoice, childLockEnabled, keyBar, keyBarUnlocked, KEYBAR_SLOTS, setKeyBarUnlocked, motionPrefs, setChildLockEnabled, setKeyBar, setMotionPrefs, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, setDeviceBackground, setDeviceKidsScene, setDeviceViewMode, setEditingLocked, setKeepAwakeMode, setSpotifySpeaker, spotifySpeaker, useDevicePref } from "../devicePrefs";
 import { isSilk } from "../keepAwake";
 import { deactivateLicense, getLicense, openPortal, type LicenseStatus } from "../api/license";
 import { LICENSE_ERRORS } from "../components/ProSheet";
@@ -32,6 +33,7 @@ import { FeedbackSheet } from "../components/FeedbackSheet";
 import { HeavyLayoutSheet } from "../components/HeavyLayoutSheet";
 import { PLAN_QUALITIES, PlanQuality } from "../components/PlanQuality";
 import { qualityText } from "../plan3d-quality-i18n";
+import { stageQualityText } from "../stage-i18n";
 import { LayoutPicker, Thumb as LayoutThumb, VIEW_MODES } from "../components/LayoutPicker";
 import { OPEN_METEO } from "../weather";
 import { DEFAULT_ACCENT, DEFAULT_CARDS, DEFAULT_HIGHLIGHT, FREE_BACKGROUNDS, FREE_VIEW_MODES, freeDevices, freeRoomIds, freeUsage, isControllable, panelRoomIds, desktopUrl, SUPPORT_EMAIL, usePlan } from "../plan";
@@ -254,8 +256,8 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           <h2>{t("viewMode")}</h2><p>{t("viewModeHint")}</p>
           <LayoutPicker onChange={(view_mode) => { if (view_mode === "plan3d" && draft.view_mode !== "plan3d") setHeavy(true); else update({ view_mode }); }} t={t} value={plan.pro || FREE_VIEW_MODES.includes(draft.view_mode) ? draft.view_mode : "grid"} />
           {devView && <p className="st-device-note"><HDIcon name="tablet" size={16} />{t("deviceOwnLayout").replace("{layout}", t(VIEW_MODES.find((mode) => mode.id === devView)?.name ?? "viewGrid"))}</p>}
-          {draft.view_mode === "plan3d" && plan.pro && <div className="st-quality"><h2>{qualityText(language)("title")}</h2><p>{qualityText(language)("hint")}</p>
-            <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
+          {(draft.view_mode === "plan3d" || draft.view_mode === "stage") && plan.pro && <div className="st-quality"><h2>{qualityOf(draft.view_mode, language)("title")}</h2><p>{qualityOf(draft.view_mode, language)("hint")}</p>
+            <PlanQuality language={language} say={qualityOf(draft.view_mode, language)} onChange={(plan3d_quality) => { setPlanPace(""); setStageSlow(false); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
           </div>}
         </section>}
 
@@ -395,7 +397,11 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
             <Row description={missing(draft.navigation.security, found.hasSecurity, "navNoSecurity")} label={t("security")}><Switch checked={draft.navigation.security} label={t("security")} onChange={(security) => update({ navigation: { ...draft.navigation, security } })} /></Row>
             <Row description={missing(Boolean(draft.navigation.cameras), found.hasCameras, "navNoCameras")} label={t("camerasTitle")}><Switch checked={Boolean(draft.navigation.cameras)} label={t("camerasTitle")} onChange={(cameras) => update({ navigation: { ...draft.navigation, cameras } })} /></Row>
             <Row description={t("floorplanDescription")} label={t("floorplan")}>{plan.pro ? <Switch checked={Boolean(draft.navigation.plan)} label={t("floorplan")} onChange={(on) => update({ navigation: { ...draft.navigation, plan: on } })} /> : <button className="hd-pill" onClick={() => plan.upsell("feature")} type="button"><HDIcon name="lock" size={14} />Pro</button>}</Row>
-            {plan.pro && draft.navigation.plan && <div className="st-sub"><label className="st-sub__row"><span>{t("floorplanName")}</span><input aria-label={t("floorplanName")} className="st-input st-input--framed" maxLength={30} onChange={(event) => update({ navigation: { ...draft.navigation, plan_title: event.target.value } })} placeholder={t("floorplanCardLabel")} value={draft.navigation.plan_title ?? ""} /></label></div>}
+            {plan.pro && draft.navigation.plan && <div className="st-sub"><label className="st-sub__row"><span>{t("floorplanName")}</span><input aria-label={t("floorplanName")} className="st-input st-input--framed" maxLength={30} onChange={(event) => update({ navigation: { ...draft.navigation, plan_title: event.target.value } })} placeholder={t("floorplanCardLabel")} value={draft.navigation.plan_title ?? ""} /></label>
+              <div className="st-sub__row"><span>{planViewText(language)("title")}</span><HDSegmented ariaLabel={planViewText(language)("title")} onChange={(view) => update({ navigation: { ...draft.navigation, plan_view: view === "3d" ? "3d" : undefined } })} options={[{ value: "", label: planViewText(language)("simple") }, { value: "3d", label: t("viewPlan3d") }]} value={draft.navigation.plan_view ?? ""} /></div>
+              {draft.navigation.plan_view === "3d" && <div className="st-quality st-quality--sub"><p>{planViewText(language)("hint")}</p>
+                {draft.view_mode !== "plan3d" && draft.view_mode !== "stage" && <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />}
+              </div>}</div>}
           </section>
           <section className="st-panel">
             <h2>{t("panelStart")}</h2><p>{t("panelStartDescription")}</p>
@@ -702,6 +708,8 @@ function SeasonsPanel({ draft, hass, onUpsell, pro, t, update }: { draft: HomeDe
   </section>;
 }
 
+const qualityOf = (mode: string, language?: string) => (mode === "stage" ? stageQualityText : qualityText)(language);
+
 /** Choices for this device only: lock editing, and the speaker Spotify starts on from here. */
 function DevicePrefsRows({ language, general, generalBackground, generalKids, hass, onUpsell, pro, sidebarRow, t }: { language?: string; general: HomeDeckConfig["view_mode"]; generalBackground: string; generalKids: string; hass: HomeAssistant; onUpsell: () => void; pro: boolean; sidebarRow: ReactNode; t: (key: TranslationKey) => string }) {
   const motion = useDevicePref(motionPrefs);
@@ -713,7 +721,7 @@ function DevicePrefsRows({ language, general, generalBackground, generalKids, ha
   const view = useDevicePref(deviceViewMode);
   const background = useDevicePref(deviceBackground);
   const planQuality = useDevicePref(devicePlanQuality);
-  const say = qualityText(language);
+  const say = qualityOf(view || general, language);
   const kidsScene = useDevicePref(deviceKidsScene);
   // The layout this device ends up with decides which background choice makes sense here.
   const kids = (view || general) === "kids";
@@ -732,7 +740,7 @@ function DevicePrefsRows({ language, general, generalBackground, generalKids, ha
   return <>
     <h3 className="st-category">{t("deviceCatLook")}</h3>
     <Row description={t("deviceLayoutDescription")} label={t("deviceLayout")}><HDSelect ariaLabel={t("deviceLayout")} onChange={setDeviceViewMode} options={[{ value: "", label: t("useGeneral"), thumb: layoutThumb(general) }, ...VIEW_MODES.map((mode) => ({ value: mode.id, label: `${t(mode.name)}${pro_(FREE_VIEW_MODES.includes(mode.id))}`, thumb: layoutThumb(mode.id) }))]} value={view} /></Row>
-    {(view || general) === "plan3d" && <Row description={planQuality ? say(`${planQuality as "auto"}Text`) : say("deviceHint")} label={say("title")}><HDSelect ariaLabel={say("title")} onChange={setDevicePlanQuality} options={[{ value: "", label: t("useGeneral") }, ...PLAN_QUALITIES.map((id) => ({ value: id, label: say(id) }))]} value={planQuality} /></Row>}
+    {["plan3d", "stage"].includes(view || general) && <Row description={planQuality ? say(`${planQuality as "auto"}Text`) : say("deviceHint")} label={say("title")}><HDSelect ariaLabel={say("title")} onChange={setDevicePlanQuality} options={[{ value: "", label: t("useGeneral") }, ...PLAN_QUALITIES.map((id) => ({ value: id, label: say(id) }))]} value={planQuality} /></Row>}
     {kids
       ? <Row label={t("deviceKidsScene")}><HDSelect ariaLabel={t("deviceKidsScene")} onChange={setDeviceKidsScene} options={[{ value: "", label: t("useGeneral"), thumb: sceneThumb(generalKids) }, ...KIDS_SCENES.map(([scene, label]) => ({ value: scene, label: t(label), thumb: sceneThumb(scene) }))]} value={kidsScene} /></Row>
       : <Row label={t("deviceBackground")}><HDSelect ariaLabel={t("deviceBackground")} onChange={setDeviceBackground} options={[{ value: "", label: t("useGeneral"), thumb: backgroundThumb(generalBackground) }, ...BACKGROUNDS.map(([preset, label]) => ({ value: preset, label: `${t(label)}${pro_(FREE_BACKGROUNDS.includes(preset))}`, thumb: backgroundThumb(preset) }))]} value={background} /></Row>}

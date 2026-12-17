@@ -42,7 +42,7 @@ _ALLOWED_BACKGROUNDS = {
     "fixed_lime",
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
-_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d"}
+_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d", "stage"}
 _ALLOWED_PLAN_QUALITIES = {"auto", "full", "lite"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
@@ -935,6 +935,9 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         plan_title = navigation.get("plan_title")
         if isinstance(plan_title, str) and plan_title.strip():
             config["navigation"]["plan_title"] = plan_title.strip()[:30]
+        # Which plan its page opens: the simple one (left out) or the house in 3D.
+        if navigation.get("plan_view") == "3d":
+            config["navigation"]["plan_view"] = "3d"
 
     layout = value.get("layout")
     if isinstance(layout, dict):

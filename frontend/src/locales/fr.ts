@@ -170,6 +170,8 @@ const locale = {
     "sectionStartFoldedShort": "Replié",
     "sectionBeside": "À côté de la section précédente",
     "sectionBesideShort": "À côté",
+    "viewStage": "Plateau",
+    "viewStageDescription": "Vos cartes ou lignes, par pièce, dans le style du Plan 3D, avec un panneau de verre qui suit ce que vous touchez",
     "viewPlan3d": "Plan 3D",
     "viewPlan3dDescription": "Votre plan devient une maison en 3D, éclairée par vos propres lampes : tournez-la, touchez une pièce et contrôlez tout dans un panneau de verre",
     "viewMobile": "Mobile",

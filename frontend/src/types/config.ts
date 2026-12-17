@@ -30,7 +30,7 @@ export type HomeDeckBackgroundPreset =
   | "fixed_amber"
   | "fixed_lime";
 
-export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile" | "plan3d";
+export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile" | "plan3d" | "stage";
 /** The animated scenes behind the Kids layout. */
 export type HomeDeckKidsScene = "sky" | "ocean" | "space" | "candy" | "fairy" | "road";
 
@@ -227,6 +227,8 @@ export interface HomeDeckConfig {
     plan?: boolean;
     /** The floor plan's name, on its tab and its card (default: "Floor plan" / "Home floor plan"). */
     plan_title?: string;
+    /** What its page opens: the simple plan (left out) or the house in 3D, in the same place. */
+    plan_view?: "3d";
     /** The screen the panel opens on and goes back to after a minute idle: a tab or a page id (empty: Home). */
     start?: string;
     /** Tab ids of the bottom bar in the order arranged in Edit mode (Home always comes first). */

@@ -15,7 +15,7 @@ import { since, WideControls } from "./WideControls";
 import { CameraCard } from "./CameraCard";
 import { FAMILY_DOMAINS, FamilyCard } from "./FamilyCards";
 import { PersonCard } from "./PersonCard";
-import { ClimateRangePick, useClimateRange } from "./ClimateRange";
+import { ClimateRangePick, useClimateRange, useClimateTarget } from "./ClimateRange";
 import { HDSelect } from "./HDSelect";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, RUNNABLE, SELECTS, alarmStatus, mediaArt, plantStatus, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 import { MediaIdle, SpotifyCard } from "./SpotifyCard";
@@ -169,12 +169,9 @@ function DeviceCard({ entity, hass, language, onLongPress, t }: EntityCardProps)
   const colorModes = Array.isArray(state?.attributes.supported_color_modes) ? state.attributes.supported_color_modes : [];
   // Modern lights advertise dimming through color modes; bit 1 of supported_features is the legacy flag.
   const dimmable = typeof state?.attributes.brightness === "number" || colorModes.some((mode) => mode !== "onoff") || Boolean(Number(state?.attributes.supported_features) & 1);
-  const target = typeof state?.attributes.temperature === "number" ? state.attributes.temperature : undefined;
+  const target = useClimateTarget(hass, entity.domain === "climate" && !wide ? state : undefined);
   // heat_cool works with a low and a high target instead (2x cards have their own controls for it).
   const range = useClimateRange(hass, entity.domain === "climate" && !wide ? state : undefined);
-  const minimum = typeof state?.attributes.min_temp === "number" ? state.attributes.min_temp : 7;
-  const maximum = typeof state?.attributes.max_temp === "number" ? state.attributes.max_temp : 35;
-  const step = typeof state?.attributes.target_temp_step === "number" ? state.attributes.target_temp_step : 0.5;
 
   const run = async (action: () => Promise<unknown>) => {
     if (busy || unavailable) return;
@@ -241,10 +238,6 @@ function DeviceCard({ entity, hass, language, onLongPress, t }: EntityCardProps)
   const commitKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) setBrightness(Number(event.currentTarget.value));
   };
-  const setTemperature = (value: number) => {
-    const next = Math.min(maximum, Math.max(minimum, Math.round(value / step) * step));
-    void run(() => hass.callService("climate", "set_temperature", { entity_id: entity.entity_id, temperature: next }));
-  };
 
   return (
     <article
@@ -310,8 +303,8 @@ function DeviceCard({ entity, hass, language, onLongPress, t }: EntityCardProps)
       {!wide && !unavailable && range && <ClimateRangePick language={language} range={range} t={t} />}
       {!wide && entity.domain === "climate" && !unavailable && target != null && (
         <div className="climate-quick-control">
-          <span>{target}°</span>
-          <div><button aria-label={t("decreaseTemperature")} disabled={target <= minimum} onClick={() => setTemperature(target - step)} type="button"><HDIcon name="minus" size={18} /></button><button aria-label={t("increaseTemperature")} disabled={target >= maximum} onClick={() => setTemperature(target + step)} type="button"><HDIcon name="plus" size={18} /></button></div>
+          <span>{target.value}°</span>
+          <div><button aria-label={t("decreaseTemperature")} disabled={!target.can(-1)} onClick={() => target.change(-1)} type="button"><HDIcon name="minus" size={18} /></button><button aria-label={t("increaseTemperature")} disabled={!target.can(1)} onClick={() => target.change(1)} type="button"><HDIcon name="plus" size={18} /></button></div>
         </div>
       )}
     </article>

@@ -17,7 +17,8 @@ import { ListLayout } from "./screens/layouts/ListLayout";
 import { SidebarLayout, type NavLink } from "./screens/layouts/SidebarLayout";
 import { PhotoLayout } from "./screens/layouts/PhotoLayout";
 import { MobileLayout } from "./screens/layouts/MobileLayout";
-import { Plan3DLayout } from "./screens/layouts/Plan3DLayout";
+import { HousePlan, Plan3DLayout } from "./screens/layouts/Plan3DLayout";
+import { StageLayout } from "./screens/layouts/StageLayout";
 import { Screensaver } from "./components/Screensaver";
 import { pauseCameras } from "./cameraPause";
 import { DoorbellPopup, useDoorbell } from "./components/Doorbell";
@@ -474,12 +475,16 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // The floor plan (Pro) is its own screen in every layout; the Sidebar layout shows it beside its menu.
   const planOpen = activePage === "plan" && !selectedRoom && Boolean(view.navigation.plan);
+  // Simple, or the house in 3D: either one takes the same place in the layout.
+  const house3d = view.navigation.plan_view === "3d";
+  const planPage = (embedded: boolean) => (house3d ? <HousePlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} /> : <FloorPlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} />);
   let screen;
-  if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
-  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
-  else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} roomId={selectedRoomId} />;
-  else if (mode === "sidebar") screen = <SidebarLayout {...screenProps} custom={planOpen ? <FloorPlan {...screenProps} embedded onOpenRoom={openRoom} /> : undefined} customId={planOpen ? "plan" : undefined} links={links} onNavigate={navigate} onSelectRoom={openRoom} page={pageRef} roomId={selectedRoom?.id ?? null} />;
-  else if (planOpen) screen = <FloorPlan {...screenProps} onOpenRoom={openRoom} />;
+  if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen && !house3d ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "stage") screen = <StageLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "sidebar") screen = <SidebarLayout {...screenProps} custom={planOpen ? planPage(true) : undefined} customId={planOpen ? "plan" : undefined} links={links} onNavigate={navigate} onSelectRoom={openRoom} page={pageRef} roomId={selectedRoom?.id ?? null} />;
+  else if (planOpen) screen = planPage(false);
   else if (mode === "list") screen = <ListLayout {...screenProps} onSelectRoom={(roomId) => openRoom(roomId)} page={pageRef} roomId={selectedRoom?.id ?? null} />;
   else if (mode === "focus") screen = <FocusLayout {...screenProps} onRoomChange={(roomId) => { setSelectedRoomId(roomId); setActivePage(roomId ? "rooms" : "home"); }} page={pageRef} roomId={selectedRoom?.id ?? null} />;
   else if (selectedRoom) screen = <RoomScreen {...screenProps} onSelectRoom={setSelectedRoomId} room={selectedRoom} />;
@@ -490,11 +495,11 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // A new page fades in (transitions on): the key changes with the page, not with the room inside it, which
   // animates its own content; the Sidebar layout animates its right side itself.
-  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" || mode === "plan3d" ? mode : selectedRoom ? "rooms" : activePage;
+  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" || mode === "plan3d" || mode === "stage" ? mode : selectedRoom ? "rooms" : activePage;
   return withPlan(
     <DynamicShell config={view} data={visibleData} hass={hass} mode={mode} season={season}>
       <Fragment key={pageKey}>{screen}</Fragment>
-      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && mode !== "plan3d" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
+      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && mode !== "plan3d" && mode !== "stage" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
       {!locked && <button aria-label={editing ? t("doneEditing") : t("editScreen")} aria-pressed={editing} className={editing ? "edit-fab edit-fab--on" : "edit-fab"} onClick={() => setEditing((current) => !current)} type="button">
         <HDIcon name={editing ? "check" : "pencil"} size={20} />
       </button>}

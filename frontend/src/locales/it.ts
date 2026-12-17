@@ -170,6 +170,8 @@ const locale = {
     "sectionStartFoldedShort": "Chiusa",
     "sectionBeside": "Accanto alla sezione precedente",
     "sectionBesideShort": "Accanto",
+    "viewStage": "Palco",
+    "viewStageDescription": "Le tue schede o righe, per stanza, con lo stile della Pianta 3D e un pannello di vetro che segue ciò che tocchi",
     "viewPlan3d": "Pianta 3D",
     "viewPlan3dDescription": "La tua pianta diventa una casa in 3D, illuminata dalle tue luci: girala, tocca una stanza e controlla tutto in un pannello di vetro",
     "viewMobile": "Mobile",

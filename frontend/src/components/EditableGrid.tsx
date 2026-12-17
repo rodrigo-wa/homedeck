@@ -61,6 +61,8 @@ interface EditableGridProps {
   cameraGrid?: number;
   /** Keeps hidden devices in the tray, for a screen whose "add" list can't bring them back. */
   trayDevices?: boolean;
+  /** Cards drawn double outside Edit mode only to fill their line (the Stage layout); their saved size stays. */
+  stretch?: ReadonlySet<string>;
   /** Offers the double-size badge (cards); rows and chips keep one size. */
   sizable?: boolean;
   /** Allows separators with a title between the items (device and card screens), and list cards. */
@@ -95,7 +97,7 @@ function stretchedRow(root: HTMLElement | null): string | null {
   return /^\d+(\.\d+)?px$/.test(first) ? first : null;
 }
 
-export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, editing, folders: allowFolders = true, hass, hiddenItems = [], items: allCards, layout, onAdd, onLayout, onRemove, sections = false, sizable = true, t, trayDevices = false }: EditableGridProps) {
+export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, editing, folders: allowFolders = true, hass, hiddenItems = [], items: allCards, layout, onAdd, onLayout, onRemove, sections = false, sizable = true, stretch, t, trayDevices = false }: EditableGridProps) {
   // A hidden device simply leaves the screen and goes back to the "add" list; rooms and widgets stay in the tray.
   const tray = hiddenItems.filter((item) => trayDevices || !item.key.startsWith("entity:"));
   const rootRef = useRef<HTMLDivElement>(null);
@@ -390,6 +392,7 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
     if (!item) return null;
     const section = isSectionKey(key);
     const wide = !section && layout.wide.includes(key);
+    const filling = !editing && !wide && Boolean(stretch?.has(key));
     const tall = wide && (layout.tall ?? []).includes(key);
     const small = !section && !wide && canBeSmall(key) && (layout.small ?? []).includes(key);
     const cells = !section ? layout.cells?.[key] : undefined;
@@ -420,13 +423,13 @@ export function EditableGrid({ addLabel, roomScreen, cameraGrid, className, edit
       });
     };
     return <div
-      className={`hd-item ${wide ? "hd-item--wide" : ""} ${tall ? "hd-item--tall" : ""} ${small ? "hd-item--small" : ""} ${sizing === key ? "hd-item--sizing" : ""} ${customize?.restricted(key) ? "hd-item--restricted" : ""} ${size === "x6" || size === "x8" ? `hd-item--${size}` : ""} ${pageCells ? `hd-item--c${pageCells}` : ""} ${section ? "hd-item--section" : ""} ${dragKey === key ? "hd-item--dragging" : ""}`}
+      className={`hd-item ${wide || filling ? "hd-item--wide" : ""} ${tall ? "hd-item--tall" : ""} ${small ? "hd-item--small" : ""} ${sizing === key ? "hd-item--sizing" : ""} ${customize?.restricted(key) ? "hd-item--restricted" : ""} ${size === "x6" || size === "x8" ? `hd-item--${size}` : ""} ${pageCells ? `hd-item--c${pageCells}` : ""} ${section ? "hd-item--section" : ""} ${dragKey === key ? "hd-item--dragging" : ""}`}
       data-hd-key={key}
       key={key}
       onPointerDown={start(key)}
       style={{ animationDelay: `${(index % 5) * -0.09}s` }}
     >
-      <WideTile.Provider value={wide}><TallTile.Provider value={tall}>{item.node}</TallTile.Provider></WideTile.Provider>
+      <WideTile.Provider value={wide || (filling && !key.startsWith("entity:light."))}><TallTile.Provider value={tall}>{item.node}</TallTile.Provider></WideTile.Provider>
       {editing && <>
         <button aria-label={`${item.removal === "remove" ? t("removeItem") : t("hideItem")}: ${item.label}`} className="hd-item__badge hd-item__badge--remove" onClick={() => hide(item)} type="button"><HDIcon name="minus" size={14} /></button>
         {sizable && !section && <button aria-expanded={sizing === key} aria-haspopup="menu" aria-label={`${t("sizeMenu")}: ${item.label} (${SIZE_LABELS[size] ? t(SIZE_LABELS[size]!) : SIZE_MARKS[size]})`} className="hd-item__badge hd-item__badge--size" onClick={() => setSizing(sizing === key ? null : key)} type="button"><HDIcon name={size === "normal" || size === "small" ? "expand" : "shrink"} size={14} /></button>}

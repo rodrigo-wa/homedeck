@@ -170,6 +170,8 @@ const locale = {
     "sectionStartFoldedShort": "Kapalı",
     "sectionBeside": "Önceki bölümün yanında",
     "sectionBesideShort": "Yanında",
+    "viewStage": "Podyum",
+    "viewStageDescription": "Odalara göre kartlarınız veya satırlarınız, 3B plan görünümünde ve dokunduğunuzu izleyen cam panelle",
     "viewPlan3d": "3B plan",
     "viewPlan3dDescription": "Kat planınız, kendi ışıklarınızla aydınlanan 3B bir eve dönüşür: döndürün, bir odaya dokunun ve her şeyi cam panelden yönetin",
     "viewMobile": "Mobil",

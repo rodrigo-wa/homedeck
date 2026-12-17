@@ -243,8 +243,8 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
   const { pro } = usePlan();
   // The Kids layout draws its own animated scene instead of the regular background.
   const kids = mode === "kids";
-  // The 3D plan has a look of its own, where garlands and snow don't belong; the screensaver keeps the dates.
-  const festive = mode === "plan3d" ? undefined : season;
+  // The 3D plan and the Stage have a look of their own, where garlands and snow don't belong; the screensaver keeps the dates.
+  const festive = mode === "plan3d" || mode === "stage" ? undefined : season;
   const kidsScene = config.kids_background ?? "sky";
   const level = activityLevel(config, data, hass);
   const highlight = /^#[0-9a-f]{6}$/i.test(config.highlight_color ?? "") ? config.highlight_color : "#ffc94d";

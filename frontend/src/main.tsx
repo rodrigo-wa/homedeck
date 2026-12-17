@@ -14,6 +14,7 @@ import { themeSky } from "./theme-sky";
 import { themePhoto } from "./theme-photo";
 import { themeMobile } from "./theme-mobile";
 import { themePlan3d } from "./theme-plan3d";
+import { themeStage } from "./theme-stage";
 import { themeRecap } from "./theme-recap";
 import { themeFamily } from "./theme-family";
 import type { HomeAssistant, HomeDeckPanelInfo } from "./types/home-assistant";
@@ -32,7 +33,7 @@ class HomeDeckPanel extends HTMLElement {
     installFonts();
     const shadow = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeSky}${themeRecap}${themeFamily}`);
+    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeStage}${themeSky}${themeRecap}${themeFamily}`);
     const mount = document.createElement("div");
     shadow.append(style, mount);
     this.root = createRoot(mount);

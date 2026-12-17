@@ -15,24 +15,29 @@ import { arrange, compactSensors, entityKey, getLayout, pickerRooms, showItem } 
 
 interface RoomDevicesProps {
   className: string;
+  /** Shows only some devices (a filter), without the separators and lists between them. */
+  only?: (entity: DiscoveredEntity) => boolean;
   props: ScreenProps;
   render: (entity: DiscoveredEntity) => ReactNode;
   room: Room;
   sizable?: boolean;
+  /** Cards drawn double to fill their line. */
+  stretch?: ReadonlySet<string>;
 }
 
 /** A room's devices in any layout: drag, hide and add in edit mode, saved on the room's screen. */
-export function RoomDevices({ className, props, render, room, sizable = false }: RoomDevicesProps) {
+export function RoomDevices({ className, only, props, render, room, sizable = false, stretch }: RoomDevicesProps) {
   const { allRooms, catalogRooms, config, editing, hass, language, onLayout, t } = props;
   const [picking, setPicking] = useState(false);
   const plan = usePlan();
-  const { screen, layout, own, added, byKey, visible, hidden } = roomItems(config, room, allRooms);
+  const { screen, layout, own, added, byKey, visible: all, hidden } = roomItems(config, room, allRooms);
+  const visible = only ? all.filter((key) => only(byKey.get(key)!)) : all;
   const setAdded = (ids: string[]) => onLayout(screen, { ...layout, added: ids });
 
   return <>
     {editing && <RoomOptions allRooms={allRooms} compact={sizable ? compactSensors(layout, visible, (next) => onLayout(screen, next)) : undefined} hass={hass} room={room} t={t} />}
-    {config.room_sensors && <SensorStrip props={props} room={room} />}
-    {config.room_scenes && <SceneStrip props={props} room={room} />}
+    {config.room_sensors && !only && <SensorStrip props={props} room={room} />}
+    {config.room_scenes && !only && <SceneStrip props={props} room={room} />}
     <EditableGrid
       roomScreen={screen}
       hass={hass}
@@ -48,8 +53,9 @@ export function RoomDevices({ className, props, render, room, sizable = false }:
       onAdd={() => setPicking(true)}
       onLayout={(next) => onLayout(screen, next)}
       onRemove={(key) => setAdded(added.filter((id) => id !== keyId(key)))}
-      sections
+      sections={!only}
       sizable={sizable}
+      stretch={stretch}
       t={t}
     />
     {picking && <EntityPicker language={language} onClose={() => setPicking(false)} onToggle={(id) => { if (hidden.includes(entityKey(id))) { if (plan.allow(id)) onLayout(screen, showItem(layout, entityKey(id), visible)); } else if (added.includes(id)) setAdded(added.filter((item) => item !== id)); else if (plan.allow(id)) setAdded([...added, id]); }} rooms={pickerRooms(room, hidden, catalogRooms.filter((item) => item.id !== room.id))} selected={added} t={t} />}

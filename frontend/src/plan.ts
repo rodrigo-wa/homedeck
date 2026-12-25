@@ -4,7 +4,7 @@ import type { HomeDeckBackgroundPreset, HomeDeckCardStyle, HomeDeckConfig, HomeD
 import type { DiscoveredEntity, Room } from "./types/discovery";
 
 export const FREE_BACKGROUNDS: HomeDeckBackgroundPreset[] = ["adaptive_ember", "fixed_night", "fixed_graphite"];
-export const FREE_VIEW_MODES: HomeDeckViewMode[] = ["grid", "list"];
+export const FREE_VIEW_MODES: HomeDeckViewMode[] = ["grid", "lite", "list"];
 export const DEFAULT_ACCENT = "#f4edd9";
 export const DEFAULT_HIGHLIGHT = "#ffc94d";
 export const DEFAULT_CARDS: HomeDeckCardStyle = { corners: 100, frame: true, glass: 50, animations: false, sparklines: false, players: true };

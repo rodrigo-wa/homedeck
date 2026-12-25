@@ -1,3 +1,4 @@
+import { liteOn } from "../lite";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { isOn, roomItems } from "../screens/layouts/shared";
@@ -274,7 +275,8 @@ export function FloorPlan(props: ScreenProps & { embedded?: boolean; floor?: str
 
   // 3D: the plan tilted back, kept per device (a wall tablet can show it, a phone not).
   const stage = useRef<HTMLDivElement>(null);
-  const [threeD, setThreeD] = useState(() => { try { return window.localStorage.getItem(THREE_D_KEY) === "1"; } catch { return false; } });
+  const lite = liteOn();
+  const [threeD, setThreeD] = useState(() => { if (lite) return false; try { return window.localStorage.getItem(THREE_D_KEY) === "1"; } catch { return false; } });
   // The view: tilt and turn (3D), zoom and pan, changed with the fingers or the mouse and kept per device.
   const [view, setView] = useState<View>(() => {
     try { const saved = JSON.parse(window.localStorage.getItem(VIEW_KEY) ?? "null") as View | null; if (saved && typeof saved.zoom === "number") return saved; } catch { /* default below */ }
@@ -571,7 +573,7 @@ export function FloorPlan(props: ScreenProps & { embedded?: boolean; floor?: str
       {floors.length > 1 && <HDSegmented ariaLabel={t("floorplan")} onChange={setFloorKey} options={floors.map((item) => ({ value: item.key, label: floorName(item.key) }))} value={floor?.key ?? ""} />}
       {!editing && <div className="fp-tools">
         {changed && <button aria-label={t("floorplanResetView")} className="hd-pill" onClick={resetView} type="button"><HDIcon name="refresh" size={14} />{t("floorplanResetView")}</button>}
-        <button aria-pressed={threeD} className={`hd-pill fp-3d-toggle${threeD ? " fp-3d-toggle--on" : ""}`} onClick={toggle3D} type="button">3D</button>
+        {!lite && <button aria-pressed={threeD} className={`hd-pill fp-3d-toggle${threeD ? " fp-3d-toggle--on" : ""}`} onClick={toggle3D} type="button">3D</button>}
       </div>}
       {editing && <div className="fp-tools">
         <button aria-pressed={showNames} className={`hd-pill${showNames ? " hd-pill--on" : ""}`} onClick={() => setPlanOption({ show_names: !showNames })} type="button"><HDIcon name="tag" size={14} />{t("floorplanNames")}</button>

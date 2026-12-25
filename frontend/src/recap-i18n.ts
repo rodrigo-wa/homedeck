@@ -59,6 +59,7 @@ const en = {
   offlineTitle: "Went offline the most", offlineHint: "Worth a look", drops: "{n} drops",
   coverage: "Detailed history since {date} ({n} days), as long as Home Assistant's recorder keeps it.", coverageFull: "Detailed history covers the whole period.", coverageStats: "Energy and temperatures come from the long-term statistics. Only Home Assistant's own data is used, and nothing leaves your home.",
   less: "Less", more: "More", eventsWord: "events", peakDay: "Peak: {date}",
+  navSettingDescription: "Shows the Recap in the menu, next to the other pages: the story of your home's year and its history.",
   buttonSetting: "Recap button", buttonSettingDescription: "A floating button that opens the Recap: a story of your home's year and a dashboard of its history.",
 };
 
@@ -124,6 +125,7 @@ const pt: Texts = {
   offlineTitle: "Quem mais ficou offline", offlineHint: "Vale dar uma olhada", drops: "{n} quedas",
   coverage: "Histórico detalhado desde {date} ({n} dias), o tempo que o gravador do Home Assistant guarda.", coverageFull: "O histórico detalhado cobre o período todo.", coverageStats: "Energia e temperaturas vêm das estatísticas de longo prazo. Só os dados do próprio Home Assistant são usados, e nada sai da sua casa.",
   less: "Menos", more: "Mais", eventsWord: "acontecimentos", peakDay: "Pico: {date}",
+  navSettingDescription: "Mostra a Retrospectiva no menu, junto das outras páginas: a história do ano da sua casa e o histórico.",
   buttonSetting: "Botão da Retrospectiva", buttonSettingDescription: "Um botão flutuante que abre a Retrospectiva: a história do ano da sua casa e um painel com o histórico.",
 };
 
@@ -186,6 +188,7 @@ const es: Texts = {
   offlineTitle: "Los que más se desconectaron", offlineHint: "Vale la pena revisar", drops: "{n} caídas",
   coverage: "Historial detallado desde el {date} ({n} días), lo que guarda el registro de Home Assistant.", coverageFull: "El historial detallado cubre todo el periodo.", coverageStats: "La energía y las temperaturas vienen de las estadísticas a largo plazo. Solo se usan datos del propio Home Assistant y nada sale de tu casa.",
   less: "Menos", more: "Más", eventsWord: "eventos", peakDay: "Pico: {date}",
+  navSettingDescription: "Muestra el Resumen en el menú, junto a las otras páginas: la historia del año de tu casa y su historial.",
   buttonSetting: "Botón del Resumen", buttonSettingDescription: "Un botón flotante que abre el Resumen: la historia del año de tu casa y un panel con el historial.",
 };
 
@@ -248,6 +251,7 @@ const de: Texts = {
   offlineTitle: "Am häufigsten offline", offlineHint: "Einen Blick wert", drops: "{n} Ausfälle",
   coverage: "Detaillierter Verlauf seit {date} ({n} Tage), so lange der Recorder von Home Assistant ihn aufbewahrt.", coverageFull: "Der detaillierte Verlauf deckt den ganzen Zeitraum ab.", coverageStats: "Energie und Temperaturen stammen aus den Langzeitstatistiken. Es werden nur Daten von Home Assistant selbst genutzt, nichts verlässt dein Zuhause.",
   less: "Weniger", more: "Mehr", eventsWord: "Ereignisse", peakDay: "Spitze: {date}",
+  navSettingDescription: "Zeigt den Rückblick im Menü neben den anderen Seiten: die Geschichte des Jahres deines Zuhauses und den Verlauf.",
   buttonSetting: "Rückblick-Taste", buttonSettingDescription: "Eine schwebende Taste, die den Rückblick öffnet: die Geschichte des Jahres deines Zuhauses und ein Dashboard mit dem Verlauf.",
 };
 
@@ -310,6 +314,7 @@ const pl: Texts = {
   offlineTitle: "Najczęściej offline", offlineHint: "Warto sprawdzić", drops: "{n} rozłączeń",
   coverage: "Szczegółowa historia od {date} ({n} dni), tak długo jak przechowuje ją rejestrator Home Assistant.", coverageFull: "Szczegółowa historia obejmuje cały okres.", coverageStats: "Energia i temperatury pochodzą ze statystyk długoterminowych. Używane są tylko dane samego Home Assistant, nic nie opuszcza twojego domu.",
   less: "Mniej", more: "Więcej", eventsWord: "zdarzeń", peakDay: "Szczyt: {date}",
+  navSettingDescription: "Pokazuje Podsumowanie w menu obok innych stron: historię roku twojego domu i jego dane.",
   buttonSetting: "Przycisk podsumowania", buttonSettingDescription: "Pływający przycisk, który otwiera Podsumowanie: historię roku twojego domu i panel z historią.",
 };
 
@@ -372,6 +377,7 @@ const fr: Texts = {
   offlineTitle: "Le plus souvent hors ligne", offlineHint: "À vérifier", drops: "{n} coupures",
   coverage: "Historique détaillé depuis le {date} ({n} jours), la durée conservée par l'enregistreur de Home Assistant.", coverageFull: "L'historique détaillé couvre toute la période.", coverageStats: "L'énergie et les températures viennent des statistiques à long terme. Seules les données de Home Assistant sont utilisées, rien ne quitte votre maison.",
   less: "Moins", more: "Plus", eventsWord: "événements", peakDay: "Pic : {date}",
+  navSettingDescription: "Affiche la Rétrospective dans le menu, avec les autres pages : l'histoire de l'année de votre maison et son historique.",
   buttonSetting: "Bouton Rétrospective", buttonSettingDescription: "Un bouton flottant qui ouvre la Rétrospective : l'histoire de l'année de votre maison et un tableau de bord de l'historique.",
 };
 
@@ -434,6 +440,7 @@ const it: Texts = {
   offlineTitle: "Più spesso offline", offlineHint: "Da controllare", drops: "{n} disconnessioni",
   coverage: "Cronologia dettagliata dal {date} ({n} giorni), quanto conserva il registratore di Home Assistant.", coverageFull: "La cronologia dettagliata copre tutto il periodo.", coverageStats: "Energia e temperature vengono dalle statistiche a lungo termine. Si usano solo i dati di Home Assistant e nulla esce da casa tua.",
   less: "Meno", more: "Più", eventsWord: "eventi", peakDay: "Picco: {date}",
+  navSettingDescription: "Mostra Il tuo anno nel menu, accanto alle altre pagine: la storia dell'anno della tua casa e la cronologia.",
   buttonSetting: "Pulsante Il tuo anno", buttonSettingDescription: "Un pulsante flottante che apre Il tuo anno: la storia dell'anno della tua casa e una dashboard della cronologia.",
 };
 
@@ -496,6 +503,7 @@ const nl: Texts = {
   offlineTitle: "Het vaakst offline", offlineHint: "Even nakijken", drops: "{n} keer weg",
   coverage: "Gedetailleerde geschiedenis sinds {date} ({n} dagen), zo lang als de recorder van Home Assistant die bewaart.", coverageFull: "De gedetailleerde geschiedenis beslaat de hele periode.", coverageStats: "Energie en temperaturen komen uit de langetermijnstatistieken. Alleen gegevens van Home Assistant zelf worden gebruikt; niets verlaat je huis.",
   less: "Minder", more: "Meer", eventsWord: "gebeurtenissen", peakDay: "Piek: {date}",
+  navSettingDescription: "Toont het Jaaroverzicht in het menu, naast de andere pagina's: het verhaal van het jaar van je huis en de geschiedenis.",
   buttonSetting: "Knop Jaaroverzicht", buttonSettingDescription: "Een zwevende knop die het Jaaroverzicht opent: het verhaal van het jaar van je huis en een dashboard met de geschiedenis.",
 };
 
@@ -558,6 +566,7 @@ const sv: Texts = {
   offlineTitle: "Oftast offline", offlineHint: "Värt att kolla", drops: "{n} avbrott",
   coverage: "Detaljerad historik sedan {date} ({n} dagar), så länge Home Assistants inspelare sparar den.", coverageFull: "Den detaljerade historiken täcker hela perioden.", coverageStats: "Energi och temperaturer kommer från långtidsstatistiken. Bara Home Assistants egna data används, och inget lämnar ditt hem.",
   less: "Mindre", more: "Mer", eventsWord: "händelser", peakDay: "Topp: {date}",
+  navSettingDescription: "Visar Året i menyn, bredvid de andra sidorna: historien om ditt hems år och historiken.",
   buttonSetting: "Knapp för Året", buttonSettingDescription: "En flytande knapp som öppnar Året: historien om ditt hems år och en instrumentpanel med historiken.",
 };
 
@@ -620,6 +629,7 @@ const tr: Texts = {
   offlineTitle: "En sık çevrimdışı olanlar", offlineHint: "Bakmaya değer", drops: "{n} kopma",
   coverage: "{date} tarihinden beri ayrıntılı geçmiş ({n} gün), Home Assistant kaydedicisinin sakladığı kadar.", coverageFull: "Ayrıntılı geçmiş tüm dönemi kapsıyor.", coverageStats: "Enerji ve sıcaklıklar uzun dönem istatistiklerinden gelir. Yalnızca Home Assistant'ın kendi verileri kullanılır ve hiçbir şey evinden çıkmaz.",
   less: "Az", more: "Çok", eventsWord: "olay", peakDay: "Zirve: {date}",
+  navSettingDescription: "Özeti menüde, diğer sayfaların yanında gösterir: evinin yılının hikâyesi ve geçmişi.",
   buttonSetting: "Özet düğmesi", buttonSettingDescription: "Özeti açan yüzen bir düğme: evinin yılının hikâyesi ve geçmişin olduğu bir panel.",
 };
 

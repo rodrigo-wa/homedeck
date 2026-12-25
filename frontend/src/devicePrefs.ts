@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { forgetPlanFalls } from "./planFalls";
 
 // Choices kept per device (a wall tablet can differ from a phone): editing locked, and the speaker
 // Spotify plays on when started from this device. Off / empty by default, so nothing changes.
@@ -48,13 +49,13 @@ const PLAN_KEY = "homedeck-device-plan3d";
 const PLAN_PACE_KEY = "homedeck-plan3d-quality";
 export const devicePlanQuality = () => read(PLAN_KEY) ?? "";
 export const planPace = () => { const pace = read(PLAN_PACE_KEY); return pace === "off" ? "lite" : pace ?? ""; };
-export const setPlanPace = (pace: string) => write(PLAN_PACE_KEY, pace || null);
+export const setPlanPace = (pace: string) => { if (!pace) forgetPlanFalls(); write(PLAN_PACE_KEY, pace || null); };
 /** The Stage layout found this device too slow for its effects; it follows the same choice of quality. */
 const STAGE_SLOW_KEY = "homedeck-stage-slow";
 export const stageSlow = () => read(STAGE_SLOW_KEY) === "1";
 export const setStageSlow = (slow: boolean) => write(STAGE_SLOW_KEY, slow ? "1" : null);
 /** A new choice also gives the device another chance. */
-export const setDevicePlanQuality = (quality: string) => { write(PLAN_PACE_KEY, null); write(STAGE_SLOW_KEY, null); write(PLAN_KEY, quality || null); };
+export const setDevicePlanQuality = (quality: string) => { forgetPlanFalls(); write(PLAN_PACE_KEY, null); write(STAGE_SLOW_KEY, null); write(PLAN_KEY, quality || null); };
 
 /** Child lock on this device: the lock in the header, held 3 s to lock or unlock. While locked, the cards
  * marked "Lock with the child lock" do nothing. Off by default, and nothing is locked until a card is marked. */

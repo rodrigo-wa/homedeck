@@ -15,20 +15,27 @@ const CLOUD_COUNT: Record<Sky["weather"], number> = { clear: 2, partly: 5, cloud
 export function SkyScene({ sky }: { sky: Sky }) {
   const { phase, weather } = sky;
   const clouds = CLOUD_COUNT[weather];
-  const wet = weather === "rain" || weather === "storm";
   return <div aria-hidden="true" className={`sk-scene sk--${phase} sk-w--${weather}`} style={{ "--sk-x": `${sky.x * 100}%`, "--sk-y": `${sky.y * 100}%` } as CSSProperties}>
     <i className="sk-sky" />
     {(phase !== "day") && <svg className="sk-stars" preserveAspectRatio="none" viewBox="0 0 100 100">{STARS.map((star, index) => <circle cx={star.x} cy={star.y} key={index} r={star.r / 6} style={{ animationDelay: `${star.delay}s` }} />)}</svg>}
     {phase === "night" ? <i className="sk-moon" /> : <i className="sk-sun" />}
     <div className="sk-clouds">{Array.from({ length: clouds }, (_, index) => <i className="sk-cloud" key={index} style={{ "--c-top": `${6 + ((index * 23) % 44)}%`, "--c-scale": (0.7 + ((index * 37) % 10) / 12).toFixed(2), "--c-speed": `${70 + ((index * 29) % 60)}s`, "--c-delay": `${-((index * 17) % 90)}s` } as CSSProperties} />)}</div>
-    {weather === "fog" && <><i className="sk-fog" /><i className="sk-fog sk-fog--2" /></>}
-    {wet && <div className="sk-rain">{DROPS.map((drop, index) => <i key={index} style={{ left: `${drop.x}%`, height: drop.length, animationDelay: `${drop.delay}s`, animationDuration: `${drop.speed}s` }} />)}</div>}
-    {weather === "snow" && <div className="sk-snow">{FLAKES.map((flake, index) => <i key={index} style={{ left: `${flake.x}%`, width: flake.size, height: flake.size, animationDelay: `-${flake.delay}s`, animationDuration: `${flake.speed}s` }} />)}</div>}
-    {weather === "storm" && <i className="sk-flash" />}
+    <SkyFall weather={weather} />
     <svg className="sk-hills" preserveAspectRatio="none" viewBox="0 0 1600 200">
       <path className="sk-hill sk-hill--back" d="M0 120C220 60 420 90 640 70S1050 30 1260 80 1600 60 1600 60V200H0Z" />
       <path className="sk-hill sk-hill--front" d="M0 160C260 120 520 170 800 140S1300 110 1600 150V200H0Z" />
     </svg>
     <i className="sk-shade" />
   </div>;
+}
+
+/** What falls or drifts: fog, rain, snow and the flashes of a storm. */
+export function SkyFall({ weather }: { weather: Sky["weather"] }) {
+  const wet = weather === "rain" || weather === "storm";
+  return <>
+    {weather === "fog" && <><i className="sk-fog" /><i className="sk-fog sk-fog--2" /></>}
+    {wet && <div className="sk-rain">{DROPS.map((drop, index) => <i key={index} style={{ left: `${drop.x}%`, height: drop.length, animationDelay: `${drop.delay}s`, animationDuration: `${drop.speed}s` }} />)}</div>}
+    {weather === "snow" && <div className="sk-snow">{FLAKES.map((flake, index) => <i key={index} style={{ left: `${flake.x}%`, width: flake.size, height: flake.size, animationDelay: `-${flake.delay}s`, animationDuration: `${flake.speed}s` }} />)}</div>}
+    {weather === "storm" && <i className="sk-flash" />}
+  </>;
 }

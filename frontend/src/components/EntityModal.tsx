@@ -21,6 +21,7 @@ import { MAX_NAME, useCustomize } from "../personalize";
 import { HDSegmented, HDSelect } from "./HDSelect";
 import { canJoinSecurity, isSecurityKind } from "../security";
 import { ClimateRangeSteppers, useClimateRange, useClimateTarget } from "./ClimateRange";
+import { RADIO_NAMES, RADIO_STYLES } from "../radioStyles";
 import { FAMILY_DOMAINS, FamilyDetails, FamilyOptionsRows, numberIcon } from "./FamilyCards";
 import { binarySensorText, coverMove, coverOn, friendlyDate, ALARM_ARMED, alarmCall, alarmCodeFormat, alarmModes, alarmStatus, cameraDetailsUsePlayer, cameraSnapshot, cameraStream, loadCameraPlayer, mediaArt, mediaSources, plantReadings, plantStatus, RUNNABLE, SELECTS, runEntity, selectOption, selectOptions, vacuumActions, vacuumStatus } from "../devices";
 
@@ -523,9 +524,13 @@ function PlayerOptions({ entity, hass, t }: { entity: DiscoveredEntity; hass: Ho
   const buttons = current.player_buttons ?? [];
   const nameOf = (id: string) => customize.lookup(id)?.name ?? String(hass.states[id]?.attributes.friendly_name ?? id);
   const setButtons = (next: string[]) => customize.setEntity(entity.entity_id, { player_buttons: next.length ? next : undefined });
+  const { pro } = usePlan();
   return <>
     <label className="hd-detail__confirm"><span><b>{t("playerVolumeBar")}</b><small>{t("playerVolumeBarDescription")}</small></span><input checked={Boolean(current.player_volume_bar)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { player_volume_bar: event.target.checked || undefined })} type="checkbox" /></label>
     <label className="hd-detail__confirm"><span><b>{t("playerWindow")}</b><small>{t("playerWindowDescription")}</small></span><input checked={Boolean(current.player_window)} className="st-switch" onChange={(event) => customize.setEntity(entity.entity_id, { player_window: event.target.checked || undefined })} type="checkbox" /></label>
+    {pro && <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("radioStyle")}</b><small>{t("radioStyleDescription")}</small></span>
+      <HDSelect ariaLabel={t("radioStyle")} onChange={(value) => customize.setEntity(entity.entity_id, { player_radio: RADIO_STYLES.find((style) => style === value) })} options={[{ value: "", label: t("radioOff") }, ...RADIO_STYLES.map((style) => ({ value: style, label: t(RADIO_NAMES[style]) }))]} value={current.player_radio ?? ""} />
+    </div>}
     <div className="hd-detail__confirm hd-detail__choice"><span><b>{t("playerParts")}</b><small>{t("playerPartsDescription")}</small></span>
       <div className="hd-player-parts">{PLAYER_PARTS.map(([part, label]) => <button aria-pressed={!hide.includes(part)} className="hd-pill" key={part} onClick={() => { const next = hide.includes(part) ? hide.filter((item) => item !== part) : [...hide, part]; customize.setEntity(entity.entity_id, { player_hide: next.length ? next : undefined }); }} type="button">{t(label)}</button>)}</div>
     </div>

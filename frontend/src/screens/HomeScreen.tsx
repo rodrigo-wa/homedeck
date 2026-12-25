@@ -1,5 +1,6 @@
 import { inRoom } from "../personalize";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { ContextHeader } from "../components/ContextHeader";
 import { EditableGrid, type GridItem } from "../components/EditableGrid";
 import { EntityCard } from "../components/EntityCard";
@@ -12,8 +13,8 @@ import { extraWidgets } from "../components/ExtraWidgets";
 import { HomeWidget, WIDGET_LABELS, availableWidgets } from "../components/HomeWidget";
 import { RoomCard } from "../components/RoomCard";
 import { SceneStrip } from "../components/SceneStrip";
-import { HOME_SCREEN, arrange, entityKey, getLayout, keyId, roomKey, type WidgetKey } from "../layout";
-import type { DiscoveredEntity } from "../types/discovery";
+import { isSectionKey, withSections, HOME_SCREEN, arrange, entityKey, getLayout, keyId, onlyKeys, roomKey, type WidgetKey } from "../layout";
+import type { DiscoveredEntity, Room } from "../types/discovery";
 import { entityIndex, type ScreenProps } from "./types";
 import { usePlan } from "../plan";
 
@@ -44,17 +45,19 @@ const MIN_SCALE = 0.85;
 /** When Home is only a little taller than the screen (a separator, one more row of text), everything on
  * it shrinks by up to 15% so it fits without a small scroll. Bigger homes still scroll, and phones are
  * left alone. */
-function useFitToScreen(screen: { current: HTMLElement | null }) {
+export function useFitToScreen(screen: { current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const element = screen.current;
     if (!element) return;
     let busy = false;
+    // What a layout keeps below the first view on purpose doesn't count.
+    const tall = () => element.getBoundingClientRect().height - (element.querySelector("[data-below]")?.getBoundingClientRect().height ?? 0);
     const fit = () => {
       if (busy) return;
       busy = true;
       element.style.removeProperty("--u");
       const target = window.innerHeight;
-      let height = element.getBoundingClientRect().height;
+      let height = tall();
       // A size chosen for this device (Settings → This device) is left as chosen.
       const chosenSize = getComputedStyle(element).getPropertyValue("--hd-ui").trim();
       if ((!chosenSize || chosenSize === "1") && window.innerWidth > 720 && height > target + 0.5 && height * MIN_SCALE <= target) {
@@ -63,7 +66,7 @@ function useFitToScreen(screen: { current: HTMLElement | null }) {
         for (let round = 0; round < 4 && height > target + 0.5; round++) {
           scale = Math.max(MIN_SCALE, scale * (target / height) - 0.002);
           element.style.setProperty("--u", `calc(${UNIT} * var(--hd-ui, 1) * ${scale.toFixed(4)})`);
-          height = element.getBoundingClientRect().height;
+          height = tall();
           if (scale === MIN_SCALE) break;
         }
         if (height > target + 0.5) element.style.removeProperty("--u");
@@ -79,7 +82,7 @@ function useFitToScreen(screen: { current: HTMLElement | null }) {
 }
 
 /** Rooms, widgets and shortcuts of Home in their arranged order, editable in place. */
-export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (roomId: string) => void }) {
+export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (roomId: string) => void; /** The layout's own room card. */ renderRoom?: (room: Room) => ReactNode; /** Leaves the rooms out (never in Edit mode), for a layout that shows them in its own way. */ skipRooms?: boolean; /** Of what is left, what this grid shows (never in Edit mode), for a layout that shows it in two places. */ pick?: (keys: string[]) => string[] }) {
   const { allRooms, config, data, editing, hass, language, onConfig, onLayout, onOpenRoom, t } = props;
   const [modalEntity, setModalEntity] = useState<DiscoveredEntity | null>(null);
   const [picking, setPicking] = useState(false);
@@ -89,7 +92,14 @@ export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (
   const rooms = new Map(data.rooms.map((room) => [room.id, room]));
   const homeEntities = config.visibility.visible_home_entities.filter((id) => byId.has(id));
   const keys = [...data.rooms.map((room) => roomKey(room.id)), ...availableWidgets(data, todayCardAvailable(config, hass), extraWidgets(config, hass)), ...homeEntities.map(entityKey)];
-  const { visible, hidden } = arrange(keys, layout);
+  const { visible: all, hidden } = arrange(keys, layout);
+  const apart = Boolean(props.skipRooms) && !editing;
+  const picked = apart && props.pick ? new Set(props.pick(withSections(all, layout).filter((key) => !key.startsWith("room:") && !isSectionKey(key)))) : null;
+  // Lists, folders, vehicles and appliances come from the layout itself, so they are chosen there.
+  const chosen = <T,>(part?: Record<string, T>) => part && Object.fromEntries(Object.entries(part).filter(([key]) => picked!.has(key)));
+  const source = picked ? { ...layout, lists: chosen(layout.lists), folders: chosen(layout.folders), vehicles: chosen(layout.vehicles), appliances: chosen(layout.appliances) } : layout;
+  const shown = (key: string) => !apart || (!key.startsWith("room:") && (!picked || picked.has(key)));
+  const visible = all.filter(shown);
 
   const label = (key: string): string => {
     if (key.startsWith("widget:")) return t(WIDGET_LABELS[key as WidgetKey]);
@@ -110,7 +120,7 @@ export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (
       return { key, label: entity.name, removal: "remove", node: <EntityCard entity={entity} hass={hass} language={language} onLongPress={setModalEntity} t={t} /> };
     }
     const room = rooms.get(keyId(key))!;
-    return { key, label: label(key), node: <RoomCard hass={hass} index={index} onOpen={() => onOpenRoom(room.id)} room={room} t={t} /> };
+    return { key, label: label(key), node: props.renderRoom?.(room) ?? <RoomCard hass={hass} index={index} onOpen={() => onOpenRoom(room.id)} room={room} t={t} /> };
   });
 
   return <>
@@ -121,7 +131,7 @@ export function HomeGrid(props: ScreenProps & { className: string; onOpenRoom: (
       editing={editing}
       hiddenItems={hidden.map((key) => ({ key, label: label(key) }))}
       items={items}
-      layout={layout}
+      layout={apart ? onlyKeys(source, all, shown) : layout}
       onAdd={() => setPicking(true)}
       onLayout={(next) => onLayout(HOME_SCREEN, next)}
       roomScreen={HOME_SCREEN}

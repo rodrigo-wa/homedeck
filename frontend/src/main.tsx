@@ -15,11 +15,18 @@ import { themePhoto } from "./theme-photo";
 import { themeMobile } from "./theme-mobile";
 import { themePlan3d } from "./theme-plan3d";
 import { themeStage } from "./theme-stage";
+import { themeMaquette } from "./theme-maquette";
+import { themeLite } from "./theme-lite";
+import { themeMinimal } from "./theme-minimal";
+import { themeHorizon } from "./theme-horizon";
+import { themeShowcase } from "./theme-showcase";
+import { themePrisma } from "./theme-prisma";
 import { themeRecap } from "./theme-recap";
 import { themeFamily } from "./theme-family";
 import type { HomeAssistant, HomeDeckPanelInfo } from "./types/home-assistant";
 import { hideSidebar, hideSidebarPreferred, restoreSidebar } from "./sidebar";
 import { hidePageScrollbars } from "./scrollbars";
+import { gathered } from "./lite";
 import { inDesktopApp } from "./desktop";
 
 class HomeDeckPanel extends HTMLElement {
@@ -27,13 +34,14 @@ class HomeDeckPanel extends HTMLElement {
   private _panel?: HomeDeckPanelInfo;
   private readonly root: Root;
   private showScrollbars?: () => void;
+  private readonly updates = gathered(() => this.renderPanel());
 
   constructor() {
     super();
     installFonts();
     const shadow = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeStage}${themeSky}${themeRecap}${themeFamily}`);
+    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeStage}${themePrisma}${themeMaquette}${themeShowcase}${themeHorizon}${themeMinimal}${themeSky}${themeRecap}${themeFamily}${themeLite}`);
     const mount = document.createElement("div");
     shadow.append(style, mount);
     this.root = createRoot(mount);
@@ -42,7 +50,7 @@ class HomeDeckPanel extends HTMLElement {
   set hass(value: HomeAssistant) {
     const first = !this._hass;
     this._hass = value;
-    this.renderPanel();
+    this.updates.ask();
     if (first) this.applySidebar();
   }
 
@@ -61,6 +69,7 @@ class HomeDeckPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.updates.stop();
     pauseCameras("panel-closed", true);
     window.removeEventListener("homedeck-sidebar-pref", this.applySidebar);
     this.showScrollbars?.();

@@ -11,7 +11,7 @@ import { usePlan } from "../../plan";
 import type { DiscoveredEntity, Room } from "../../types/discovery";
 import type { ScreenProps } from "../types";
 import { orderedRooms, roomItems, subsetLayout } from "./shared";
-import { arrange, compactSensors, entityKey, getLayout, pickerRooms, showItem } from "../../layout";
+import { arrange, compactSensors, entityKey, getLayout, onlyKeys, pickerRooms, showItem } from "../../layout";
 
 interface RoomDevicesProps {
   className: string;
@@ -21,17 +21,21 @@ interface RoomDevicesProps {
   render: (entity: DiscoveredEntity) => ReactNode;
   room: Room;
   sizable?: boolean;
+  /** Devices the layout draws in its own way, outside the grid (never in Edit mode). */
+  skip?: ReadonlySet<string>;
   /** Cards drawn double to fill their line. */
   stretch?: ReadonlySet<string>;
 }
 
 /** A room's devices in any layout: drag, hide and add in edit mode, saved on the room's screen. */
-export function RoomDevices({ className, only, props, render, room, sizable = false, stretch }: RoomDevicesProps) {
+export function RoomDevices({ className, only, props, render, room, sizable = false, skip, stretch }: RoomDevicesProps) {
   const { allRooms, catalogRooms, config, editing, hass, language, onLayout, t } = props;
   const [picking, setPicking] = useState(false);
   const plan = usePlan();
   const { screen, layout, own, added, byKey, visible: all, hidden } = roomItems(config, room, allRooms);
   const visible = only ? all.filter((key) => only(byKey.get(key)!)) : all;
+  const shown = skip ? visible.filter((key) => !skip.has(key)) : visible;
+  const drawn = skip ? onlyKeys(layout, visible, (key) => !skip.has(key)) : layout;
   const setAdded = (ids: string[]) => onLayout(screen, { ...layout, added: ids });
 
   return <>
@@ -45,11 +49,11 @@ export function RoomDevices({ className, only, props, render, room, sizable = fa
       className={className}
       editing={editing}
       hiddenItems={hidden.map((key) => ({ key, label: byKey.get(key)?.name ?? keyId(key) }))}
-      items={visible.map((key) => {
+      items={shown.map((key) => {
         const entity = byKey.get(key)!;
         return { key, label: entity.name, removal: own.has(entity.entity_id) ? "hide" : "remove", node: render(entity) };
       })}
-      layout={layout}
+      layout={drawn}
       onAdd={() => setPicking(true)}
       onLayout={(next) => onLayout(screen, next)}
       onRemove={(key) => setAdded(added.filter((id) => id !== keyId(key)))}

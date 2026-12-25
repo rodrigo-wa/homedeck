@@ -3,22 +3,41 @@ import { FREE_VIEW_MODES, usePlan } from "../plan";
 import type { HomeDeckViewMode } from "../types/config";
 import { HDIcon } from "./HDIcon";
 
-export const VIEW_MODES: Array<{ id: HomeDeckViewMode; name: TranslationKey; description: TranslationKey }> = [
-  { id: "grid", name: "viewGrid", description: "viewGridDescription" },
-  { id: "sidebar", name: "viewSidebar", description: "viewSidebarDescription" },
-  { id: "list", name: "viewList", description: "viewListDescription" },
-  { id: "focus", name: "viewFocus", description: "viewFocusDescription" },
-  { id: "kids", name: "viewKids", description: "viewKidsDescription" },
-  { id: "photo", name: "viewPhoto", description: "viewPhotoDescription" },
-  { id: "mobile", name: "viewMobile", description: "viewMobileDescription" },
-  { id: "plan3d", name: "viewPlan3d", description: "viewPlan3dDescription" },
-  { id: "stage", name: "viewStage", description: "viewStageDescription" },
+interface Mode { id: HomeDeckViewMode; name: TranslationKey; description: TranslationKey }
+
+/** The layouts by what they are for, so there are four short choices instead of one long list. */
+export const LAYOUT_GROUPS: Array<{ name: TranslationKey; hint: TranslationKey; modes: Mode[] }> = [
+  { name: "layoutGroupEveryday", hint: "layoutGroupEverydayHint", modes: [
+    { id: "grid", name: "viewGrid", description: "viewGridDescription" },
+    { id: "sidebar", name: "viewSidebar", description: "viewSidebarDescription" },
+    { id: "list", name: "viewList", description: "viewListDescription" },
+    { id: "focus", name: "viewFocus", description: "viewFocusDescription" },
+  ] },
+  { name: "layoutGroupLooks", hint: "layoutGroupLooksHint", modes: [
+    { id: "prisma", name: "viewPrisma", description: "viewPrismaDescription" },
+    { id: "horizon", name: "viewHorizon", description: "viewHorizonDescription" },
+    { id: "minimal", name: "viewMinimal", description: "viewMinimalDescription" },
+    { id: "photo", name: "viewPhoto", description: "viewPhotoDescription" },
+  ] },
+  { name: "layoutGroupHouse", hint: "layoutGroupHouseHint", modes: [
+    { id: "plan3d", name: "viewPlan3d", description: "viewPlan3dDescription" },
+    { id: "stage", name: "viewStage", description: "viewStageDescription" },
+    { id: "maquette", name: "viewMaquette", description: "viewMaquetteDescription" },
+    { id: "showcase", name: "viewShowcase", description: "viewShowcaseDescription" },
+  ] },
+  { name: "layoutGroupFor", hint: "layoutGroupForHint", modes: [
+    { id: "lite", name: "viewLite", description: "viewLiteDescription" },
+    { id: "mobile", name: "viewMobile", description: "viewMobileDescription" },
+    { id: "kids", name: "viewKids", description: "viewKidsDescription" },
+  ] },
 ];
+export const VIEW_MODES: Mode[] = LAYOUT_GROUPS.flatMap((group) => group.modes);
 
 /** Miniature drawing of each layout, so the choice is visual. */
 export function Thumb({ mode }: { mode: HomeDeckViewMode }) {
   return <span className={`lp-thumb lp-thumb--${mode}`} aria-hidden="true">
     {mode === "grid" && <><b className="lp-line" /><span className="lp-grid">{Array.from({ length: 6 }, (_, i) => <i className={i < 2 ? "lp-on" : ""} key={i} />)}</span><b className="lp-dock" /></>}
+    {mode === "lite" && <svg viewBox="0 0 128 80"><rect fill="#2a2733" height="64" rx="10" width="108" x="10" y="8" /><rect fill="#f4f2f7" height="4" rx="2" width="30" x="18" y="15" /><rect fill="#f4edd9" height="17" rx="3" width="28" x="18" y="25.0" /><rect fill="#f4edd9" height="17" rx="3" width="28" x="50" y="25.0" /><rect fill="#4a4658" height="17" rx="3" width="28" x="82" y="25.0" /><rect fill="#4a4658" height="17" rx="3" width="28" x="18" y="45.5" /><rect fill="#4a4658" height="17" rx="3" width="28" x="50" y="45.5" /><rect fill="#4a4658" height="17" rx="3" width="28" x="82" y="45.5" /></svg>}
     {mode === "sidebar" && <><span className="lp-side"><b /><i /><i /><i /><i /></span><span className="lp-main">{Array.from({ length: 4 }, (_, i) => <i className={i === 0 ? "lp-on" : ""} key={i} />)}</span></>}
     {mode === "list" && <><b className="lp-line" /><span className="lp-rows">{Array.from({ length: 5 }, (_, i) => <i className={i === 0 || i === 3 ? "lp-head" : ""} key={i}><em className={i === 1 ? "lp-sw lp-sw--on" : "lp-sw"} /></i>)}</span></>}
     {mode === "kids" && <><span className="lp-kids-sun" /><span className="lp-kids-cloud" /><span className="lp-kids-hill" /><span className="lp-kh"><b /><em /><em /></span><b className="lp-kt" /><span className="lp-kc"><i /><i /><i /></span><span className="lp-kg">{Array.from({ length: 10 }, (_, i) => <i key={i}><em /></i>)}</span><b className="lp-kd" /></>}
@@ -26,6 +45,11 @@ export function Thumb({ mode }: { mode: HomeDeckViewMode }) {
     {mode === "mobile" && <span className="lp-mb"><b className="lp-mb-time" /><span className="lp-mb-dots"><i className="lp-on" /><i /><i /><i /></span><span className="lp-mb-cards"><i className="lp-on" /><i /><i /><i /></span><b className="lp-mb-island" /></span>}
     {mode === "plan3d" && <svg viewBox="0 0 128 80"><rect fill="#17123a" height="64" rx="10" width="108" x="10" y="8" /><path d="M44.5 26.5 82.5 47.8 56.3 62.5 18.3 41.2z" fill="#4a4189" /><path d="M18.3 41.2 56.3 62.5 56.3 64.1 18.3 42.8z" fill="#3a3275" /><path d="M82.5 47.8 56.3 62.5 56.3 64.1 82.5 49.4z" fill="#2c2560" /><path d="M44.5 28 64 38.9 40.4 52.1 20.9 41.2z" fill="#f4b36a" /><path d="M64 38.9 79.9 47.8 56.3 61 40.4 52.1z" fill="#7a6ad0" /><path d="M44.5 19 64 29.9 64 38.9 44.5 28z" fill="#ffd9a3" /><path d="M64 29.9 79.9 38.8 79.9 47.8 64 38.9z" fill="#a99cf0" /><path d="M44.5 19 20.9 32.2 20.9 41.2 44.5 28z" fill="#e9b679" /><path d="M68.1 34.4 75.8 38.7 75.8 42.5 68.1 38.2z" fill="#cfe3ff" /><path d="M44.5 17.5 82.5 38.8 81.2 39.5 44.5 19 19.6 32.9 18.3 32.2z" fill="#f1edff" /><path d="M18.3 32.2 19.6 32.9 19.6 41.9 18.3 41.2z" fill="#8f84cf" /><path d="M82.5 38.8 81.2 39.5 81.2 48.5 82.5 47.8z" fill="#7468b8" /><path d="M43.6 28.2 54.8 34.5 46 39.4 34.8 33.2z" fill="#fff6e6" /><path d="M34.8 33.2 46 39.4 46 42 34.8 35.8z" fill="#e2bd8d" /><path d="M54.8 34.5 46 39.4 46 42 54.8 37.1z" fill="#c99d69" /><path d="M43.6 27.1 46.3 28.6 37.4 33.5 34.8 32.1z" fill="#ffffff" /><path d="M34.8 32.1 37.4 33.5 37.4 34.6 34.8 33.2z" fill="#f0d9b8" /><path d="M46.3 28.6 37.4 33.5 37.4 34.6 46.3 29.7z" fill="#dcc09a" /><path d="M64 29.9 65.3 30.6 51.7 38.2 50.4 37.5z" fill="#f1edff" /><path d="M50.4 37.5 51.7 38.2 51.7 47.2 50.4 46.5z" fill="#8f84cf" /><path d="M65.3 30.6 51.7 38.2 51.7 47.2 65.3 39.6z" fill="#7468b8" /><path d="M66.6 40.9 75.5 45.9 71 48.4 62.2 43.4z" fill="#ff9fcf" /><path d="M62.2 43.4 71 48.4 71 50.8 62.2 45.8z" fill="#c76aa8" /><path d="M75.5 45.9 71 48.4 71 50.8 75.5 48.3z" fill="#a9528f" /><path d="M58.1 47.2 64.6 50.8 59.8 53.5 53.4 49.8z" fill="#d8d0ff" /><path d="M53.4 49.8 59.8 53.5 59.8 55.1 53.4 51.4z" fill="#9a8de0" /><path d="M64.6 50.8 59.8 53.5 59.8 55.1 64.6 52.4z" fill="#8073cb" /><rect fill="#8d80dc" height="40" rx="5" width="10" x="5" y="20" /><path d="M8 27h4M8 30h4" stroke="#fff" strokeLinecap="round" strokeWidth="1.2" /><circle cx="10" cy="40" fill="#fff" r="1.5" /><circle cx="10" cy="47" fill="#fff" opacity=".55" r="1.5" /><circle cx="10" cy="54" fill="#fff" opacity=".55" r="1.5" /><rect fill="#6a5dbd" height="48" rx="6" width="30" x="92" y="16" /><rect fill="#fff" height="2.4" opacity=".9" rx="1.2" width="13" x="97" y="22" /><circle cx="107" cy="40" fill="#332b6e" r="8.5" /><path d="M101 46A8.5 8.5 0 0 1 107 31.5" fill="none" stroke="#7fb0ff" strokeLinecap="round" strokeWidth="2.4" /><path d="M107 31.5A8.5 8.5 0 0 1 113 46" fill="none" stroke="#ffb070" strokeLinecap="round" strokeWidth="2.4" /><circle cx="107" cy="40" fill="#fff" r="2" /><rect fill="#fff" height="2.4" opacity=".3" rx="1.2" width="20" x="97" y="56" /><rect fill="#fff" height="2.4" rx="1.2" width="13" x="97" y="56" /></svg>}
     {mode === "stage" && <svg viewBox="0 0 128 80"><rect fill="#17123a" height="64" rx="10" width="108" x="10" y="8" /><rect fill="#6a5fb5" height="42" rx="5" width="9" x="5" y="19" /><rect fill="#463f80" height="23" rx="5" width="57" x="19" y="18" /><rect fill="#f4edd9" height="14" rx="3.500" width="24" x="22" y="24" /><rect fill="#7d76ad" height="14" rx="3.500" width="11" x="49" y="24" /><rect fill="#7d76ad" height="14" rx="3.500" width="11" x="62" y="24" /><rect fill="#f4edd9" height="14" rx="3.500" width="11" x="22" y="46" /><rect fill="#5f5890" height="14" rx="3.500" width="11" x="35" y="46" /><rect fill="#5f5890" height="14" rx="3.500" width="24" x="49" y="46" /><rect fill="#5c52a6" height="50" rx="7" width="31" x="82" y="15" /><circle cx="97.500" cy="38" fill="none" r="9" stroke="#f4b36a" strokeWidth="3" /><path d="M97.500 29a9 9 0 0 0-9 9" fill="none" stroke="#8fb4ff" strokeWidth="3" /><rect fill="#f1edff" height="2.500" rx="1.200" width="19" x="88" y="55" /></svg>}
+    {mode === "prisma" && <svg viewBox="0 0 128 80"><rect fill="#0f0d13" height="64" rx="10" width="108" x="10" y="8" /><rect fill="#262230" height="48" rx="5" width="13" x="15" y="16" /><rect fill="#ffb45e" height="30" rx="5" width="13" x="15" y="34" /><rect fill="#262230" height="48" rx="5" width="13" x="32" y="16" /><rect fill="#ff8f45" height="46" rx="5" width="13" x="32" y="18" /><rect fill="#262230" height="48" rx="5" width="13" x="49" y="16" /><rect fill="#9b7bff" height="20" rx="5" width="13" x="49" y="44" /><rect fill="#262230" height="48" rx="5" width="13" x="66" y="16" /><rect fill="#ffd58a" height="38" rx="5" width="13" x="66" y="26" /><rect fill="#262230" height="48" rx="5" width="13" x="83" y="16" /><rect fill="#5c5666" height="12" rx="5" width="13" x="83" y="52" /><rect fill="#262230" height="48" rx="5" width="13" x="100" y="16" /><rect fill="#5fd0b6" height="27" rx="5" width="13" x="100" y="37" /></svg>}
+    {mode === "minimal" && <svg viewBox="0 0 128 80"><rect fill="#f1f0ec" height="64" rx="10" width="108" x="10" y="8" /><text fill="#141414" fontFamily="Outfit, sans-serif" fontSize="19" fontWeight="300" letterSpacing="-0.600" x="17" y="31">20:15</text><circle cx="82" cy="24" fill="#141414" r="4.500" /><circle cx="82" cy="24" fill="#f1f0ec" r="1.400" /><path d="M91 22h18M91 27h11" stroke="#141414" strokeLinecap="round" strokeWidth="1.800" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="18.0" y="38" /><path d="M18.0 52.5a6.500 6.500 0 0 1 13 0V59.500a6.500 6.500 0 0 1-13 0Z" fill="#141414" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="33.8" y="38" /><path d="M33.8 47.5a6.500 6.500 0 0 1 13 0V59.500a6.500 6.500 0 0 1-13 0Z" fill="#141414" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="49.6" y="38" /><path d="M49.6 56.5a6.500 6.500 0 0 1 13 0V59.500a6.500 6.500 0 0 1-13 0Z" fill="#141414" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="65.4" y="38" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="81.2" y="38" /><rect fill="#dedcd5" height="28" rx="6.500" width="13" x="97.0" y="38" /></svg>}
+    {mode === "horizon" && <svg viewBox="0 0 128 80"><defs><linearGradient id="hzp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#5f7a96" /><stop offset="0.55" stopColor="#ecd3b8" /></linearGradient></defs><rect fill="url(#hzp)" height="64" rx="10" width="108" x="10" y="8" /><circle cx="66" cy="16" fill="#fff3dd" r="4" /><path d="M10 38Q28 30 48 37T90 34T118 38V62a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10Z" fill="#8295ab" /><path d="M10 50Q34 43 60 51T118 47V62a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10Z" fill="#4d657f" /><path d="M10 62Q46 54 76 62T118 59V62a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10Z" fill="#2a3b53" /><rect fill="#fff" height="26" opacity="0.92" rx="5" width="34" x="18" y="24" /><rect fill="#f0b266" height="13" rx="2.500" width="7" x="42" y="34" /><rect fill="#fff" height="26" opacity="0.34" rx="5" width="24" x="56" y="24" /><rect fill="#fff" height="12" opacity="0.34" rx="4" width="26" x="84" y="24" /><rect fill="#fff" height="11" opacity="0.92" rx="4" width="26" x="84" y="39" /><rect fill="#fff" height="11" opacity="0.26" rx="4" width="62" x="18" y="54" /><rect fill="#fff" height="11" opacity="0.26" rx="4" width="26" x="84" y="54" /></svg>}
+    {mode === "showcase" && <svg viewBox="0 0 128 80"><rect fill="#17191d" height="64" rx="10" width="108" x="10" y="8" /><g opacity="0.6"><rect fill="#262c35" height="26" rx="4.500" width="18" x="18" y="24" /><polygon fill="#3d5169" points="18.0,31.9 27.0,28.2 27.0,33.4 18.0,37.1" /><polygon fill="#4b617a" points="27.0,28.2 36.0,31.9 36.0,37.1 27.0,33.4" /><polygon fill="#2c3b4d" points="27.0,33.4 36.0,37.1 27.0,40.9 18.0,37.1" /></g><g opacity="0.6"><rect fill="#262c35" height="26" rx="4.500" width="18" x="92" y="24" /><polygon fill="#3d5169" points="92.0,31.9 101.0,28.2 101.0,33.4 92.0,37.1" /><polygon fill="#4b617a" points="101.0,28.2 110.0,31.9 110.0,37.1 101.0,33.4" /><polygon fill="#2c3b4d" points="101.0,33.4 110.0,37.1 101.0,40.9 92.0,37.1" /></g><g opacity="0.8"><rect fill="#4d443b" height="34" rx="4.500" width="24" x="28" y="20" /><polygon fill="#dcb27a" points="28.0,30.5 40.0,25.4 40.0,32.2 28.0,37.3" /><polygon fill="#f3d5a2" points="40.0,25.4 52.0,30.5 52.0,37.3 40.0,32.2" /><polygon fill="#c88a4c" points="40.0,32.2 52.0,37.3 40.0,42.3 28.0,37.3" /></g><g opacity="0.8"><rect fill="#4d443b" height="34" rx="4.500" width="24" x="76" y="20" /><polygon fill="#dcb27a" points="76.0,30.5 88.0,25.4 88.0,32.2 76.0,37.3" /><polygon fill="#f3d5a2" points="88.0,25.4 100.0,30.5 100.0,37.3 88.0,32.2" /><polygon fill="#c88a4c" points="88.0,32.2 100.0,37.3 88.0,42.3 76.0,37.3" /></g><g opacity="1"><rect fill="#4d443b" height="46" rx="4.500" width="36" x="46" y="14" /><polygon fill="#dcb27a" points="46.0,28.9 64.0,21.4 64.0,30.6 46.0,38.1" /><polygon fill="#f3d5a2" points="64.0,21.4 82.0,28.9 82.0,38.1 64.0,30.6" /><polygon fill="#c88a4c" points="64.0,30.6 82.0,38.1 64.0,45.7 46.0,38.1" /></g><rect fill="#f3efe9" height="2.500" rx="1.200" width="15" x="50" y="53" /><rect fill="#2b2e34" height="5" rx="2.500" width="18" x="34" y="63.500" /><rect fill="#2b2e34" height="5" rx="2.500" width="18" x="55" y="63.500" /><rect fill="#2b2e34" height="5" rx="2.500" width="18" x="76" y="63.500" /></svg>}
+    {mode === "maquette" && <svg viewBox="0 0 128 80"><rect fill="#121418" height="64" rx="10" width="108" x="10" y="8" /><rect fill="#23272e" height="50" rx="6" width="42" x="16" y="16" /><rect fill="#23272e" height="24" rx="5" width="26" x="62" y="16" /><rect fill="#23272e" height="22" rx="5" width="26" x="62" y="44" /><rect fill="#23272e" height="14" rx="4" width="20" x="92" y="16" /><rect fill="#23272e" height="14" rx="4" width="20" x="92" y="34" /><rect fill="#23272e" height="14" rx="4" width="20" x="92" y="52" /><polygon fill="#dcb27a" points="15.5,23.0 37.1,14.0 37.1,33.8 17.3,42.8" /><polygon fill="#f3d5a2" points="37.1,14.0 58.7,23.0 56.9,42.8 37.1,33.8" /><polygon fill="#c88a4c" points="37.1,33.8 56.9,42.8 37.1,53.6 17.3,42.8" /><polygon fill="#3d5169" points="63.0,19.0 75.0,14.0 75.0,25.0 64.0,30.0" /><polygon fill="#4b617a" points="75.0,14.0 87.0,19.0 86.0,30.0 75.0,25.0" /><polygon fill="#2c3b4d" points="75.0,25.0 86.0,30.0 75.0,36.0 64.0,30.0" /><polygon fill="#dcb27a" points="63.0,47.0 75.0,42.0 75.0,53.0 64.0,58.0" /><polygon fill="#f3d5a2" points="75.0,42.0 87.0,47.0 86.0,58.0 75.0,53.0" /><polygon fill="#c88a4c" points="75.0,53.0 86.0,58.0 75.0,64.0 64.0,58.0" /><rect fill="#f3efe9" height="2.500" rx="1.200" width="17" x="21" y="58" /><rect fill="#e2a650" height="5" rx="2.500" width="9" x="45" y="57" /></svg>}
     {mode === "focus" && <><span className="lp-hero"><b /><strong /><em /></span><span className="lp-dots"><i className="lp-on" /><i /><i /></span></>}
   </span>;
 }
@@ -39,12 +63,17 @@ interface LayoutPickerProps {
 export function LayoutPicker({ onChange, t, value }: LayoutPickerProps) {
   const plan = usePlan();
   const locked = (mode: HomeDeckViewMode) => !plan.pro && !FREE_VIEW_MODES.includes(mode);
-  return <div className="lp-options" role="radiogroup" aria-label={t("viewMode")}>
-    {VIEW_MODES.map((mode) => <button aria-checked={value === mode.id} className="lp-option" key={mode.id} onClick={() => (locked(mode.id) ? plan.upsell("feature") : onChange(mode.id))} role="radio" type="button">
-      <Thumb mode={mode.id} />
-      <span className="lp-copy"><b>{t(mode.name)}</b><small>{t(mode.description)}</small></span>
-      {value === mode.id && <span className="lp-check"><HDIcon name="check" size={14} /></span>}
-      {locked(mode.id) && <span className="lp-pro"><HDIcon name="lock" size={12} />Pro</span>}
-    </button>)}
+  return <div aria-label={t("viewMode")} className="lp-groups" role="radiogroup">
+    {LAYOUT_GROUPS.map((group) => <div aria-label={t(group.name)} className="lp-group" key={group.name} role="group">
+      <div className="lp-group__head"><h3>{t(group.name)}</h3><p>{t(group.hint)}</p></div>
+      <div className="lp-options">
+        {group.modes.map((mode) => <button aria-checked={value === mode.id} className="lp-option" key={mode.id} onClick={() => (locked(mode.id) ? plan.upsell("feature") : onChange(mode.id))} role="radio" type="button">
+          <Thumb mode={mode.id} />
+          <span className="lp-copy"><b>{t(mode.name)}</b><small>{t(mode.description)}</small></span>
+          {value === mode.id && <span className="lp-check"><HDIcon name="check" size={14} /></span>}
+          {locked(mode.id) && <span className="lp-pro"><HDIcon name="lock" size={12} />Pro</span>}
+        </button>)}
+      </div>
+    </div>)}
   </div>;
 }

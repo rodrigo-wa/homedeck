@@ -17,6 +17,7 @@ import { SkyScene } from "./SkyScene";
 import { currentSky } from "../sky";
 import { HassContext } from "./HDIcon";
 import type { Occasion } from "../seasons";
+import { setLite } from "../lite";
 
 type Palette = [string, string, string, string];
 
@@ -182,6 +183,12 @@ function cardVars(cards: HomeDeckCardStyle, palette: Palette): Record<string, st
   };
 }
 
+/** Lite: solid colors in the tone of the chosen background, light ones when the text is dark. */
+function flatVars(palette: Palette, dark: boolean): Record<string, string> {
+  const base = dark ? mixColor(palette[2], "#ffffff", 0.72) : mixColor(palette[3], palette[1], 0.35);
+  return { "--lt-bg": base, "--lt-bar": mixColor(base, "#ffffff", dark ? 0.9 : 0.24), "--glass": mixColor(base, "#ffffff", dark ? 0.5 : 0.1), "--glass-strong": mixColor(base, "#ffffff", dark ? 0.7 : 0.16), "--hd-frame": "transparent", "--hd-blur": "0px" };
+}
+
 /** The text color chosen in Settings → Cards, as the panel's ink. The screensaver, always over a
  * darkened background, takes a custom color but stays white for "dark". */
 export function textVars(choice?: string): Record<string, string> {
@@ -231,26 +238,30 @@ function activityLevel(config: HomeDeckConfig, data: DiscoveryResponse, hass: Ho
 
 export function DynamicShell({ children, config, data, hass, mode = "grid", season }: { children: ReactNode; config: HomeDeckConfig; data: DiscoveryResponse; hass: HomeAssistant; mode?: string; season?: { occasion: Occasion | null; fireworks: boolean } }) {
   const viewportUnit = useStableViewport();
+  const lite = mode === "lite";
+  setLite(lite); // Before the cards are drawn: the players ask.
+  useEffect(() => { setLite(lite); return () => setLite(false); }, [lite]);
   // The shortcut bar of this device, at the bottom, lifts the dock and the Edit button above it.
   const bar = useDevicePref(keyBar);
   // Animations are chosen per device (Settings → This device); the cards' own animations stay Pro.
   const motion = useDevicePref(motionPrefs);
   const fades = useScrollFades();
   const overlays = useOverlayFit();
-  const shellRef = useCallback((element: HTMLDivElement | null) => { fades(element); overlays(element); }, [fades, overlays]);
+  const shellRef = useCallback((element: HTMLDivElement | null) => { fades(lite ? null : element); overlays(element); }, [fades, overlays, lite]);
   const textSize = useDevicePref(textScale);
   const interfaceSize = useDevicePref(uiSize);
   const { pro } = usePlan();
   // The Kids layout draws its own animated scene instead of the regular background.
   const kids = mode === "kids";
   // The 3D plan and the Stage have a look of their own, where garlands and snow don't belong; the screensaver keeps the dates.
-  const festive = mode === "plan3d" || mode === "stage" ? undefined : season;
+  const festive = mode === "plan3d" || mode === "stage" || mode === "prisma" || mode === "maquette" || mode === "showcase" || mode === "horizon" || mode === "minimal" || lite ? undefined : season;
   const kidsScene = config.kids_background ?? "sky";
   const level = activityLevel(config, data, hass);
   const highlight = /^#[0-9a-f]{6}$/i.test(config.highlight_color ?? "") ? config.highlight_color : "#ffc94d";
   // Live sky: the sky over the home now (sun and weather); its colors tint the cards' glass.
-  const sky = !kids && config.background.preset === "live_sky" ? currentSky(hass, config) : null;
-  const palette = sky?.palette ?? FIXED[config.background.preset] ?? paletteAt(ADAPTIVE[config.background.preset] ?? ADAPTIVE.adaptive_ember, level);
+  const sky = !kids && !lite && config.background.preset === "live_sky" ? currentSky(hass, config) : null;
+  // Lite keeps one color whatever the lights do: changing it would draw the whole screen again.
+  const palette = lite ? FIXED[config.background.preset] ?? (ADAPTIVE[config.background.preset] ?? ADAPTIVE.adaptive_ember)[1][1] : sky?.palette ?? FIXED[config.background.preset] ?? paletteAt(ADAPTIVE[config.background.preset] ?? ADAPTIVE.adaptive_ember, level);
   const style = {
     "--hd-font": textSize,
     "--hd-ui": UI_SCALE[interfaceSize],
@@ -265,11 +276,12 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
     "--on-deep": mixColor(highlight, "#000000", 0.12),
     "--on-ink": contrastColor(highlight) === "#ffffff" ? "#ffffff" : "#2a2110",
     ...cardVars(config.cards, palette),
+    ...(lite ? flatVars(palette, config.cards.text_color === "dark") : {}),
     ...(viewportUnit ? { "--hd-vh": viewportUnit } : {}),
   } as CSSProperties;
   return (
-    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background ? "ambient-animated" : "ambient-still"} ${motion.cards && pro ? "hd-anim" : ""} ${motion.ui ? "hd-motion" : ""} ${config.cards?.shine && pro ? "hd-shine" : ""}${textClasses(config.cards?.text_color, pro && !kids)}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
-      <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>
+    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background && !lite ? "ambient-animated" : "ambient-still"} ${motion.cards && pro && !lite ? "hd-anim" : ""} ${motion.ui && !lite ? "hd-motion" : ""} ${config.cards?.shine && pro && !lite ? "hd-shine" : ""}${textClasses(config.cards?.text_color, pro && !kids)}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
+      {!lite && <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>}
       {kids && <KidsScene scene={kidsScene} />}
       {sky && <SkyScene sky={sky} />}
       {festive && (festive.occasion?.effect || festive.fireworks) && <SeasonLayer effect={festive.occasion?.effect ?? null} fireworks={festive.fireworks} intensity={festive.occasion?.phase === "lead" ? 0.45 : 1} />}

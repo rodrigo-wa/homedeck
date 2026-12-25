@@ -1,15 +1,21 @@
 // Alternative layouts (Lateral, Lista, Foco) and the layout picker.
 export const themeLayouts = String.raw`
 /* ---------- Layout picker ---------- */
-:is(.app-shell, .onboarding-screen) .lp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; }
-.onboarding-screen .onboarding-layout .lp-options { margin-top: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+:is(.app-shell, .onboarding-screen) .lp-groups { display: flex; flex-direction: column; gap: 26px; margin-top: 8px; }
+.onboarding-screen .onboarding-layout .lp-groups { margin-top: 28px; }
+:is(.app-shell, .onboarding-screen) .lp-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 10px; text-align: left; }
+:is(.app-shell, .onboarding-screen) .lp-group__head h3 { margin: 0; font: 600 16px/1.3 var(--f-body); color: var(--ink); }
+:is(.app-shell, .onboarding-screen) .lp-group__head p { margin: 0; font: 500 13px/1.35 var(--f-body); color: var(--ink-2); }
+:is(.app-shell, .onboarding-screen) .lp-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1000px) { :is(.app-shell, .onboarding-screen) .lp-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 :is(.app-shell, .onboarding-screen) .lp-option {
-  position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 40px 10px 10px; border-radius: calc(18px*var(--hd-r,1)); text-align: left; cursor: pointer;
-  border: 1.5px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: var(--ink); transition: border-color .2s, background .2s, transform .15s;
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; padding: 10px 10px 13px; border-radius: calc(18px*var(--hd-r,1)); text-align: left; cursor: pointer;
+  border: 0; background: rgba(255,255,255,.06); color: var(--ink); transition: border-color .2s, background .2s, transform .15s;
 }
 :is(.app-shell, .onboarding-screen) .lp-option:hover { background: rgba(255,255,255,.1); }
-:is(.app-shell, .onboarding-screen) .lp-option[aria-checked="true"] { border-color: var(--on); background: color-mix(in srgb, var(--on) 12%, transparent); }
-:is(.app-shell, .onboarding-screen) .lp-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+:is(.app-shell, .onboarding-screen) .lp-option[aria-checked="true"] { background: color-mix(in srgb, var(--on) 26%, transparent); }
+:is(.app-shell, .onboarding-screen) .lp-option > .lp-thumb { align-self: center; }
+:is(.app-shell, .onboarding-screen) .lp-copy { flex: 1; min-width: 0; padding: 0 3px; display: flex; flex-direction: column; gap: 3px; }
 :is(.app-shell, .onboarding-screen) .lp-copy b { font: 600 15px/1.2 var(--f-body); }
 :is(.app-shell, .onboarding-screen) .lp-copy small { color: var(--ink-2); font: 500 12.5px/1.35 var(--f-body); }
 :is(.app-shell, .onboarding-screen) .lp-pro { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: var(--hd-pill,99px); font-size: 11px; font-weight: 700; letter-spacing: .04em; background: rgba(0,0,0,.45); color: var(--on); backdrop-filter: blur(8px); }

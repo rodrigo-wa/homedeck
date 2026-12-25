@@ -24,6 +24,7 @@ import { buildHouse, spotAt, spread } from "../../plan3d/house";
 import { HouseLine, HousePane } from "../../plan3d/HousePane";
 import { dress, hangs, hangsAs, roomsBy, type PlanCover } from "../../plan3d/covers";
 import { LitePlan } from "../../plan3d/lite";
+import { MANY_FALLS, planFalls, planUp } from "../../planFalls";
 import { ClimatePane, CoverPane, coverOpen, LightPane, MediaPane, useSend } from "../../plan3d/Panes";
 import type { Drop, PlanScene } from "../../plan3d/scene";
 import { betweenTints, planTint, type PlanTint } from "../../plan3d/tint";
@@ -70,6 +71,7 @@ const ROOM_KEY = "homedeck-plan3d-room";
 /** Written while the house opens: still there next time, the device froze or somebody gave up waiting. */
 const TRY_KEY = "homedeck-plan3d-try";
 const INVITE_KEY = "homedeck-plan3d-invite";
+const CLOSED_KEY = "homedeck-plan3d-notes-closed";
 const remember = (key: string, value: string | null) => { try { if (value == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* lasts this visit */ } };
 const recall = (key: string) => { try { return window.localStorage.getItem(key); } catch { return null; } };
 
@@ -227,6 +229,13 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const light = failed === "lite" || quality === "lite" || (quality !== "full" && pace === "lite");
   const [busy, setBusy] = useState(false);
   const [slowNote, setSlowNote] = useState<"switched" | "struggling" | null>(null);
+  // A note closed in Full stays closed on this device, and the plan goes on as it is. (In Automatic the change to Light is told once anyway.)
+  const closedNotes = useRef(recall(CLOSED_KEY) ?? "");
+  const tellSlow = (note: "switched" | "struggling") => { if (!closedNotes.current.includes(note)) setSlowNote((now) => now ?? note); };
+  const closeSlow = () => {
+    if (slowNote && quality === "full") { closedNotes.current = `${closedNotes.current} ${slowNote}`.trim(); remember(CLOSED_KEY, closedNotes.current); }
+    setSlowNote(null);
+  };
   const hold = useHold();
 
   /* ---------- the house ---------- */
@@ -441,15 +450,20 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     let made: PlanScene | LitePlan | null = null;
     // Closing the page is fine; only a page that died leaves its mark.
     const tries = Number(recall(TRY_KEY)) || 0;
-    const calm = () => remember(TRY_KEY, null);
+    const calm = () => { remember(TRY_KEY, null); planUp(false); };
     if (!building) {
-      if (quality === "auto" && !light && tries > 0) { calm(); setPlanPace("lite"); setSlowNote("switched"); return; }
+      const falls = planFalls(tries > 0);
+      if (quality === "auto" && !light && (tries > 0 || falls >= MANY_FALLS)) { calm(); setPlanPace("lite"); setSlowNote("switched"); return; }
+      // Full was asked for and stays the choice, but a page that keeps dying can't be used: light on this visit.
+      if (quality === "full" && !light && falls >= MANY_FALLS) { calm(); setFailed("lite"); tellSlow("switched"); return; }
       remember(TRY_KEY, String(tries + 1));
     }
-    const away = () => { if (document.hidden) calm(); };
+    // Once it opened well, the mark moves to this tab: the 3D can still run out of memory later on.
+    let opened = false;
+    const away = () => { if (document.hidden) calm(); else if (opened) planUp(true); };
     window.addEventListener("pagehide", calm);
     document.addEventListener("visibilitychange", away);
-    const over = building || pictures ? undefined : window.setTimeout(calm, 12000);
+    const over = building || pictures ? undefined : window.setTimeout(() => { calm(); opened = true; if (!document.hidden) planUp(true); }, 12000);
     const leave = () => { gone = true; window.clearTimeout(over); window.removeEventListener("pagehide", calm); document.removeEventListener("visibilitychange", away); if (!building) calm(); setReady(0); setBusy(false); made?.dispose(); scene.current = null; };
     if (pictures) {
       if (tries > 2 || !canvas.current) { calm(); setPlanPace("none"); return leave; }
@@ -466,8 +480,8 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       if (gone || !canvas.current) return;
       made = new PlanScene(canvas.current, {
         bare: embed, still, quality: quality === "full" ? 0 : light ? 2 : clamp(Number(planPace()) || 0, 0, 2), tint: tintRef.current.hex, onFrame: placePins, onTap: (spot, cover) => tapped.current(spot, cover),
-        onQuality: (now) => setPlanPace(String(now)), onGiveUp: () => { if (light) { setFailed("none"); return; } if (quality === "full") setFailed("lite"); else setPlanPace("lite"); setSlowNote("switched"); },
-        onStruggle: light || quality === "full" ? () => { if (!light) setSlowNote((now) => now ?? "struggling"); } : undefined,
+        onQuality: (now) => setPlanPace(String(now)), onGiveUp: () => { if (light) { setFailed("none"); return; } if (quality === "full") { setFailed("lite"); setSlowNote(null); tellSlow("switched"); } else { setPlanPace("lite"); setSlowNote("switched"); } },
+        onStruggle: light || quality === "full" ? () => { if (!light) tellSlow("struggling"); } : undefined,
         onPick: (id) => hands.current.pick(id), onDrop: (id: string, at: Drop) => hands.current.drop(id, at),
       });
       scene.current = made;
@@ -666,7 +680,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       {inviting && !slowNote && <section className="p3-invite"><div><b>{h("invite")}</b><p>{h("inviteText")}</p></div><button className="p3-invite__go" onClick={props.onToggleEdit} type="button">{h("inviteGo")}</button><button aria-label={t("close")} className="p3-invite__close" onClick={() => { remember(INVITE_KEY, "off"); setInvite(false); }} type="button"><Icon name="close" size={18} /></button></section>}
       {slowNote && !editing && !flat && <section className="p3-invite p3-invite--slow" role="status"><div><p>{q(slowNote)}</p></div>
         {slowNote === "struggling" ? <button className="p3-invite__go" onClick={() => { setSlowNote(null); setDevicePlanQuality("lite"); }} type="button">{q("useLite")}</button> : <button className="p3-invite__go" onClick={() => { setSlowNote(null); props.onSettings(); }} type="button">{q("options")}</button>}
-        <button aria-label={t("close")} className="p3-invite__close" onClick={() => setSlowNote(null)} type="button"><Icon name="close" size={18} /></button></section>}
+        <button aria-label={t("close")} className="p3-invite__close" onClick={closeSlow} type="button"><Icon name="close" size={18} /></button></section>}
       {guide && building && !editor.chosen && <section className="p3-invite p3-invite--step"><b>2</b><div><p>{h("guideHouse")}</p></div><button aria-label={t("close")} className="p3-invite__close" onClick={() => setGuide(false)} type="button"><Icon name="close" size={18} /></button></section>}
   </>;
   const panelHead = (

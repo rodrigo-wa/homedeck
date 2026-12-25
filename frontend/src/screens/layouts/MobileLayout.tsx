@@ -91,7 +91,7 @@ function activeNow(hass: HomeAssistant, rooms: Room[], left: string[]): Discover
   return found.sort((a, b) => a.rank - b.rank).slice(0, 16).map((item) => item.entity);
 }
 
-function greeting(hour: number, t: ScreenProps["t"]): string {
+export function greeting(hour: number, t: ScreenProps["t"]): string {
   if (hour >= 5 && hour < 12) return t("mbMorning");
   if (hour >= 12 && hour < 18) return t("mbAfternoon");
   return t("mbEvening");

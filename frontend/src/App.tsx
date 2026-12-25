@@ -9,6 +9,7 @@ import { activateLicense, claimCheckout, getLicense, type LicenseStatus } from "
 import { HDIcon } from "./components/HDIcon";
 import { KeyBar } from "./components/KeyBar";
 import { FloorPlan, planTitle } from "./components/FloorPlan";
+import { liteConfig } from "./lite";
 import { DynamicShell } from "./components/DynamicShell";
 import { pageIcon, NavigationDock, orderTabs, type HomeDeckPage } from "./components/NavigationDock";
 import { ProSheet } from "./components/ProSheet";
@@ -19,6 +20,11 @@ import { PhotoLayout } from "./screens/layouts/PhotoLayout";
 import { MobileLayout } from "./screens/layouts/MobileLayout";
 import { HousePlan, Plan3DLayout } from "./screens/layouts/Plan3DLayout";
 import { StageLayout } from "./screens/layouts/StageLayout";
+import { MaquetteLayout } from "./screens/layouts/MaquetteLayout";
+import { HorizonLayout } from "./screens/layouts/HorizonLayout";
+import { MinimalLayout } from "./screens/layouts/MinimalLayout";
+import { ShowcaseLayout } from "./screens/layouts/ShowcaseLayout";
+import { PrismaLayout } from "./screens/layouts/PrismaLayout";
 import { Screensaver } from "./components/Screensaver";
 import { pauseCameras } from "./cameraPause";
 import { DoorbellPopup, useDoorbell } from "./components/Doorbell";
@@ -42,10 +48,11 @@ import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { PlanGateScreen } from "./screens/PlanGateScreen";
 import { RoomScreen } from "./screens/RoomScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { recapText } from "./recap-i18n";
 import { Recap, RecapButton } from "./components/Recap";
 import { ADDED_ONLY_DOMAINS } from "./components/FamilyCards";
 import type { ScreenProps } from "./screens/types";
-import type { HomeDeckEntityOptions, HomeDeckConfig, ScreenLayout } from "./types/config";
+import type { HomeDeckEntityOptions, HomeDeckConfig, HomeDeckRoomOptions, ScreenLayout } from "./types/config";
 import type { DiscoveryResponse } from "./types/discovery";
 import type { HomeAssistant } from "./types/home-assistant";
 
@@ -206,7 +213,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   const devKids = useDevicePref(deviceKidsScene);
   // Every clock and time follows the chosen format (or the Home Assistant profile's).
   setClockFormat(config?.preferences?.clock, hass.locale?.time_format);
-  const view = useMemo(() => (config ? effectiveConfig(onThisDevice(config, devView, devBackground, devKids), pro) : null), [config, pro, devView, devBackground, devKids]);
+  const view = useMemo(() => (config ? liteConfig(effectiveConfig(onThisDevice(config, devView, devBackground, devKids), pro)) : null), [config, pro, devView, devBackground, devKids]);
 
   const plan = useMemo<PlanState>(() => ({
     pro,
@@ -238,7 +245,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
         ...(own.pill_style ? { pill_style: own.pill_style } : {}), ...(own.pill_text ? { pill_text: own.pill_text } : {}), ...(own.player_window ? { player_window: true } : {}), ...(own.player_hide?.length ? { player_hide: own.player_hide } : {}), ...(own.player_buttons?.length ? { player_buttons: own.player_buttons } : {}) } as DiscoveredEntity;
     },
     rename: (entityId: string, name: string, original: string) => void updateConfig((current) => withNickname(current, entityId, name, original)),
-    setRoom: (roomId: string, change: { icon?: string; temperature?: string }) => void updateConfig((current) => withRoomOptions(current, roomId, change)),
+    setRoom: (roomId: string, change: HomeDeckRoomOptions) => void updateConfig((current) => withRoomOptions(current, roomId, change)),
     setEntity: (entityId: string, change: HomeDeckEntityOptions) => void updateConfig((current) => withEntityOptions(current, entityId, change)),
     rooms: () => data?.rooms ?? [],
     restricted: (itemKey: string) => Boolean(hass.user && hiddenFor?.[itemKey]?.includes(hass.user.id)),
@@ -366,6 +373,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     return () => window.removeEventListener("homedeck-navigate", go);
   }, []);
   const navigate = useCallback((page: HomeDeckPage) => {
+    if (page === "recap") { setRecapOpen(true); return; }
     if (page === "rooms") {
       setSelectedRoomId((current) => current ?? visibleData?.rooms[0]?.id ?? null);
     } else {
@@ -420,7 +428,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     const shellConfig = effectiveConfig(onThisDevice(draft ?? config, "", devBackground, devKids), pro);
     const previewRooms = panelRoomIds(draft ?? config, data.rooms, pro).map((id) => data.rooms.find((room) => room.id === id)).filter((room): room is DiscoveryResponse["rooms"][number] => Boolean(room));
     return withPlan(
-      <DynamicShell config={shellConfig} data={draft ? { ...data, rooms: restrictRooms(previewRooms, allowed) } : visibleData} hass={hass}>
+      <DynamicShell config={shellConfig} data={draft ? { ...data, rooms: restrictRooms(previewRooms, allowed) } : visibleData} hass={hass} mode={(devView || shellConfig.view_mode) === "lite" ? "lite" : undefined}>
         <SettingsScreen
           config={config}
           hass={hass}
@@ -470,7 +478,11 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     ...(view.navigation.cameras && hasCameras ? [{ id: "cameras", label: t("camerasTitle"), icon: "camera" as const }] : []),
     ...(view.navigation.plan ? [{ id: "plan", label: planTitle(view, t), icon: "plan" as const }] : []),
     ...view.pages.map((page) => ({ id: page.id, label: page.title, icon: pageIcon(page) as NavLink["icon"] })),
+    // The 3D plan, the Stage and Prisma have it in their own menu (onRecap).
+    ...(view.navigation.recap && mode !== "plan3d" && mode !== "stage" && mode !== "prisma" ? [{ id: "recap", label: recapText(language)("brand"), icon: "recap" as const }] : []),
   ], view.navigation.order);
+  // The Recap opens over the page the panel is on.
+  const goTo = (target: string, roomId?: string | null) => { if (target === "recap") { setRecapOpen(true); return; } setSelectedRoomId(roomId ?? null); setActivePage(target); };
   const openRoom = (roomId: string | null) => { setSelectedRoomId(roomId); setActivePage(roomId ? "rooms" : "home"); };
 
   // The floor plan (Pro) is its own screen in every layout; the Sidebar layout shows it beside its menu.
@@ -479,10 +491,15 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   const house3d = view.navigation.plan_view === "3d";
   const planPage = (embedded: boolean) => (house3d ? <HousePlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} /> : <FloorPlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} />);
   let screen;
-  if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
-  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen && !house3d ? planPage(true) : undefined} roomId={selectedRoomId} />;
-  else if (mode === "stage") screen = <StageLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} onRecap={view.home.recap_button !== false ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
-  else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { setSelectedRoomId(roomId ?? null); setActivePage(target); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen && !house3d ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "stage") screen = <StageLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "prisma") screen = <PrismaLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "maquette") screen = <MaquetteLayout {...screenProps} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} room={selectedRoom} />;
+  else if (mode === "showcase") screen = <ShowcaseLayout {...screenProps} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} room={selectedRoom} />;
+  else if (mode === "horizon") screen = <HorizonLayout {...screenProps} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} room={selectedRoom} />;
+  else if (mode === "minimal") screen = <MinimalLayout {...screenProps} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} room={selectedRoom} />;
+  else if (mode === "photo") screen = <PhotoLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
   else if (mode === "sidebar") screen = <SidebarLayout {...screenProps} custom={planOpen ? planPage(true) : undefined} customId={planOpen ? "plan" : undefined} links={links} onNavigate={navigate} onSelectRoom={openRoom} page={pageRef} roomId={selectedRoom?.id ?? null} />;
   else if (planOpen) screen = planPage(false);
   else if (mode === "list") screen = <ListLayout {...screenProps} onSelectRoom={(roomId) => openRoom(roomId)} page={pageRef} roomId={selectedRoom?.id ?? null} />;
@@ -495,15 +512,15 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // A new page fades in (transitions on): the key changes with the page, not with the room inside it, which
   // animates its own content; the Sidebar layout animates its right side itself.
-  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" || mode === "plan3d" || mode === "stage" ? mode : selectedRoom ? "rooms" : activePage;
+  const pageKey = mode === "sidebar" || mode === "photo" || mode === "mobile" || mode === "plan3d" || mode === "stage" || mode === "prisma" || mode === "maquette" || mode === "showcase" || mode === "horizon" || mode === "minimal" ? mode : selectedRoom ? "rooms" : activePage;
   return withPlan(
     <DynamicShell config={view} data={visibleData} hass={hass} mode={mode} season={season}>
       <Fragment key={pageKey}>{screen}</Fragment>
-      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && mode !== "plan3d" && mode !== "stage" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
+      {mode !== "sidebar" && mode !== "photo" && mode !== "mobile" && mode !== "plan3d" && mode !== "stage" && mode !== "prisma" && <NavigationDock active={active} config={view} editing={editing} hasMedia={hasMedia} hasScenes={hasScenes} hasSecurity={hasSecurity} hasCameras={hasCameras} language={language} onNavigate={navigate} onOrder={(order) => void updateConfig((current) => ({ ...current, navigation: { ...current.navigation, order } }))} t={t} />}
       {!locked && <button aria-label={editing ? t("doneEditing") : t("editScreen")} aria-pressed={editing} className={editing ? "edit-fab edit-fab--on" : "edit-fab"} onClick={() => setEditing((current) => !current)} type="button">
         <HDIcon name={editing ? "check" : "pencil"} size={20} />
       </button>}
-      {view.home.recap_button !== false && !editing && <RecapButton language={language} onOpen={() => setRecapOpen(true)} />}
+      {view.home.recap_button === true && !editing && <RecapButton language={language} onOpen={() => setRecapOpen(true)} />}
       {recapOpen && <Recap config={view} hass={hass} language={language} onChoices={(recap) => void updateConfig((current) => ({ ...current, recap: { ...current.recap, ...recap } }))} onClose={() => setRecapOpen(false)} rooms={visibleData.rooms} />}
       <KeyBar active hass={hass} label={t("keyBar")} />
       <span hidden ref={probe} />

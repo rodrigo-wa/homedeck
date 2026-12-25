@@ -625,6 +625,8 @@ export const themeExtras = String.raw`
 .app-shell .room-card:has(.hd-links) .room-card__footer { max-width: calc(50% - var(--u)*3.6); }
 /* Short cards (phones, sidebar layout) grow just enough for two devices below the power button. */
 .app-shell .room-card:has(.hd-links) { min-height: max(calc(var(--u)*11.4 + 48px), 100%); }
+/* The same on its place in the grid: a height with a percentage doesn't make the row grow, and the card ran into the next one. */
+.app-shell .hd-item:has(> .room-card .hd-links) { min-height: calc(var(--u)*11.4 + 48px); }
 /* Inside a room card the devices are a little more compact, so two of them fit under the power button in a normal row. */
 .app-shell .room-card__links { bottom: calc(var(--u)*1.4); }
 .app-shell .room-card__links .hd-links { gap: calc(var(--u)*.4); }
@@ -1568,6 +1570,10 @@ export const themeExtras = String.raw`
 /* Four choices don't fit beside the text: the row puts them on their own line below it. */
 .app-shell .st-row:has(> .st-textcolor) { flex-wrap: wrap; }
 .app-shell .st-row:has(> .st-textcolor) > span:first-child { flex: 1 1 100%; }
+/* Choices side by side go below a text they would squeeze, on phones and narrow windows. */
+.app-shell .st-row:has(> .hdx-segmented):has(> span > small) { flex-wrap: wrap; row-gap: calc(var(--u)*1.2); }
+.app-shell .st-row:has(> .hdx-segmented) > span:first-child:has(> small) { flex: 1 1 200px; }
+.app-shell .st-row > .hdx-segmented { max-width: 100%; overflow-x: auto; }
 .app-shell .st-textcolor { display: inline-flex; align-items: center; gap: calc(var(--u)*1); flex-wrap: wrap; max-width: 100%; }
 .app-shell .st-textcolor .hdx-segmented { max-width: 100%; overflow-x: auto; }
 .app-shell .st-textcolor__pick { width: calc(var(--u)*4.4); height: calc(var(--u)*4.4); padding: 0; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }

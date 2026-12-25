@@ -321,7 +321,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           </section>
           <section className="st-panel">
             <h2>{recapText(language)("brand")}</h2>
-            <Row description={recapText(language)("buttonSettingDescription")} label={recapText(language)("buttonSetting")}><Switch checked={draft.home.recap_button !== false} label={recapText(language)("buttonSetting")} onChange={(recap_button) => update({ home: { ...draft.home, recap_button } })} /></Row>
+            <Row description={recapText(language)("buttonSettingDescription")} label={recapText(language)("buttonSetting")}><Switch checked={draft.home.recap_button === true} label={recapText(language)("buttonSetting")} onChange={(recap_button) => update({ home: { ...draft.home, recap_button } })} /></Row>
             <Row description={recapText(language)("keepSettingDescription")} label={recapText(language)("keepSetting")}>{plan.pro ? <Switch checked={draft.recap?.keep !== false} label={recapText(language)("keepSetting")} onChange={(keep) => update({ recap: { include: draft.recap?.include ?? [], exclude: draft.recap?.exclude ?? [], hidden: draft.recap?.hidden ?? [], keep } })} /> : <button className="hd-pill" onClick={() => plan.upsell("feature")} type="button"><HDIcon name="lock" size={14} />Pro</button>}</Row>
           </section>
           <NoticesPanel hass={hass} home={draft.home} language={language} onChange={(patch) => update({ home: { ...draft.home, ...patch } })} t={t} />
@@ -402,6 +402,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
               {draft.navigation.plan_view === "3d" && <div className="st-quality st-quality--sub"><p>{planViewText(language)("hint")}</p>
                 {draft.view_mode !== "plan3d" && draft.view_mode !== "stage" && <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />}
               </div>}</div>}
+            <Row description={recapText(language)("navSettingDescription")} label={recapText(language)("brand")}><Switch checked={Boolean(draft.navigation.recap)} label={recapText(language)("brand")} onChange={(recap) => update({ navigation: { ...draft.navigation, recap } })} /></Row>
           </section>
           <section className="st-panel">
             <h2>{t("panelStart")}</h2><p>{t("panelStartDescription")}</p>

@@ -9,6 +9,8 @@ import type { HomeAssistant } from "../types/home-assistant";
 import { useCustomize } from "../personalize";
 import { EntityIcon, HDIcon } from "./HDIcon";
 import { VolumeBar } from "./SpotifyCard";
+import { liteOn } from "../lite";
+import { LazyRadioPlayer } from "./RadioLazy";
 
 interface SpotifyPlayerProps {
   entity: DiscoveredEntity;
@@ -48,6 +50,7 @@ export function SpotifyPlayer({ entity: given, hass, onClose, t }: SpotifyPlayer
   const showPlay = off ? power : canPlay && !(idle && entity.device_class === "tv");
   const hint = off && !power ? t("cantTurnOn") : off ? t("tapToTurnOn") : spotify && !canPlay ? t("chooseWhereToPlay") : t("tapPlayToResume");
   const canSeek = mediaCan(state, MEDIA.SEEK);
+  // A player drawn as a radio opens as the radio; "Normal player" shows this one until it closes.
   usePlaybackClock(playing && seek == null);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export function SpotifyPlayer({ entity: given, hass, onClose, t }: SpotifyPlayer
     return () => window.removeEventListener("keydown", close);
   }, [onClose]);
 
+  if (entity.player_radio && !liteOn()) return <LazyRadioPlayer entity={entity} hass={hass} onClose={onClose} style={entity.player_radio} t={t} />;
   const call = (service: string, data: Record<string, unknown> = {}) => void hass.callService("media_player", service, { entity_id: entity.entity_id, ...data });
   const playPause = () => { if (off && power) call("turn_on"); else if (spotify) spotifyPlayPause(hass, entity.entity_id, state); else call(idle ? "media_play" : "media_play_pause"); };
   const step = (up: boolean) => volume != null ? call("volume_set", { volume_level: Math.max(0, Math.min(100, volume + (up ? 5 : -5))) / 100 }) : call(up ? "volume_up" : "volume_down");

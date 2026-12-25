@@ -42,7 +42,7 @@ _ALLOWED_BACKGROUNDS = {
     "fixed_lime",
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
-_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d", "stage"}
+_ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d", "stage", "prisma", "maquette", "showcase", "horizon", "minimal", "lite"}
 _ALLOWED_PLAN_QUALITIES = {"auto", "full", "lite"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
@@ -136,6 +136,9 @@ def _normalize_rooms(value: Any) -> dict[str, dict[str, str]]:
         humidity = options.get("humidity")
         if isinstance(humidity, str) and humidity.startswith("sensor.") and len(humidity) <= _MAX_KEY_LENGTH:
             clean["humidity"] = humidity
+        model = options.get("model")
+        if isinstance(model, str) and model.isalpha() and len(model) <= 20:
+            clean["model"] = model
         if clean:
             rooms[room_id] = clean
     return rooms
@@ -567,6 +570,9 @@ def _normalize_entity_options(value: Any) -> dict[str, dict[str, Any]]:
         buttons = [item for item in _unique_strings(options.get("player_buttons")) if _BADGE_ENTITY.match(item)][:24]
         if buttons:
             clean["player_buttons"] = buttons
+        # Media players: the card and the full-screen player drawn as a radio, in one of these styles.
+        if options.get("player_radio") in ("console", "bakelite", "hifi", "boombox", "modern"):
+            clean["player_radio"] = options["player_radio"]
         # Sensors in a room's top strip: how they look and the text in place of the name.
         if options.get("pill_style") in ("icon", "text"):
             clean["pill_style"] = options["pill_style"]
@@ -922,7 +928,7 @@ def normalize_config(value: Any) -> HomeDeckConfig:
 
     navigation = value.get("navigation")
     if isinstance(navigation, dict):
-        for key in ("rooms", "scenes", "media", "security", "cameras", "plan"):
+        for key in ("rooms", "scenes", "media", "security", "cameras", "plan", "recap"):
             if isinstance(navigation.get(key), bool):
                 config["navigation"][key] = navigation[key]
         if "order" in navigation:

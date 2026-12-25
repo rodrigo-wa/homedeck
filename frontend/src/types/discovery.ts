@@ -25,6 +25,7 @@ export interface DiscoveredEntity {
   pill_text?: string;
   player_hide?: string[];
   player_buttons?: string[];
+  player_radio?: import("./config").RadioStyle;
   /** The card's highlight takes the color of the light while it is on. */
   light_accent?: boolean;
   /** The card only shows while these rules are met. */

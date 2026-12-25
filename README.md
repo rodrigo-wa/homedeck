@@ -1,7 +1,7 @@
 # HomeDeck
 
 <p align="center"><a href="https://homedeck.pro/wiki/plan3d/"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-live.webp" alt="The 3D plan: a furnished house turning, its lights coming on room by room and changing color" width="800"></a><br>
-<b>New: the Stage layout and the 3D plan.</b> Your cards on the 3D plan's stage, and your home in 3D lit by your real lights. <a href="#stage-your-cards-on-the-3d-plans-stage-new">See the Stage</a> · <a href="https://homedeck.pro/video/homedeck-3d-plan.mp4">Watch the 3D video</a> · <a href="https://homedeck.pro/wiki/plan3d/">How it works</a></p>
+<b>New: six layouts.</b> Rooms as 3D models, bands of light, glass over a living landscape, and a free one for slow tablets. <a href="#six-new-layouts">See them</a> · <a href="https://homedeck.pro/video/homedeck-3d-plan.mp4">Watch the 3D plan video</a> · <a href="https://homedeck.pro/wiki/layouts/">All the layouts</a></p>
 
 <p align="center"><b>A beautiful, local dashboard for Home Assistant that builds itself.</b><br>
 No YAML, no cards to configure: add a light to an area and it shows up in the right room.</p>
@@ -25,7 +25,34 @@ someone suggests them.
 
 ## A look inside
 
-### Stage: your cards on the 3D plan's stage (new)
+### Six new layouts
+
+**Maquette:** every room is a small 3D model that lights up with your real lamps, in their brightness
+and color. Tap one and it grows to fill the screen, where you turn it with a finger.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/maquette.jpg" alt="Maquette layout: each room as a small 3D model, with the living room, kitchen and office lit"></p>
+
+| Showcase | Prisma |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/showcase.jpg" alt="Showcase layout: a carousel of 3D rooms with the living room in front"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/prisma.jpg" alt="Prisma layout: each room as a tall band of light"> |
+| A carousel of 3D rooms: swipe, light them there, tap to step in | Each room is a band of light: drag to dim, tap to open |
+| **Horizon** | **Minimalist** |
+| <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/horizon.jpg" alt="Horizon layout: glass cards over a landscape of hills"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/minimal.jpg" alt="Minimalist layout: a large clock and rooms as capsules that fill with light"> |
+| Glass over a landscape that follows the sun and the weather outside | Paper, ink and a large clock; rooms are capsules that fill with light |
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/lite.jpg" alt="Lite layout: the Grid in solid colors, without effects" width="70%"></p>
+
+**Lite** is the Grid for slow tablets: solid colors, with no glass, 3D, effects or animations. It's **free**;
+the other five are Pro. [Guide](https://homedeck.pro/wiki/layouts/)
+
+### A radio for your music
+
+Turn a media player into a radio, on its card and in full screen: 1948, 50s, Hi-Fi 70s, Boombox 80s
+or Modern. The stations are the player's own sources. Optional, and part of Pro.
+
+<p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/radio-styles.jpg" alt="The five radio styles: 1948, 50s, Hi-Fi 70s, Boombox 80s and Modern" width="80%"></p>
+
+### Stage: your cards on the 3D plan's stage
 
 The look and motion of the 3D plan, with no floor plan to draw: your cards, room by room, the menu
 on the left and the glass panel on the right. Tap a card and it switches while the panel follows
@@ -64,7 +91,8 @@ The 3D plan is a Pro layout. Its 3D part is downloaded only by those who use it.
 
 ### Recap: your home's year
 
-A glowing button opens the story of your home's year in animated slides: hours of light and the
+The story of your home's year in animated slides, opened from the menu or from a floating button
+(turn on the one you prefer in Settings): hours of light and the
 most used light, the busiest hour, energy against last year and what the sun made, the hottest and
 coldest day, automation runs, doors, music and who left home the most. Then it becomes a dashboard
 to follow the whole year: an activity map by weekday and hour, events per day, energy month by
@@ -84,7 +112,7 @@ the moon and stars, clouds, rain, snow, fog and storms.
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky.jpg" alt="Live sky at dusk with pink clouds over the room cards"> | <img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/sky-day.jpg" alt="Live sky on a sunny day with the sun over the cards"> |
 
-### Nine layouts, one home
+### More layouts, one home
 
 | Grid | Sidebar |
 |:---:|:---:|
@@ -194,7 +222,8 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 
 ## What you get
 
-- **Nine layouts:** Grid, Sidebar, List, Focus, Kids, Photo, Mobile, 3D plan and Stage. Every screen, including
+- **Fifteen layouts, in four groups:** Everyday (Grid, Sidebar, List, Focus), Atmosphere (Prisma, Horizon,
+  Minimalist, Photo), 3D home (3D plan, Stage, Maquette, Showcase) and Made for (Lite, Mobile, Kids). Every screen, including
   Media, Security, Scenes and your own pages, follows the one you pick, and each tablet or phone can
   have its own.
 - **Recap:** the story of your home's year in animated slides, and a dashboard of its history with
@@ -225,7 +254,8 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 - **Big cards** with brightness, colors, light effects, a vertical cover control and a climate ring,
   plus a **small size** for sensors, half the height of a normal card.
 - **Media artwork** for Apple TV, Sonos, Chromecast and other players, with their favorites
-  and sources one tap away, and a full **player** for every media player on Pro.
+  and sources one tap away, and a full **player** for every media player on Pro, which can also
+  look like a **radio**, in five styles.
 - **Cameras** with live video right on the card and a full live view, a **Cameras screen** with
   16:9 cells and 1 to 4 per row, camera pages with your own layouts, 6× and 8× camera cards and an
   option to show the whole picture. Plus **vacuums** with their controls, and **scripts, buttons and
@@ -257,10 +287,10 @@ on macOS). Your rooms, backgrounds and preferences are kept.
 ## Plans
 
 - **Free:** up to 4 rooms and 10 controllable devices (lights, switches, fans, covers,
-  climate, media and locks). Sensors and scenes don't count. Grid and List layouts.
-- **Pro:** unlimited rooms and devices, all eight layouts (Kids, Photo, Mobile and 3D plan included), the
+  climate, media and locks). Sensors and scenes don't count. Grid, List and Lite layouts.
+- **Pro:** unlimited rooms and devices, all fifteen layouts, including your home in 3D, the
   Recap's memory of every day, Live sky, the floor plan, the vehicle and appliance cards, text color, double and large cards, your own pages,
-  the energy card, animations, sensor charts on cards, the doorbell pop-up, special dates, the full media player, the small sensor size,
+  the energy card, animations, sensor charts on cards, the doorbell pop-up, special dates, the full media player and its radio styles, the small sensor size,
   camera pages and big camera sizes, devices inside cards, visibility rules, who can see, the waste
   collection card, the screensaver with
   today's agenda, every background and color, the style (corners, frame and glass), feedback

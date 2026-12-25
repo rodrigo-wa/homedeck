@@ -44,6 +44,8 @@ class HomeDeckNavigationConfig(TypedDict):
     # Pro: the floor plan page.
     plan: bool
     plan_title: NotRequired[str]
+    # The Recap in the menu (off by default).
+    recap: NotRequired[bool]
     order: NotRequired[list[str]]
 
 

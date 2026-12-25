@@ -21,6 +21,7 @@ const BENEFITS: Array<[IconName, TranslationKey]> = [
   ["grid", "proBenefitUnlimited"],
   ["note", "proBenefitMedia"],
   ["sun", "proBenefitLook"],
+  ["tablet", "proBenefitLayouts"],
   ["expand", "proBenefitLayout"],
   ["monitor", "proBenefitDesktop"],
 ];

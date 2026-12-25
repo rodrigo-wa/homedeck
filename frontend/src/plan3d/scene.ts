@@ -1271,3 +1271,6 @@ export async function photograph({ bare, full, house, looks, side, sources, tint
     return broken ? null : { w, h, matrix, base, lights };
   } finally { studio.dispose(); }
 }
+
+// The miniatures of the Maquette layout are drawn by the same engine, in this same file.
+export { MaquetteStage, MaquetteStudio } from "./maquette";

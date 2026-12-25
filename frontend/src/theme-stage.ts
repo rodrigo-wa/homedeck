@@ -85,7 +85,7 @@ export const themeStage = String.raw`
 .app-shell .p3--phone .stg-floor--cards { gap: calc(var(--p)*22) calc(var(--p)*12); }
 .app-shell .p3--phone .stg-cards { gap: calc(var(--p)*12); }
 .app-shell .p3--phone .stg-floor--list { columns: 1 !important; }
-.app-shell .stg.p3--phone .p3-rail { z-index: 4; bottom: calc(var(--p)*14 + env(safe-area-inset-bottom)); background: rgba(var(--q37),.94); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.app-shell .stg.p3--phone .p3-rail { z-index: 6; bottom: calc(var(--p)*14 + env(safe-area-inset-bottom)); background: rgba(var(--q37),.94); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .app-shell .stg.p3--phone .p3-panel { z-index: 8; height: auto; min-height: 0; max-height: 72%; transform: translateY(110%); visibility: hidden; transition: transform .45s var(--soft), visibility 0s .45s; background: linear-gradient(115deg, rgba(var(--q37),.98), rgba(var(--q38),.97) 55%, rgba(var(--q39),.95)); }
 .app-shell .stg.stg--up .p3-panel { transform: none; visibility: visible; transition: transform .55s var(--soft), visibility 0s; }
 .app-shell.view-stage.hd-motion > .screen.stg.p3--phone.p3 > .p3-panel { animation: none; }

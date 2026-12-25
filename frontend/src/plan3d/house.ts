@@ -24,7 +24,7 @@ const KINDS: Array<[RoomKind, RegExp]> = [
   ["dining", /dining|jantar|comedor|esszimmer|jadalni|salle à manger|pranzo|eetkamer|matsal|yemek/],
   ["office", /office|escrit[oó]|estudo|estudio|study|oficina|despacho|büro|arbeitszimmer|biuro|gabinet|bureau|ufficio|studio|kantoor|werkkamer|kontor|arbetsrum|ofis|çalışma/],
   ["bedroom", /bed ?room|quarto|dorm|habitaci|su[ií]te|schlafzimmer|sypialni|chambre|camera|slaapkamer|sovrum|yatak|master/],
-  ["living", /living|sala|lounge|estar|wohnzimmer|salon|soggiorno|woonkamer|vardagsrum|oturma|family room|\btv\b|media room|cinema/],
+  ["living", /living|sala|lounge|estar|wohnzimmer|sal[oó]n|soggiorno|woonkamer|vardagsrum|oturma|family room|\btv\b|media room|cinema/],
   ["hall", /hall|corredor|entrad|entrance|entry|foyer|pasillo|recibidor|flur|diele|korytarz|przedpok|couloir|entrée|corridoio|ingresso|\bgang\b|koridor|giriş|landing|stairs|escada|escalera|treppe|schody/],
 ];
 

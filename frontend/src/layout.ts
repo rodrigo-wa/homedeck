@@ -50,6 +50,13 @@ export function withSections(keys: string[], layout: ScreenLayout): string[] {
   return result;
 }
 
+/** A layout for only some of its cards: separators left with nothing after them go too. */
+export function onlyKeys(layout: ScreenLayout, all: string[], shown: (key: string) => boolean): ScreenLayout {
+  const parts = withSections(all, layout);
+  const kept = (section: string) => { const rest = parts.slice(parts.indexOf(section) + 1); const end = rest.findIndex(isSectionKey); return (end < 0 ? rest : rest.slice(0, end)).some(shown); };
+  return { ...layout, order: parts, sections: Object.fromEntries(Object.entries(layout.sections ?? {}).filter(([key]) => kept(key))) };
+}
+
 export function keyId(key: string): string {
   return key.slice(key.indexOf(":") + 1);
 }

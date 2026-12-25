@@ -9,6 +9,8 @@ import { mediaSources } from "../devices";
 import { useWideTile } from "./EditableGrid";
 import { HDSelect } from "./HDSelect";
 import { HDIcon } from "./HDIcon";
+import { liteOn } from "../lite";
+import { LazyRadioCard } from "./RadioLazy";
 
 const REPEAT_NEXT: Record<string, string> = { off: "all", all: "one", one: "off" };
 
@@ -76,6 +78,9 @@ export function MediaIdle({ entity, hass, onOpen, t }: { entity: DiscoveredEntit
  * the full player (with the volume). Only the double-size card shows the artwork. Buttons follow what
  * the player says it supports, and a player that is off gets a power button. */
 export function SpotifyCard(props: SpotifyCardProps) {
+  // Double and large cards can be drawn as a radio (the card's options → Radio style).
+  const wide = useWideTile();
+  if (wide && props.entity.player_radio && !liteOn()) return <LazyRadioCard entity={props.entity} hass={props.hass} onOpen={props.onOpen} style={props.entity.player_radio} t={props.t} />;
   return mediaActive(props.hass.states[props.entity.entity_id]) ? <PlayingCard {...props} /> : <MediaIdle {...props} />;
 }
 

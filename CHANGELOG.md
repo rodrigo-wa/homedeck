@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.27.0
+
+- New **Prisma** layout (Pro, Settings → Layout): a first screen without cards. Each room is a band of light as tall as the screen: drag it to change the brightness, tap it to open the room among the others, tap its icon to turn it on or off;
+- Prisma: a button at the top changes what the bands show: lights, climate, covers or sound. Inside a room, lights, climate, covers, fans with speeds and players are bands too; everything else keeps its usual card, with all its options. Hold a band to open its details;
+- Prisma: in Edit, drag the bands to change the order of the rooms and tap one to change what is in it. A light, cover or fan at ½ stays a small card, and at double size it becomes a wider band;
+- Prisma: dark, light or following the sun, chosen in the menu and remembered on each device. On phones and upright tablets the bands lie down;
+- New **Maquette** layout (Pro): the Grid with each room as a small 3D model rising from its card. Light spreads through the model when the real lamps come on, in their brightness and color. Tap it and the room grows to fill the screen, where you can turn it with a finger, dim all its lights together and move on to the other rooms;
+- Maquette: if you furnished your house in the 3D plan, the models use your furniture. If not, there are 12 models, picked by the kind of room or by you in Edit;
+- Maquette: dark, light or following the sun, from a button at the top, remembered on each device. On Home the models are pictures made once on each device; where 3D is slow, the open room shows the picture too;
+- New **Showcase** layout (Pro): your rooms in a carousel of 3D scenes. Swipe with a finger, the mouse or the arrow keys; the room in front shows its lights, its temperature and a switch. Tap it and the scene grows until the room opens;
+- Showcase: the rest of Home becomes one-line capsules under the carousel: climate, player, security, devices, folders. In Edit, any of them can become a double or large card. It shares the models, looks and room screen of Maquette;
+- New **Horizon** layout (Pro): the Grid in glass cards over a landscape of hills that follows your home. The sun stands where it is outside, the stars and the moon in its phase come out at night, and rain, snow, fog and clouds follow the weather;
+- Horizon: a lit room becomes a pane of light that spreads from its icon. On the large card, the column at the side changes the brightness. A button at the top chooses between following the sun, always day or always night;
+- New **Minimalist** layout (Pro): paper, ink and a large clock. Each room is a capsule that fills with the brightness of its lights: drag to dim, tap the icon to switch, tap the capsule to open the room;
+- Minimalist: climate, security, sun and devices are plain numbers, without cards, and the player is a record that spins while it plays. Light by day and dark at night, or always one of them. On a phone the capsules lie down, one under the other;
+- New **Lite** layout (**free**): the Grid as light as it can be, for slow tablets. Solid colors in the tone of your background, with no glass, 3D, shadows, effects or animations. Camera cards show refreshed pictures instead of live video (which opens with a tap), and the floor plan is always the simple one;
+- In Maquette, Showcase, Horizon and Minimalist, the card sizes on Home belong to that layout; the order and what is hidden are the same in every layout;
+- A media player as a **radio** (Pro): in Edit, tap a player and choose its "Radio style": 1948, 50s, Hi-Fi 70s, Boombox 80s or Modern. The double and large cards and the full screen become the radio, and its stations are the player's sources. Off by default;
+- Settings → Layout: the layouts now come in four groups (Everyday, Atmosphere, 3D home and Made for), each with its picture and a short description. The first-run setup uses the same screen;
+- **Recap: the floating button is now off by default.** Settings → Navigation can put the Recap in the menu, beside the other pages. To have the button back, turn it on in Settings → Home;
+- The HomeDeck Pro window now mentions every layout, including your home in 3D, and the floor plan;
+- Fix: on phones with little memory, the 3D plan could restart the screen over and over. Now, if the page goes down with the 3D open, the plan changes to Light on that device, even when it happens some seconds later or with the quality on Full;
+- 3D plan with the quality on Full: once you close the notice that offers Light, it no longer comes back on that device, and the plan stays as it is;
+- Fix: in Stage on a phone, the cards of a screen opened from the menu passed over the bar of buttons;
+- Fix: a wide room card with covers or other devices inside could touch the card below it, on phones and in the Sidebar layout;
+- Settings on a phone: side-by-side choices, like Small, Normal and Large, go below their text when they don't fit beside it.
+- Fix: a room called "Salón", in Spanish, was not recognized as a living room, so it had no sofa icon and got generic furniture in the 3D plan, Maquette and Showcase.
+
 ## 0.21.0
 
 - New **Stage** layout (Pro, Settings → Layout): your cards, by room, with the look of the 3D plan, its side bar and its glass panel. One tap on a card turns it on or off, and the panel follows: color or temperature ring, thermostat, cover, player with its artwork. Holding a card only brings the panel to it. There is no floor plan to draw;

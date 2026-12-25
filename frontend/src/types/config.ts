@@ -30,11 +30,13 @@ export type HomeDeckBackgroundPreset =
   | "fixed_amber"
   | "fixed_lime";
 
-export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile" | "plan3d" | "stage";
+export type HomeDeckViewMode = "grid" | "sidebar" | "list" | "focus" | "kids" | "photo" | "mobile" | "plan3d" | "stage" | "prisma" | "maquette" | "showcase" | "horizon" | "minimal" | "lite";
 /** The animated scenes behind the Kids layout. */
 export type HomeDeckKidsScene = "sky" | "ocean" | "space" | "candy" | "fairy" | "road";
 
 export type HomeDeckPageType = "favorites" | "scenes" | "custom" | "cameras";
+/** Media players: the radio styles of the card and the full-screen player (Pro). */
+export type RadioStyle = "console" | "bakelite" | "hifi" | "boombox" | "modern";
 
 export interface HomeDeckPageConfig {
   id: string;
@@ -196,7 +198,7 @@ export interface HomeDeckConfig {
     ha_notifications?: boolean;
     /** A microphone in the header that opens Home Assistant's Assist (off by default). */
     assist_button?: boolean;
-    /** The floating button that opens the Recap (shown unless turned off). */
+    /** The floating button that opens the Recap (off by default; the menu can have it instead: navigation.recap). */
     recap_button?: boolean;
     /** A sensor of the person's own for the home status (how many devices are on); empty for the light count. */
     status_sensor?: string;
@@ -225,6 +227,8 @@ export interface HomeDeckConfig {
     cameras?: boolean;
     /** Pro: the floor plan page. */
     plan?: boolean;
+    /** The Recap in the menu; it opens over the panel. */
+    recap?: boolean;
     /** The floor plan's name, on its tab and its card (default: "Floor plan" / "Home floor plan"). */
     plan_title?: string;
     /** What its page opens: the simple plan (left out) or the house in 3D, in the same place. */
@@ -343,6 +347,8 @@ export interface HomeDeckRoomOptions {
   temperature?: string;
   /** A humidity sensor shown beside the temperature on the room card (none by default). */
   humidity?: string;
+  /** The miniature of the room in the Maquette layout: the furniture of the 3D plan ("plan") or a kind of room; automatic without it. */
+  model?: string;
 }
 
 export interface HomeDeckEntityOptions {
@@ -364,6 +370,8 @@ export interface HomeDeckEntityOptions {
   player_hide?: string[];
   /** Media players: extra buttons in the player (scripts, scenes, switches, buttons...), in this order. */
   player_buttons?: string[];
+  /** Media players (Pro): the double and large cards and the full-screen player drawn as a radio, in this style. */
+  player_radio?: RadioStyle;
   /** While on, the card's highlight takes the color of the light. */
   light_accent?: boolean;
   /** Outside Edit mode, the card only shows while these rules are met. */

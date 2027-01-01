@@ -12,23 +12,37 @@ import { HomeStatus } from "../../components/HomeStatus";
 import { SceneStrip } from "../../components/SceneStrip";
 import { hourOptions } from "../../clock";
 import { childLocked, childLockNote, devicePlanQuality, editingLocked, motionPrefs, planPace, setDevicePlanQuality, setPlanPace, useDevicePref } from "../../devicePrefs";
+import { formatPower, power } from "../../components/ExtraWidgets";
+import { useWeather } from "../../weather";
 import { isRoomLight, roomTemperature, useMinute } from "../../personalize";
 import { plan3dText } from "../../plan3d-i18n";
+import { worldText } from "../../plan3d-world-i18n";
 import { houseText } from "../../plan3d-house-i18n";
 import { qualityText } from "../../plan3d-quality-i18n";
+import { renderText } from "../../plan3d-render-i18n";
+import { skyWeather } from "../../sky";
 import { recapText } from "../../recap-i18n";
 import { defaultYear } from "../../recap";
 import { clamp, Icon, lampCan, lampNow, type LampPatch, type PlanIcon } from "../../plan3d/Controls";
 import { HouseEditor, PieceTools, useHouseDraft, useHouseEditor } from "../../plan3d/Editor";
+import { carCards } from "../../plan3d/car-list";
 import { buildHouse, spotAt, spread } from "../../plan3d/house";
+import { WHOLE } from "../../plan3d/paint";
 import { HouseLine, HousePane } from "../../plan3d/HousePane";
 import { dress, hangs, hangsAs, roomsBy, type PlanCover } from "../../plan3d/covers";
 import { LitePlan } from "../../plan3d/lite";
-import { MANY_FALLS, planFalls, planUp } from "../../planFalls";
+import type { RenderLamp } from "../../plan3d/render/files";
+import { startRender, stopRender, useRenderJob, useRendersMade } from "../../plan3d/render/job";
+import { RenderPlan } from "../../plan3d/render/plan";
+import { RenderCard } from "../../plan3d/render/RenderCard";
+import { listRenders, floorSlug, isRaised, outsideRenderKey, renderKey, type SavedRender } from "../../plan3d/render/store";
+import { MAP_CREDIT, mapsOf } from "../../plan3d/maps";
+import { planIn3d } from "../../plan-view";
+import { duringRender, MANY_FALLS, planFalls, planUp } from "../../planFalls";
 import { ClimatePane, CoverPane, coverOpen, LightPane, MediaPane, useSend } from "../../plan3d/Panes";
 import type { Drop, PlanScene } from "../../plan3d/scene";
 import { betweenTints, planTint, type PlanTint } from "../../plan3d/tint";
-import type { House3DRoom, Insets, LightSource } from "../../plan3d/types";
+import type { House3D, House3DRoom, Insets, LightSource } from "../../plan3d/types";
 import type { HomeDeckHouse } from "../../types/config";
 import type { DiscoveredEntity, Room } from "../../types/discovery";
 import { useEscape } from "../../useEscape";
@@ -44,6 +58,14 @@ import { isOn, roomLights, tapEntity, useHold } from "./shared";
 // take its place. The 3D engine is a file of its own that loads only here; a device that can't
 // draw it gets the flat plan in the same place.
 
+/** In a render, how many lamps have a light of their own. */
+const MOST_LIGHTS = 24;
+/** A lamp under water that says nothing about its color is white. */
+const POOL = /pool|piscin|zwembad|basen|havuz/;
+/** What a lamp's name gives away about where it is. */
+const STRIP = /strip|\bled\b|_led|fita|tira|backlight|\btv\b|_tv|cabinet|arm[aá]rio|listwa|ruban|striscia|şerit|slinga/;
+const CEILING = /ceiling|teto|techo|decke|sufit|plafo|soffitto|\btak|tavan|garage|garagem|garaje|spot|downlight/;
+
 interface Plan3DLayoutProps extends ScreenProps {
   activePage: string;
   roomId: string | null;
@@ -55,7 +77,6 @@ interface Plan3DLayoutProps extends ScreenProps {
   /** Opens the Recap, when its button is on. */
   onRecap?: () => void;
   page: PageRef | null;
-  plan?: ReactNode;
 }
 
 type Filter = "light" | "climate" | "cover" | "media" | "all";
@@ -78,11 +99,22 @@ const recall = (key: string) => { try { return window.localStorage.getItem(key);
 interface Pin { key: string; entity: DiscoveredEntity; room: string; kind: Filter; x: number; z: number; alert: boolean; low?: boolean }
 
 /** The sizes follow the picture this screen was drawn from; small screens drop part of its margins. */
-interface Bleed { left: number; right: number; bottom: number; round: string }
-const NO_BLEED: Bleed = { left: 0, right: 0, bottom: 0, round: "0" };
+interface Bleed { left: number; top: number; right: number; bottom: number; round: string }
+const NO_BLEED: Bleed = { left: 0, top: 0, right: 0, bottom: 0, round: "0" };
 
-/** How far the house may go past its place, to the edges of the screen (of the dark stage, in Stage): what is zoomed
- * in is never cut in the middle of the page. Offsets leave out the opening animation, which moves everything. */
+/** What the device keeps free at its edges, where Home Assistant leaves an empty strip beside the panel. */
+function safeEdges(shell: HTMLElement) {
+  const probe = document.createElement("i");
+  const side = (name: string) => `var(--safe-area-inset-${name}, env(safe-area-inset-${name}, 0px))`;
+  probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;padding:${["top", "right", "bottom", "left"].map(side).join(" ")}`;
+  shell.append(probe);
+  const { paddingLeft, paddingRight, paddingTop } = getComputedStyle(probe);
+  probe.remove();
+  return { left: parseFloat(paddingLeft) || 0, top: parseFloat(paddingTop) || 0, right: parseFloat(paddingRight) || 0 };
+}
+
+/** How far the house goes past its place, to the edges of the screen (of the dark stage, in Stage): under the header,
+ * the side bar and the dock, as in the 3D plan layout. Offsets leave out the opening animation, which moves everything. */
 function useBleed(root: React.RefObject<HTMLElement | null>, embed = false) {
   const [bleed, setBleed] = useState(NO_BLEED);
   useLayoutEffect(() => {
@@ -99,14 +131,20 @@ function useBleed(root: React.RefObject<HTMLElement | null>, embed = false) {
       if (!host || !element.clientWidth) return;
       const from = at(element); const to = at(host);
       const high = inStage ? host.offsetHeight : Math.min(host.offsetHeight, window.innerHeight);
-      const left = from.x - to.x;
       const next: Bleed = {
-        // Beside a side bar the house stays on its side.
-        left: inStage || left < 60 ? Math.max(0, left) : 0,
+        left: Math.max(0, from.x - to.x),
+        top: Math.max(0, from.y - to.y),
         right: Math.max(0, to.x + host.offsetWidth - from.x - element.offsetWidth),
         bottom: Math.max(0, to.y + high - from.y - element.offsetHeight),
         round: inStage ? getComputedStyle(host).borderBottomRightRadius : "0",
       };
+      if (!inStage) {
+        // The strip a phone or tablet keeps free is part of the screen too; Home Assistant's own side bar is not.
+        const box = host.getBoundingClientRect(); const safe = safeEdges(host); const same = (one: number, other: number) => other > 1 && Math.abs(one - other) < 2;
+        const past = { left: same(box.left, safe.left) ? box.left : 0, right: same(document.documentElement.clientWidth - box.right, safe.right) ? safe.right : 0, top: window.scrollY < 1 && same(box.top, safe.top) ? box.top : 0 };
+        next.left += past.left; next.right += past.right; next.top += past.top;
+        host.toggleAttribute("data-plan-past", past.left + past.right + past.top > 0);
+      }
       setBleed((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
     };
     measure();
@@ -114,6 +152,7 @@ function useBleed(root: React.RefObject<HTMLElement | null>, embed = false) {
     watcher.observe(element);
     return () => watcher.disconnect();
   }, [root, embed]);
+  useEffect(() => { const shell = root.current?.closest(".app-shell"); return () => shell?.removeAttribute("data-plan-past"); }, [root]);
   return bleed;
 }
 
@@ -161,8 +200,24 @@ function useGridAspect(src?: string) {
   return aspect;
 }
 
+/** The same for the other floors of the house, seen only from outside. */
+function useAspects(sources: string[]) {
+  const [aspects, setAspects] = useState<Record<string, number>>({});
+  const key = sources.join("|");
+  useEffect(() => {
+    let gone = false;
+    for (const src of sources) {
+      const image = new Image();
+      image.onload = () => { if (!gone && image.naturalWidth > 0 && image.naturalHeight > 0) setAspects((now) => ({ ...now, [src]: image.naturalWidth / image.naturalHeight / 1.5 })); };
+      image.src = src;
+    }
+    return () => { gone = true; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return aspects;
+}
+
 export function Plan3DLayout(props: Plan3DLayoutProps) {
-  const { activePage, allRooms, config, data, editing, hass, language, embed, links, onGo, onRecap, page, plan: planPage, roomId, t } = props;
+  const { activePage, allRooms, config, data, editing, hass, language, embed, links, onGo, onRecap, page, roomId, t } = props;
   const p = useMemo(() => plan3dText(language), [language]);
   const h = useMemo(() => houseText(language), [language]);
   const { roomName } = useMemo(() => entityIndex(allRooms), [allRooms]);
@@ -225,15 +280,22 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const quality = ownQuality || config.plan3d_quality || "auto";
   // What failed on this visit only, such as a file that didn't arrive: the next visit tries again.
   const [failed, setFailed] = useState<"" | "lite" | "none">("");
-  const flat = pace === "none" || failed === "none";
-  const light = failed === "lite" || quality === "lite" || (quality !== "full" && pace === "lite");
+  // Somebody prefers the simple plan: it takes the place of the 3D one.
+  const simple = !embed && !planIn3d(config.navigation.plan_view, "plan3d");
+  const flat = simple || pace === "none" || failed === "none";
+  /** Times the pictures were started again because a render being made took the graphics card from them. */
+  const [again, setAgain] = useState(0);
+  const light = failed === "lite" || quality === "lite" || quality === "render" || (quality !== "full" && pace === "lite");
   const [busy, setBusy] = useState(false);
+  const [seen, setSeen] = useState<{ side: number; shown: SavedRender | null; outside: SavedRender | null } | null>(null);
   const [slowNote, setSlowNote] = useState<"switched" | "struggling" | null>(null);
-  // A note closed in Full stays closed on this device, and the plan goes on as it is. (In Automatic the change to Light is told once anyway.)
+  // The change to Light is only suggested, once: whoever keeps the plan as it is isn't asked again on this device.
   const closedNotes = useRef(recall(CLOSED_KEY) ?? "");
-  const tellSlow = (note: "switched" | "struggling") => { if (!closedNotes.current.includes(note)) setSlowNote((now) => now ?? note); };
-  const closeSlow = () => {
-    if (slowNote && quality === "full") { closedNotes.current = `${closedNotes.current} ${slowNote}`.trim(); remember(CLOSED_KEY, closedNotes.current); }
+  const tellSlow = (note: "switched" | "struggling") => { if (!duringRender() && !closedNotes.current.includes(note)) setSlowNote((now) => now ?? note); };
+  const answerSlow = (lite: boolean) => {
+    closedNotes.current = `${closedNotes.current} ${slowNote}`.trim();
+    remember(CLOSED_KEY, closedNotes.current);
+    if (lite) setDevicePlanQuality("lite"); else if (slowNote === "switched") { setPlanPace(""); setFailed(""); }
     setSlowNote(null);
   };
   const hold = useHold();
@@ -262,10 +324,11 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   useEffect(() => { if (open) { setWhole(false); setLastRoom(open.id); remember(ROOM_KEY, open.id); setFloorId(open.id === LOOSE ? null : open.floor_id ?? NO_FLOOR); } }, [open?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aspect = useGridAspect(floor ? saved?.images?.[floor.id]?.src : undefined);
-  const drawn = useMemo(() => {
-    const auto = autoLayout(onFloor);
-    return onFloor.map((item) => ({ id: item.id, name: item.name, icon: item.display_icon, covers: item.entities.filter(hangs).length, rects: [saved?.rooms[item.id] ?? auto[item.id], ...(saved?.parts?.[item.id] ?? [])].filter(Boolean) }));
-  }, [floor, saved?.rooms, saved?.parts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawRooms = (rooms: Room[]) => {
+    const auto = autoLayout(rooms);
+    return rooms.map((item) => ({ id: item.id, name: item.name, icon: item.display_icon, covers: item.entities.filter(hangs).length, rects: [saved?.rooms[item.id] ?? auto[item.id], ...(saved?.parts?.[item.id] ?? [])].filter(Boolean) }));
+  };
+  const drawn = useMemo(() => drawRooms(onFloor), [floor, saved?.rooms, saved?.parts]); // eslint-disable-line react-hooks/exhaustive-deps
   // Home Assistant sends news all the time: the house is only built again when the drawing changes.
   const keepHouse = (floorKey: string, next: HomeDeckHouse) => {
     const auto = autoLayout(onFloor);
@@ -280,8 +343,53 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     });
   };
   const { own, change, undo, canUndo } = useHouseDraft(floor?.id, floor && saved?.house?.[floor.id], keepHouse);
-  const drawnKey = `${aspect.toFixed(3)}${JSON.stringify([drawn, own])}`;
-  const house = useMemo(() => buildHouse(drawn, aspect, own), [drawnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The garage shows the car of the vehicle card.
+  const garage = useMemo(() => carCards(config.layouts), [config.layouts]);
+  const drawnKey = `${aspect.toFixed(3)}${JSON.stringify([drawn, own, garage.map(({ id, vehicle }) => [id, vehicle.car, vehicle.color])])}`;
+  const houses = saved?.house; const outerKey = JSON.stringify(Object.values(houses ?? {}).map((one) => one.paint?.[WHOLE]));
+  const house = useMemo(() => buildHouse(drawn, aspect, own, garage, floors.map((item) => houses?.[item.id])), [drawnKey, outerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- seen from outside ---------- */
+
+  const w = useMemo(() => worldText(language), [language]);
+  const place = config.plan3d_place;
+  const renders = quality === "render" && failed !== "lite";
+  const placed = Boolean(place?.on) && !flat && (!light || renders) && !editing && Boolean(hass.fetchWithAuth) && house.rooms.length > 0;
+  const [inStreet, setInStreet] = useState(false);
+  /** In the render the way out is there once its outside was made and is open. */
+  const reachable = placed && (!light || inStreet);
+  /** The floors over and under this one that somebody drew; an apartment has its own on every floor. */
+  const stacked = placed && !place?.flat && floor ? floors.filter((item) => item.id === floor.id || (item.id !== NO_FLOOR && item.level >= 0 && item.rooms.some((one) => saved?.rooms[one.id]))) : [];
+  const aspects = useAspects(stacked.filter((item) => item.id !== floor?.id).map((item) => saved?.images?.[item.id]?.src ?? "").filter(Boolean));
+  const outsideKey = placed && place ? JSON.stringify([place.lat, place.lon, place.flat, floor?.id, Boolean(config.energy?.solar), stacked.map((item) => [item.id, item.id === floor?.id ? 0 : [drawRooms(item.rooms), saved?.house?.[item.id], aspects[saved?.images?.[item.id]?.src ?? ""]]]), own?.paint?.[WHOLE], outerKey]) : "";
+  /** What is known of the building, for the view from outside. */
+  const outPlace = useMemo(() => {
+    if (!outsideKey || !place) return null;
+    const here = stacked.findIndex((item) => item.id === floor?.id);
+    const others = stacked.flatMap((item, i): Array<{ house: House3D; at: number }> => (i === here ? [] : [{ house: buildHouse(drawRooms(item.rooms), aspects[saved?.images?.[item.id]?.src ?? ""] ?? 1, saved?.house?.[item.id], garage, [own, ...floors.map((one) => houses?.[one.id])]), at: i - here }]));
+    return { lat: place.lat, lon: place.lon, flat: place.flat, others, solar: Boolean(config.energy?.solar) };
+  }, [outsideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hassRef = useRef(hass);
+  hassRef.current = hass;
+  const [stop, setStop] = useState(1);
+  const [going, setGoing] = useState<"" | "loading" | "failed">("");
+  const outside = stop > 1 && reachable;
+  /** The open house stands in its street: what is written over it needs some shade. */
+  const around = inStreet && reachable;
+  useEffect(() => { if (going !== "failed") return; const timer = window.setTimeout(() => setGoing(""), 6000); return () => window.clearTimeout(timer); }, [going]);
+  const left = useRef(() => undefined as void);
+  left.current = () => { setPicked(null); setRoomMenu(false); setPageMenu(false); if (open) onGo("home"); };
+  const travel = (to: number) => { const made = scene.current; if (made && "travel" in made) made.travel(to); };
+  const energyOf = (id?: string) => (id ? power(hass.states[id]) : null);
+  const { solar, consumption, grid_import: gridIn, grid_export: gridOut, battery } = config.energy ?? {};
+  const imported = energyOf(gridIn); const exported = energyOf(gridOut);
+  const grid = imported == null && exported == null ? null : (imported ?? 0) - Math.max(0, exported ?? 0);
+  const charge = battery ? Number.parseFloat(hass.states[battery]?.state ?? "") : Number.NaN;
+  const sun = energyOf(solar);
+  const flows = !reachable || place?.flat ? [] : ([
+    { id: "solar", value: sun, label: t("energySolar"), color: "#ffcb57", back: false }, { id: "house", value: energyOf(consumption), label: t("energyHome"), color: "", back: false },
+    { id: "battery", value: Number.isFinite(charge) ? charge : null, label: t("energyBattery"), color: "", back: false }, { id: "grid", value: grid, label: t((grid ?? 0) < 0 ? "energyExporting" : "energyImporting"), color: "#7db4ff", back: (grid ?? 0) < 0 },
+  ] as const).filter((item) => item.value != null);
 
   // Editing has two sides: the rooms drawn flat, and the house in 3D with its doors and furniture.
   const [side, setSide] = useState<"house" | "rooms">("house");
@@ -291,7 +399,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const [invite, setInvite] = useState(() => recall(INVITE_KEY) !== "off");
   const [guide, setGuide] = useState(false);
   useEffect(() => { setGuide(editing && undrawn); }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
-  const both = editing && !flat && !planPage && !page && house.rooms.length > 0;
+  const both = editing && !flat && !page && house.rooms.length > 0;
   const building = both && !cards && side === "house";
   const editor = useHouseEditor({ active: building, change, house, onRoom: setTouchedRoom, own, roomId: room?.id, undo });
   const hands = useRef(editor);
@@ -355,6 +463,19 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     }).sort((a, b) => b.source.reach - a.source.reach);
   }, [house, lampKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // In a render each lamp has a light of its own; the closest ones of a room share it when there are too many.
+  const renderLamps = useMemo(() => {
+    const groups = lampSpots.map((item) => { const text = `${item.entity.entity_id} ${item.entity.name}`.toLowerCase(); const hint: RenderLamp["hint"] = STRIP.test(text) ? "strip" : CEILING.test(text) ? "ceiling" : undefined; return { source: item.entity.entity_id, room: item.room.id, x: item.x, z: item.z, hint, lamps: [item.entity.entity_id] }; });
+    while (groups.length > MOST_LIGHTS) {
+      let best: [number, number, number] | null = null;
+      groups.forEach((a, i) => groups.forEach((b, k) => { const far = Math.hypot(a.x - b.x, a.z - b.z); if (k > i && a.room === b.room && (!best || far < best[2])) best = [i, k, far]; }));
+      if (!best) break;
+      const [i, k] = best as [number, number, number]; const [gone] = groups.splice(k, 1); const into = groups[i]; const all = into.lamps.length + gone.lamps.length;
+      Object.assign(into, { x: (into.x * into.lamps.length + gone.x * gone.lamps.length) / all, z: (into.z * into.lamps.length + gone.z * gone.lamps.length) / all, lamps: [...into.lamps, ...gone.lamps] });
+    }
+    return groups;
+  }, [house, lampKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ---------- lamps ---------- */
 
   // What was changed here shows at once, on the panel and in the house, until the lamps report it.
@@ -397,7 +518,10 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     if (embed && building) { if (hit) setTouchedRoom(hit.id); return; }
     if (hit && hit.id !== open?.id) onGo("rooms", hit.id); else if (open) onGo("home");
   };
-  const inviting = invite && undrawn && !editing && !locked && hass.user?.is_admin !== false && !planPage && !page && !cards && !flat && house.rooms.length > 0;
+  const inviting = invite && undrawn && !editing && !locked && hass.user?.is_admin !== false && !page && !cards && !flat && house.rooms.length > 0;
+  /** The label of an apartment stays over its floor, not on it. */
+  const tallRef = useRef(false);
+  tallRef.current = Boolean(place?.flat);
   const houseRef = useRef(house);
   houseRef.current = house;
   const toolsTop = useRef(0);
@@ -420,6 +544,27 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     const tools = pinNodes.current.get("::tools");
     const held = tools && made.selectedAt();
     if (tools && held) tools.style.transform = `translate(${held.x.toFixed(1)}px, ${Math.max(toolsTop.current, held.y).toFixed(1)}px)`;
+    const marks = "marksOutside" in made ? made.marksOutside() : null;
+    const put = (key: string, spot: { x: number; y: number }, show: number, align: string) => {
+      const node = pinNodes.current.get(key);
+      if (!node) return;
+      node.style.opacity = show.toFixed(2); node.style.visibility = show > 0.02 ? "visible" : "hidden";
+      if (show > 0.02) node.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px) ${align}`;
+    };
+    const pinsBox = pinNodes.current.get("::pins");
+    if (pinsBox) pinsBox.classList.toggle("p3-pins--shut", Boolean(marks?.closed));
+    const none = { x: 0, y: 0 };
+    put("::here", marks?.here ?? none, marks?.here.show ?? 0, tallRef.current ? "translate(-50%, -190%)" : "translate(-50%, -120%)");
+    put("::globe", marks?.pin ?? none, marks?.pin.show ?? 0, "translate(-50%, -130%)");
+    for (const id of ["solar", "house", "battery", "grid"] as const) {
+      // On a narrow screen what is beside the house would fall out of it.
+      const spot = marks?.spots[id]; const wide = canvas.current?.clientWidth ?? 0;
+      put(`::flow|${id}`, spot ? { x: clamp(spot.x, 74, Math.max(74, wide - 74)), y: spot.y } : none, marks?.energy ?? 0, "translate(-50%, -50%)");
+      const line = pinNodes.current.get(`::line|${id}`);
+      if (!line) continue;
+      line.style.opacity = (marks?.energy ?? 0).toFixed(2);
+      if (marks) { const a = marks.spots[id]; const b = marks.spots.house; line.setAttribute("d", `M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${((a.x + b.x) / 2).toFixed(1)} ${(Math.min(a.y, b.y) - 24).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`); }
+    }
     const { x, z, az } = made.center;
     eye.current?.setAttribute("transform", `translate(${x.toFixed(2)} ${z.toFixed(2)}) rotate(${((-az * 180) / Math.PI).toFixed(1)})`);
   }, []);
@@ -429,16 +574,19 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       const phone = shape === "phone"; const edge = (phone ? 8 : 22) * unit;
       // In Stage there is no dock under the house: its nearest corner keeps off the edge.
       const inStage = bleed.round !== "0";
+      if (outside) return { left: edge + bleed.left, top: 34 * unit + bleed.top, right: edge + bleed.right, bottom: 30 * unit + bleed.bottom };
       // While the house is changed, its panel takes one side (the bottom on a phone).
-      return { left: edge + bleed.left, top: (building ? 66 : phone ? 52 : 34) * unit, right: edge + bleed.right + (side && !phone ? side.offsetWidth : 0), bottom: edge * (inStage ? 2.4 : 1) + bleed.bottom + (side && phone ? (root.current?.clientHeight ?? 0) - side.offsetTop : 0) };
+      return { left: edge + bleed.left, top: (building ? 66 : phone ? 52 : 34) * unit + bleed.top, right: edge + bleed.right + (side && !phone ? side.offsetWidth : 0), bottom: edge * (inStage ? 2.4 : 1) + bleed.bottom + (side && phone ? (root.current?.clientHeight ?? 0) - side.offsetTop : 0) };
     }
     if (!box || !side || !bar) return { left: 0, right: 0, top: 0, bottom: 0 };
     // offset sizes leave out the opening animation, which moves both.
     const left = box.offsetLeft; const top = box.offsetTop; const w = box.offsetWidth; const h = box.offsetHeight;
     const edge = unit;
+    // From outside there is no panel: the whole stage is free.
+    if (outside) return shape === "phone" ? { left: 8 * edge, right: 8 * edge, top: 170 * edge, bottom: 40 * edge } : { left: bar.offsetLeft + bar.offsetWidth - left + 10 * edge, right: 34 * edge, top: 40 * edge, bottom: 30 * edge };
     if (shape === "phone") return { left: 8 * edge, right: 8 * edge, top: Math.max(122 * edge, under) + (inviting || (guide && building) ? 60 * edge : 0), bottom: h - ((bar.offsetHeight > 0 ? bar : side).offsetTop - top) + 4 * edge };
     return { left: bar.offsetLeft + bar.offsetWidth - left + 26 * edge, right: w - (side.offsetLeft - left) + 14 * edge, top: (!building ? 58 : shape === "compact" ? 128 : 150) * edge, bottom: 46 * edge };
-  }, [bleed, shape, short, unit, building, inviting, guide, shape === "phone" ? under : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bleed, shape, short, unit, building, inviting, guide, outside, shape === "phone" ? under : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   // The house is changed in the full 3D, whatever this device normally shows.
@@ -449,13 +597,12 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     let gone = false;
     let made: PlanScene | LitePlan | null = null;
     // Closing the page is fine; only a page that died leaves its mark.
-    const tries = Number(recall(TRY_KEY)) || 0;
+    const tries = duringRender() ? 0 : Number(recall(TRY_KEY)) || 0;
     const calm = () => { remember(TRY_KEY, null); planUp(false); };
     if (!building) {
       const falls = planFalls(tries > 0);
-      if (quality === "auto" && !light && (tries > 0 || falls >= MANY_FALLS)) { calm(); setPlanPace("lite"); setSlowNote("switched"); return; }
-      // Full was asked for and stays the choice, but a page that keeps dying can't be used: light on this visit.
-      if (quality === "full" && !light && falls >= MANY_FALLS) { calm(); setFailed("lite"); tellSlow("switched"); return; }
+      // The choice stays, but a page that keeps dying can't be used: light on this visit.
+      if (!light && (tries >= MANY_FALLS || falls >= MANY_FALLS)) { calm(); setFailed("lite"); tellSlow("switched"); return; }
       remember(TRY_KEY, String(tries + 1));
     }
     // Once it opened well, the mark moves to this tab: the 3D can still run out of memory later on.
@@ -467,10 +614,12 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
     const leave = () => { gone = true; window.clearTimeout(over); window.removeEventListener("pagehide", calm); document.removeEventListener("visibilitychange", away); if (!building) calm(); setReady(0); setBusy(false); made?.dispose(); scene.current = null; };
     if (pictures) {
       if (tries > 2 || !canvas.current) { calm(); setPlanPace("none"); return leave; }
-      made = new LitePlan(canvas.current, {
-        bare: embed, still, tint: tintRef.current.hex, onFrame: placePins, onTap: (spot) => tapped.current(spot),
-        onBusy: (now) => { if (!now) calm(); setBusy(now); }, onGiveUp: () => setFailed("none"),
-      });
+      const options = {
+        bare: embed, still, tint: tintRef.current.hex, onFrame: placePins, onTap: (spot: { x: number; z: number } | null) => tapped.current(spot),
+        onBusy: (now: boolean) => { if (!now) calm(); setBusy(now); },
+        onGiveUp: () => { if (duringRender() && again < 40) window.setTimeout(() => { if (!gone) setAgain(again + 1); }, 8000); else setFailed("none"); },
+      };
+      made = renders ? new RenderPlan(canvas.current, { ...options, hass: () => hassRef.current, onSide: (side, shown, out) => setSeen({ side, shown, outside: out }), onStop: (now) => { setStop(now); if (now > 1) left.current(); }, onGoing: setGoing, onAround: setInStreet }) : new LitePlan(canvas.current, options);
       scene.current = made;
       made.setInsets(insetsRef.current());
       setBusy(true); setReady(engines.current += 1);
@@ -480,8 +629,9 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       if (gone || !canvas.current) return;
       made = new PlanScene(canvas.current, {
         bare: embed, still, quality: quality === "full" ? 0 : light ? 2 : clamp(Number(planPace()) || 0, 0, 2), tint: tintRef.current.hex, onFrame: placePins, onTap: (spot, cover) => tapped.current(spot, cover),
-        onQuality: (now) => setPlanPace(String(now)), onGiveUp: () => { if (light) { setFailed("none"); return; } if (quality === "full") { setFailed("lite"); setSlowNote(null); tellSlow("switched"); } else { setPlanPace("lite"); setSlowNote("switched"); } },
-        onStruggle: light || quality === "full" ? () => { if (!light) tellSlow("struggling"); } : undefined,
+        onQuality: (now) => { if (!duringRender()) setPlanPace(String(now)); }, onGiveUp: () => { if (duringRender()) { setFailed(light ? "none" : "lite"); return; } if (light) { setFailed("none"); return; } setFailed("lite"); setSlowNote(null); tellSlow("switched"); },
+        fixed: light || quality === "full", onStruggle: () => { if (!light) tellSlow("struggling"); },
+        onStop: (now) => { setStop(now); if (now > 1) left.current(); }, onGoing: setGoing, onAround: setInStreet,
         onPick: (id) => hands.current.pick(id), onDrop: (id: string, at: Drop) => hands.current.drop(id, at),
       });
       scene.current = made;
@@ -489,7 +639,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       setReady(engines.current += 1);
     }).catch(() => { if (!gone) setFailed(light ? "none" : "lite"); });
     return leave;
-  }, [flat, pictures, quality]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [again, flat, pictures, quality]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { scene.current?.setStill(still); }, [still, ready]);
   // The colors flow to the new background in half a second. They are written straight on the page, without React.
   useLayoutEffect(() => {
@@ -512,6 +662,18 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   }, [tint, ready, still]);
 
   useEffect(() => { if (ready && house.rooms.length > 0) scene.current?.load(house, sources.map((item) => item.source), floor?.id ?? ""); }, [ready, house, sources]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const made = scene.current;
+    if (!ready || !made || !("setWorld" in made)) return;
+    if (!outsideKey || !place) { made.setWorld(null, ""); setGoing(""); return; }
+    made.setWorld({ ...outPlace!, maps: mapsOf(() => hassRef.current) }, outsideKey);
+  }, [ready, outsideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { now: weather } = useWeather(hass, config);
+  useEffect(() => {
+    const made = scene.current;
+    if (!placed || !made || !("setSky" in made)) return;
+    made.setSky({ condition: weather?.condition ?? "", lit: new Set((stacked.length > 0 ? stacked.flatMap((item) => item.rooms) : onFloor).filter((item) => roomLights(hass, item).on.length > 0).map((item) => item.id)) });
+  });
   const handling = building ? (editor.section === "parts" ? "parts" : "pieces") : null;
   useEffect(() => { if (ready) scene.current?.setEdit(handling); }, [ready, handling]);
   useEffect(() => { if (ready) scene.current?.select(editor.chosen); }, [ready, handling, editor.chosen, house]);
@@ -536,9 +698,45 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   useEffect(() => { if (ready) scene.current?.setCovers(dressed.map(({ cover, layer, part, side: face }) => ({ id: cover.entity.entity_id, part: part.id, side: face, layer, kind: hangsAs(cover.entity, own?.covers?.[cover.entity.entity_id]), open: clamp(coverOpen(cover.entity, hass.states[cover.entity.entity_id])) }))); });
   useEffect(() => { placePins(); });
 
+  /* ---------- the render ---------- */
+
+  const r = useMemo(() => renderText(language), [language]);
+  const job = useRenderJob(); const made = useRendersMade();
+  const [saved3d, setSaved3d] = useState<SavedRender[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [closed, setClosed] = useState("");
+  const maker = renders && hass.user?.is_admin !== false && Boolean(hass.fetchWithAuth) && house.rooms.length > 0;
+  useEffect(() => {
+    if (!renders) return;
+    let gone = false;
+    const look = () => { if (!document.hidden) void listRenders(hassRef.current).catch(() => null).then((list) => { if (!gone) setSaved3d((now) => list ?? now ?? []); }); };
+    look(); document.addEventListener("visibilitychange", look);
+    return () => { gone = true; document.removeEventListener("visibilitychange", look); };
+  }, [renders, made]);
+  useEffect(() => { const plan = scene.current; if (ready && saved3d && plan instanceof RenderPlan) plan.setRenders(saved3d, maker); }, [ready, saved3d, maker]);
+  useEffect(() => {
+    const plan = scene.current;
+    if (!ready || !(plan instanceof RenderPlan)) return;
+    plan.setGlows(new Map(renderLamps.flatMap(({ lamps, source }): Array<[string, { color: string; level: number }]> => {
+      const on = lamps.map((lamp) => { const now = lampNow(hass.states[lamp], drafts[lamp]); return now.mode === "plain" && POOL.test(lamp) ? { ...now, light: "#ffffff" } : now; }).filter((lamp) => lamp.on);
+      const total = on.reduce((sum, lamp) => sum + lamp.level, 0);
+      return on.length === 0 ? [] : [[source, { color: on.length === 1 ? on[0].light : mix(on.map((lamp) => [lamp.light, lamp.level / total])), level: clamp(total / lamps.length, 0.03, 1) }]];
+    })));
+    // Without the sun of Home Assistant, a day like any other.
+    const height = Number(hass.states["sun.sun"]?.attributes.elevation ?? NaN); const now = new Date(); const sky = skyWeather(weather?.condition);
+    plan.setDaylight({ elevation: Number.isFinite(height) ? height : 55 * Math.sin(((now.getHours() + now.getMinutes() / 60 - 6) / 12) * Math.PI), cloud: sky === "clear" ? 0 : sky === "partly" ? 0.35 : 1 });
+  });
+  const nowKey = useMemo(() => (maker ? renderKey(house, renderLamps, isRaised(outPlace)) : ""), [maker, house, renderLamps, outPlace]);
+  const streetKey = useMemo(() => (maker && outPlace ? outsideRenderKey(house, renderLamps, outPlace) : ""), [maker, house, renderLamps, outPlace]);
+  const state3d = !seen?.shown ? "none" as const : seen.shown.key !== nowKey ? "changed" as const : !streetKey || seen.outside?.key === streetKey ? "fresh" as const : seen.outside ? "changed" as const : "street" as const;
+  const keptKey = (side: number, out: boolean) => saved3d?.find((one) => one.floor === floorSlug(floor?.id ?? "") && one.side === side && Boolean(one.out) === out)?.key;
+  const all3d = [0, 1, 2, 3].every((side) => keptKey(side, false) === nowKey && (!streetKey || keptKey(side, true) === streetKey));
+  const shut = `${floor?.id}|${seen?.side}|${state3d}`;
+  const renderCard = maker && seen && saved3d && pictures && !editing && !flat && (job || asking || (state3d !== "fresh" && closed !== shut)) ? <RenderCard close={t("close")} floorName={job && job.floor !== floor?.id && floors.length > 1 ? floorNames[job.floor]?.name : undefined} full={all3d} job={job} language={language} onClose={() => { if (job) stopRender(); setAsking(false); setClosed(shut); }} onMake={(all) => { setAsking(false); void startRender(() => hassRef.current, floor?.id ?? "", house, renderLamps, all ? [0, 1, 2, 3].map((by) => (seen.side + by) % 4) : [seen.side], outPlace, keptKey); }} outside={Boolean(outPlace)} state={state3d} /> : null;
+
   /* ---------- moving around ---------- */
 
-  const sheet = Boolean(planPage || page || cards);
+  const sheet = Boolean(page || cards);
   // Another screen takes the place of the plan and its panel. It stays a moment after it is closed, to leave in its turn.
   const opened = useRef<{ key: string; body: ReactNode } | null>(null);
   const [, setGone] = useState(0);
@@ -554,7 +752,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const goFloor = (id: string) => { setPicked(null); setFloorId(id); if (open) onGo("home"); };
   const goHouse = () => { setPageMenu(false); setRoomMenu(false); setPicked(null); setCards(false); onGo("home"); };
   /** The Home button: back to the plan, and the panel to the whole house; already there, the view is put back too. */
-  const showHouse = () => { if (!sheet && !open) scene.current?.focus(null); goHouse(); setWhole(true); };
+  const showHouse = () => { if (outside) travel(1); if (!sheet && !open) scene.current?.focus(null); goHouse(); setWhole(true); };
   const atHome = whole && !open && !editing;
   useEffect(() => { if (activePage !== "home" && activePage !== "rooms") setCards(false); }, [activePage]);
   useEffect(() => { setPicked(null); }, [room?.id, editing]);
@@ -566,7 +764,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   const filters = FILTERS.filter((item) => exists(item.domain));
   const shown = filters.some((item) => item.id === filter) ? filter : filters[0].id;
   const pickFilter = (next: Filter) => {
-    setFilter(next); setPicked(null); setCards(false);
+    setFilter(next); setPicked(null); setCards(false); if (outside) travel(1);
     if (sheet) onGo("home");
     if (atHome || embed) return;
     // The room has nothing of that: the panel goes to one that does, on this floor when possible.
@@ -595,6 +793,9 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
   };
   const pane = { hass, language, onOpen: openDetails, p, t };
   const view: Filter = editing && !sheet ? "all" : shown;
+  /** The panel holds the cards of a room: it is wider, and the house makes room for it. */
+  const wide = view === "all" && !atHome && !building && shape !== "phone" && !embed;
+  useEffect(() => { scene.current?.setInsets(insetsRef.current()); }, [wide]);
 
   useMinute(); const now = new Date();
   const today = new Intl.DateTimeFormat(language, { weekday: "short", month: "short", day: "numeric" }).format(now);
@@ -614,8 +815,8 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
 
   if (sheet) opened.current = { key: cards ? "cards" : page ? pageId(page) : "plan", body: <>
       <div className="p3-sheet__bar">{editAs(t("editScreen"))}<button aria-label={t("close")} className="p3-round" onClick={goHouse} type="button"><Icon name="close" size={22} /></button></div>
-      <div className={`p3-scroll${planPage ? " p3-scroll--plan" : ""}`}>
-        {planPage ?? (page ? <SheetPage onOpen={setModal} page={page} props={props} /> : <>
+      <div className="p3-scroll">
+        {(page ? <SheetPage onOpen={setModal} page={page} props={props} /> : <>
           <header className="p3-sheet__head"><h2>{p("cards")}</h2></header>
           {editing && <p className="edit-hint">{t("editHint")}</p>}
           {config.visibility.home_cards.scenes && <SceneStrip props={props} />}
@@ -632,22 +833,12 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
           {house.rooms.map((place) => <PinName id={place.id} key={place.id} name={place.name} nodes={pinNodes.current} />)}
           <PieceTools editor={editor} h={h} hold={(node) => { if (node) { pinNodes.current.set("::tools", node); placePins(); } else pinNodes.current.delete("::tools"); }} />
         </div>}
-        {ready > 0 && !building && <div className="p3-pins">{pins.filter((pin) => pin.kind === "light").map((pin, i) => {
+        {ready > 0 && !building && <div className="p3-pins" ref={hold3d(pinNodes.current, "::pins")}>{pins.filter((pin) => pin.kind === "light").map((pin, i) => {
           const now = lampNow(hass.states[pin.entity.entity_id], drafts[pin.entity.entity_id]);
           const isOpen = pin.key === picked;
           const can = lampCan(hass.states[pin.entity.entity_id]);
-          const lone = [pin.entity];
-          const actions: Array<{ icon: PlanIcon; label: string; run: () => void }> = [
-            ...(can.dim ? [{ icon: "sun" as const, label: p("bright"), run: () => setLamps({ on: true, level: 1 }, lone) }, { icon: "moon" as const, label: p("night"), run: () => setLamps({ on: true, level: 0.08, ...(can.temp ? { kelvin: Number(hass.states[pin.entity.entity_id]?.attributes.min_color_temp_kelvin) || 2400 } : {}) }, lone) }] : []),
-            ...(can.color ? [{ icon: "drop" as const, label: p("nextColor"), run: () => setLamps({ on: true, hue: (Math.round(now.hue) + 55) % 360 }, lone) }] : []),
-            { icon: "more", label: p("details"), run: () => openDetails(pin.entity) },
-            { icon: "power", label: now.on ? t("turnOff") : t("turnOn"), run: () => setLamps({ on: !now.on }, lone) },
-          ];
           return <div className={`p3-pin${isOpen ? " p3-pin--open" : ""}${now.on ? " p3-pin--on" : ""}${view === "light" ? "" : " p3-pin--gone"}`} key={pin.key} ref={(node) => { if (node) pinNodes.current.set(pin.key, node); else pinNodes.current.delete(pin.key); }} style={{ "--i": Math.min(i, 14), "--c": now.color } as CSSProperties}>
-            <button aria-expanded={isOpen} aria-label={`${pin.entity.name}: ${now.on ? (can.dim ? `${Math.round(now.level * 100)}%` : t("stateOn")) : t("stateOff")}`} className="p3-pin__dot" {...hold(() => { if (embed) { tapEntity(hass, pin.entity, openDetails); return; } toRoom(pin.room); window.setTimeout(() => setPicked(isOpen ? null : pin.key)); }, () => openDetails(pin.entity))} type="button"><Icon name="bulb" size={isOpen ? 30 : 15} /></button>
-            {isOpen && <div className="p3-arc"><svg aria-hidden="true" viewBox="0 0 200 200"><path d="M100 27a73 73 0 0 1 0 146" /></svg>
-              {actions.map((item, k) => <button aria-label={item.label} className={item.icon === "power" ? "p3-arc__power" : ""} key={item.icon} onClick={item.run} style={{ "--k": k, "--a": `${(k * 180) / (actions.length - 1)}deg` } as CSSProperties} title={item.label} type="button"><Icon name={item.icon} size={17} /></button>)}
-            </div>}
+            <button aria-pressed={isOpen} aria-label={`${pin.entity.name}: ${now.on ? (can.dim ? `${Math.round(now.level * 100)}%` : t("stateOn")) : t("stateOff")}`} className="p3-pin__dot" {...hold(() => { /* With a panel beside the plan, the light opens there; without one, a tap turns it on and off. */ if (embed) { tapEntity(hass, pin.entity, openDetails); return; } toRoom(pin.room); window.setTimeout(() => setPicked(isOpen ? null : pin.key)); }, () => openDetails(pin.entity))} type="button"><Icon name="bulb" size={isOpen ? 19 : 15} /></button>
           </div>;
         })}
         {pins.filter((pin) => pin.kind !== "light").map((pin, i) => {
@@ -672,15 +863,18 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
         </div>}
       </div>}
       {(flat || (editing && !building)) && !sheet && <div className={`p3-flat${editing ? " p3-flat--editing" : ""}`}>
-        {flat && !editing && <p className="p3-note">{p("flat")}<button onClick={() => { setFailed(""); setPlanPace(""); }} type="button">{p("retry")}</button></p>}
+        {flat && !simple && !editing && <p className="p3-note">{p("flat")}<button onClick={() => { setFailed(""); setPlanPace(""); }} type="button">{p("retry")}</button></p>}
         {guide && both && <div className="p3-note p3-note--guide"><b>1</b><p>{h("guideRooms")}</p><button onClick={() => setSide("house")} type="button">{h("see3d")}</button></div>}
         <FloorPlan {...props} embedded floor={floor?.id} onFloor={goFloor} onOpenRoom={goRoom} />
       </div>}
       {house.rooms.length === 0 && !editing && <div className="p3-failed p3-failed--empty"><p>{t("floorplanEmpty")}</p><button onClick={props.onSettings} type="button">{t("settings")}</button></div>}
-      {inviting && !slowNote && <section className="p3-invite"><div><b>{h("invite")}</b><p>{h("inviteText")}</p></div><button className="p3-invite__go" onClick={props.onToggleEdit} type="button">{h("inviteGo")}</button><button aria-label={t("close")} className="p3-invite__close" onClick={() => { remember(INVITE_KEY, "off"); setInvite(false); }} type="button"><Icon name="close" size={18} /></button></section>}
-      {slowNote && !editing && !flat && <section className="p3-invite p3-invite--slow" role="status"><div><p>{q(slowNote)}</p></div>
-        {slowNote === "struggling" ? <button className="p3-invite__go" onClick={() => { setSlowNote(null); setDevicePlanQuality("lite"); }} type="button">{q("useLite")}</button> : <button className="p3-invite__go" onClick={() => { setSlowNote(null); props.onSettings(); }} type="button">{q("options")}</button>}
-        <button aria-label={t("close")} className="p3-invite__close" onClick={closeSlow} type="button"><Icon name="close" size={18} /></button></section>}
+      {!slowNote && renderCard}
+      {inviting && !slowNote && !renderCard && <section className="p3-invite"><div><b>{h("invite")}</b><p>{h("inviteText")}</p></div><button className="p3-invite__go" onClick={props.onToggleEdit} type="button">{h("inviteGo")}</button><button aria-label={t("close")} className="p3-invite__close" onClick={() => { remember(INVITE_KEY, "off"); setInvite(false); }} type="button"><Icon name="close" size={18} /></button></section>}
+      {slowNote && !editing && !flat && <section className="p3-invite p3-invite--slow" role="status"><div><p>{q(slowNote)}</p>
+        {/* After the 3D closed by itself the plan is in Light already: what is kept is that. */}
+        <div className="p3-invite__two">{slowNote === "struggling"
+          ? <><button className="p3-invite__soft" onClick={() => answerSlow(false)} type="button">{q("keep")}</button><button className="p3-invite__go" onClick={() => answerSlow(true)} type="button">{q("useLite")}</button></>
+          : <><button className="p3-invite__soft" onClick={() => answerSlow(true)} type="button">{q("keep")}</button><button className="p3-invite__go" onClick={() => answerSlow(false)} type="button">{q("back")}</button></>}</div></div></section>}
       {guide && building && !editor.chosen && <section className="p3-invite p3-invite--step"><b>2</b><div><p>{h("guideHouse")}</p></div><button aria-label={t("close")} className="p3-invite__close" onClick={() => setGuide(false)} type="button"><Icon name="close" size={18} /></button></section>}
   </>;
   const panelHead = (
@@ -694,10 +888,30 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
         {data.rooms.some((item) => item.id === LOOSE) && <ul><li><button aria-current={!atHome && room?.id === LOOSE} onClick={() => goRoom(LOOSE)} type="button">{t("unassigned")}</button></li></ul>}</div>}
       </div>
   );
-  const builder = building && <div className="p3-panel__body" key="building"><HouseEditor change={change} covers={(part) => { const near = roomsBy(house, part); return { list: [...planCovers].sort((a, b) => Number(near.includes(b.room)) - Number(near.includes(a.room))).map((item) => ({ id: item.entity.entity_id, name: item.entity.name })), hung: dressed.filter((item) => item.part.id === part.id).map((item) => ({ id: item.cover.entity.entity_id, name: item.cover.entity.name })) }; }} editor={editor} h={h} house={house} language={language} look={tint.key} own={own} root={root.current} roomId={room?.id} scene={ready && !pictures ? scene.current as PlanScene | null : null} /></div>;
+  const builder = building && <div className="p3-panel__body" key="building"><HouseEditor cards={garage} change={change} covers={(part) => { const near = roomsBy(house, part); return { list: [...planCovers].sort((a, b) => Number(near.includes(b.room)) - Number(near.includes(a.room))).map((item) => ({ id: item.entity.entity_id, name: item.entity.name })), hung: dressed.filter((item) => item.part.id === part.id).map((item) => ({ id: item.cover.entity.entity_id, name: item.cover.entity.name })) }; }} editor={editor} h={h} house={house} language={language} look={tint.key} outside={place?.on ? (place.flat ? "flat" : "house") : undefined} own={own} root={root.current} roomId={room?.id} scene={ready && !pictures ? scene.current as PlanScene | null : null} /></div>;
   const zoomButtons = (
-        <div className="p3-zoom">{pictures && <button aria-label={q("turn")} className="p3-zoom__turn" onClick={() => { const made = scene.current; if (made && "turn" in made) made.turn(); }} title={q("turn")} type="button"><Icon name="turn" size={28} /></button>}<button aria-label={p("zoomIn")} onClick={() => scene.current?.zoom(0.8)} type="button"><Icon name="zoomIn" size={30} /></button><button aria-label={p("zoomOut")} onClick={() => scene.current?.zoom(1.25)} type="button"><Icon name="zoomOut" size={30} /></button></div>
+        <div className="p3-zoom">{maker && pictures && !job && <button aria-label={r(state3d === "fresh" ? "again" : "make")} className="p3-zoom__turn" onClick={() => setAsking(!asking)} title={r(state3d === "fresh" ? "again" : "make")} type="button"><Icon name="camera" size={28} /></button>}{pictures && !outside && <button aria-label={q("turn")} className="p3-zoom__turn" onClick={() => { const made = scene.current; if (made && "turn" in made) made.turn(); }} title={q("turn")} type="button"><Icon name="turn" size={28} /></button>}<button aria-label={p("zoomIn")} onClick={() => scene.current?.zoom(0.8)} type="button"><Icon name="zoomIn" size={30} /></button><button aria-label={p("zoomOut")} onClick={() => scene.current?.zoom(1.25)} type="button"><Icon name="zoomOut" size={30} /></button></div>
   );
+
+  const beyond = reachable && ready > 0 && <>
+        <div className="p3-marks">
+          <svg aria-hidden="true">{flows.filter((item) => item.color && Math.abs(item.value ?? 0) > 5).map((item) => <path className={item.back ? "p3-flow--back" : undefined} key={item.id} ref={hold3d(pinNodes.current, `::line|${item.id}`)} stroke={item.color} style={{ opacity: 0 }} />)}</svg>
+          {flows.map((item) => <span className="p3-watt" key={item.id} ref={hold3d(pinNodes.current, `::flow|${item.id}`)}>{item.id === "battery" ? `${Math.round(item.value ?? 0)}%` : formatPower(Math.abs(item.value ?? 0), language)}<small>{item.label}</small></span>)}
+          <button className="p3-mark" onClick={() => travel(1)} ref={hold3d(pinNodes.current, "::here")} type="button">{w(place?.flat ? "yourFlat" : "yourHouse")}{place?.flat && <small>{place.flat.mine ? w("floorN", place.flat.mine) : w("ground")}</small>}</button>
+          <button className="p3-mark p3-mark--pin" onClick={() => travel(3)} ref={hold3d(pinNodes.current, "::globe")} type="button"><i />{w(place?.flat ? "yourFlat" : "yourHouse")}</button>
+        </div>
+        <small className="p3-credit">{MAP_CREDIT}</small>
+        {going && <p className="p3-news" role="status">{w(going === "loading" ? "bringing" : "didntCome")}</p>}
+      </>;
+
+  // The page around the house makes room for it (theme-world.ts): "in" the house alone, "out" with the street behind the header.
+  const reaches = embed && !flat && (!editing || building) ? (outside || around ? "out" : "in") : null;
+  useLayoutEffect(() => {
+    const shell = root.current?.closest<HTMLElement>(".app-shell");
+    if (!shell || !reaches) return;
+    shell.dataset.plan = reaches;
+    return () => { delete shell.dataset.plan; };
+  }, [reaches]);
 
   if (embed) return <div className={`fp fp--house${!editing && !flat ? " fp--over" : ""}`}>
     <div className="fp-bar">
@@ -705,17 +919,18 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
       {both && <HDSegmented ariaLabel={p("editPlan")} onChange={(next) => setSide(next as "house" | "rooms")} options={[{ value: "house", label: h("tabHouse") }, { value: "rooms", label: h("tabRooms") }]} value={side} />}
       {!flat && (!editing || building) && floors.length > 1 && <HDSegmented ariaLabel={p("floor")} onChange={goFloor} options={floors.map((item) => ({ value: item.id, label: floorName(item.id) }))} value={floor?.id ?? ""} />}
     </div>
-    <div className={`p3 p3--embed p3--${shape}${pictures ? " p3--lite" : ""}${building ? " p3--building" : ""}${bleed.left ? "" : " p3--beside"}`} ref={root as React.RefObject<HTMLDivElement>} style={{ "--p": `${unit || 0.8}px`, ...(flat || (editing && !building) ? {} : { "--bl": `${bleed.left}px`, "--br": `${bleed.right}px`, "--bb": `${bleed.bottom}px`, "--round": bleed.round }) } as CSSProperties}>
+    <div className={`p3 p3--embed p3--${shape}${pictures ? " p3--lite" : ""}${building ? " p3--building" : ""}${reachable ? " p3--reach" : ""}${outside ? " p3--outside" : ""}${around ? " p3--around" : ""}`} ref={root as React.RefObject<HTMLDivElement>} style={{ "--p": `${unit || 0.8}px`, ...(flat || (editing && !building) ? {} : { "--bl": `${bleed.left}px`, "--bt": `${bleed.top}px`, "--br": `${bleed.right}px`, "--bb": `${bleed.bottom}px`, "--round": bleed.round }) } as CSSProperties}>
       <div className="p3-stage" ref={stage}>
         {drawing}
         {!flat && (!editing || building) && house.rooms.length > 0 && zoomButtons}
+        {beyond}
       </div>
       {building && <aside aria-label={room && name(room)} className="p3-panel" hidden={!room} ref={panel}>{panelHead}{builder}</aside>}
     </div>
     {modal && <EntityModal entity={modal} hass={hass} language={language} onClose={() => setModal(null)} roomName={roomName(modal)} t={t} />}
   </div>;
 
-  return <main className={`screen p3 p3--${shape}${short ? " p3--short" : ""}${editing ? " screen--editing" : ""}${pictures ? " p3--lite" : ""}${sheet ? " p3--sheet" : ""}${guide && both && !building ? " p3--drawing" : ""}${floors.length > 1 ? " p3--floors" : ""}`} ref={root} style={{ "--p": `${unit || 0.8}px` } as CSSProperties}>
+  return <main className={`screen p3 p3--${shape}${wide ? " p3--cards" : ""}${short ? " p3--short" : ""}${editing ? " screen--editing" : ""}${pictures ? " p3--lite" : ""}${sheet ? " p3--sheet" : ""}${guide && both && !building ? " p3--drawing" : ""}${floors.length > 1 ? " p3--floors" : ""}${reachable ? " p3--reach" : ""}${outside ? " p3--outside" : ""}${around ? " p3--around" : ""}`} ref={root} style={{ "--p": `${unit || 0.8}px` } as CSSProperties}>
     <div className="p3-stage" ref={stage}>
       {drawing}
 
@@ -741,6 +956,7 @@ export function Plan3DLayout(props: Plan3DLayoutProps) {
         </svg></button>{corner && !inviting && editButton}</div>
         {zoomButtons}
       </>}
+      {beyond}
     </div>
 
     <aside aria-label={atHome ? p("house") : room && name(room)} className="p3-panel" hidden={!room} ref={panel}>
@@ -791,6 +1007,9 @@ export function HousePlan({ embedded, onOpenRoom, ...props }: ScreenProps & { em
     {body}
   </main>;
 }
+
+/** Keeps a mark of the view from outside where placePins finds it. */
+const hold3d = (nodes: Map<string, HTMLElement>, key: string) => (node: HTMLElement | SVGElement | null) => { if (node) nodes.set(key, node as HTMLElement); else nodes.delete(key); };
 
 /** Colors of light added up, each with its share. */
 function mix(colors: Array<[string, number]>): string {

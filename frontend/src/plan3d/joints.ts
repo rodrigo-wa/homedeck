@@ -21,7 +21,7 @@ export function joinWalls(walls: Wall[], thick: number, thin: number): { runs: R
   // A wall is divided where another one ends against it or crosses it. A window stays in one piece.
   const runs: Run[] = [];
   for (const run of all) {
-    const marks = run.wall.door || run.wall.window ? [] : all.filter((other) => !other.wall.door && other.along !== run.along && between(other.at, run.from, run.to) && run.at > other.from - NEAR && run.at < other.to + NEAR).map((other) => other.at).sort((a, b) => a - b);
+    const marks = run.wall.door || run.wall.window ? [] : all.filter((other) => !other.wall.door && !other.wall.look && other.along !== run.along && between(other.at, run.from, run.to) && run.at > other.from - NEAR && run.at < other.to + NEAR).map((other) => other.at).sort((a, b) => a - b);
     let from = run.from;
     for (const mark of [...marks, run.to]) {
       if (mark - from < NEAR) continue;
@@ -40,12 +40,16 @@ export function joinWalls(walls: Wall[], thick: number, thin: number): { runs: R
     spot.ends.push({ run, end });
   }
   for (const { ends, x, z } of spots) {
-    const solid = ends.filter(({ run }) => !run.wall.door);
-    if (solid.length === 0) continue;
+    const solid = ends.filter(({ run }) => !run.wall.door && !run.wall.look);
+    if (ends.every(({ run }) => run.wall.door)) continue;
     // Ending against a window's wall, it stops at its face.
     const pane = runs.find((run) => run.wall.window && Math.abs((run.along === "x" ? z : x) - run.at) < NEAR && between(run.along === "x" ? x : z, run.from, run.to));
     if (pane) { for (const { end, run } of ends) if (run.along !== pane.along) run.cut[end] = thick / 2; continue; }
-    if (!solid.some(({ run }) => run.along === "x") || !solid.some(({ run }) => run.along === "z")) continue;
+    // A railing has posts of its own, and stops at the face of a wall it reaches from the side.
+    if (!solid.some(({ run }) => run.along === "x") || !solid.some(({ run }) => run.along === "z")) {
+      for (const { end, run } of ends) if (run.wall.look && solid.some((other) => other.run.along !== run.along)) run.cut[end] = thick / 2;
+      continue;
+    }
     const fence = solid.every(({ run }) => run.wall.fence);
     const size = fence ? thin : thick;
     for (const { end, run } of ends) run.cut[end] = size / 2;

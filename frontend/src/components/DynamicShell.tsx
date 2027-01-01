@@ -18,6 +18,7 @@ import { currentSky } from "../sky";
 import { HassContext } from "./HDIcon";
 import type { Occasion } from "../seasons";
 import { setLite } from "../lite";
+import { useRenderBusy } from "../plan3d/render/job";
 
 type Palette = [string, string, string, string];
 
@@ -279,12 +280,14 @@ export function DynamicShell({ children, config, data, hass, mode = "grid", seas
     ...(lite ? flatVars(palette, config.cards.text_color === "dark") : {}),
     ...(viewportUnit ? { "--hd-vh": viewportUnit } : {}),
   } as CSSProperties;
+  // One graphics card draws the panel and makes the render: moving glass over it takes the card from both.
+  const making = useRenderBusy();
   return (
-    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background && !lite ? "ambient-animated" : "ambient-still"} ${motion.cards && pro && !lite ? "hd-anim" : ""} ${motion.ui && !lite ? "hd-motion" : ""} ${config.cards?.shine && pro && !lite ? "hd-shine" : ""}${textClasses(config.cards?.text_color, pro && !kids)}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
+    <div className={`app-shell theme-${config.theme} view-${mode} ${bar.on ? `has-keybar${bar.hideDock ? " keybar-nodock" : ""}` : ""} ${kids ? `kids-scene--${kidsScene}` : ""}${sky ? " bg-live-sky" : ""} ${motion.background && !lite && !making ? "ambient-animated" : "ambient-still"} ${motion.cards && pro && !lite && !making ? "hd-anim" : ""} ${motion.ui && !lite && !making ? "hd-motion" : ""} ${config.cards?.shine && pro && !lite && !making ? "hd-shine" : ""}${making ? " hd-making" : ""}${textClasses(config.cards?.text_color, pro && !kids)}`} data-activity={level.toFixed(2)} lang={hass.locale?.language ?? hass.language} ref={shellRef} style={style}>
       {!lite && <div aria-hidden="true" className="ambient-background"><i /><i /><i /></div>}
       {kids && <KidsScene scene={kidsScene} />}
       {sky && <SkyScene sky={sky} />}
-      {festive && (festive.occasion?.effect || festive.fireworks) && <SeasonLayer effect={festive.occasion?.effect ?? null} fireworks={festive.fireworks} intensity={festive.occasion?.phase === "lead" ? 0.45 : 1} />}
+      {festive && !making && (festive.occasion?.effect || festive.fireworks) && <SeasonLayer effect={festive.occasion?.effect ?? null} fireworks={festive.fireworks} intensity={festive.occasion?.phase === "lead" ? 0.45 : 1} />}
       {festive?.occasion && (festive.occasion.phase === "day" || festive.occasion.id === "christmas") && <SeasonDecor id={festive.occasion.id} />}
       <PaletteContext.Provider value={{ palette, preset: config.background.preset }}><HassContext.Provider value={hass}><OccasionContext.Provider value={season?.occasion ?? null}><SparklinesContext.Provider value={Boolean(config.cards?.sparklines)}><SensorSinceContext.Provider value={Boolean(config.cards?.sensor_since)}><LiveCamerasContext.Provider value={config.live_cameras !== false}><PlayersContext.Provider value={config.cards?.players !== false}><CameraWholeContext.Provider value={Boolean(config.camera_whole)}><RoomPowerContext.Provider value={config.cards?.room_power !== false}>{children}</RoomPowerContext.Provider></CameraWholeContext.Provider></PlayersContext.Provider></LiveCamerasContext.Provider></SensorSinceContext.Provider></SparklinesContext.Provider></OccasionContext.Provider></HassContext.Provider></PaletteContext.Provider>
     </div>

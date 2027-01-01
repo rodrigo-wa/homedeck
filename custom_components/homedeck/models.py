@@ -143,6 +143,25 @@ class HomeDeckDoorbellConfig(TypedDict):
     seconds: int
 
 
+class HomeDeckCompanionConfig(TypedDict):
+    """The virtual assistant: a small pet that tells what happens at home."""
+
+    enabled: bool
+    pet: str
+    name: str
+    clock: bool
+    corner: bool
+    side: str
+    after: int
+    buttons: bool
+    off: list[str]
+    lights: int
+    before: int
+    bed: str
+    pace: str
+    reminders: list[dict[str, str]]
+
+
 class HomeDeckAgendaConfig(TypedDict):
     """Calendar and to-do buttons beside the clock on Home."""
 
@@ -207,6 +226,8 @@ class HomeDeckConfig(TypedDict):
     free_rooms: list[str]
     view_mode: str
     plan3d_quality: str
+    # The view from outside the home: where it is, and its floor in a building. None until somebody marks it.
+    plan3d_place: dict[str, Any] | None
     kids_background: str
     preferences: HomeDeckPreferences
     home: HomeDeckHeaderConfig
@@ -225,6 +246,7 @@ class HomeDeckConfig(TypedDict):
     widgets: HomeDeckWidgets
     energy: dict[str, str]
     doorbell: HomeDeckDoorbellConfig
+    companion: HomeDeckCompanionConfig
     live_cameras: bool
     camera_whole: bool
     camera_columns: int
@@ -266,6 +288,7 @@ def default_config() -> HomeDeckConfig:
         "free_rooms": [],
         "view_mode": "grid",
         "plan3d_quality": "auto",
+        "plan3d_place": None,
         "kids_background": "sky",
         "preferences": {
             "temperature_unit": "auto",
@@ -357,6 +380,7 @@ def default_config() -> HomeDeckConfig:
         "recent_media": [],
         "energy": {key: "" for key in ENERGY_FIELDS},
         "doorbell": {"enabled": False, "trigger": "", "camera": "", "seconds": 60},
+        "companion": {"enabled": False, "pet": "deck", "name": "", "clock": True, "corner": True, "side": "right", "after": 10, "buttons": True, "off": [], "lights": 4, "before": 30, "bed": "22:00", "pace": "normal", "reminders": []},
         "live_cameras": True,
         "camera_whole": False,
         "camera_columns": 2,

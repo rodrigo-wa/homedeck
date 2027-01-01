@@ -8,6 +8,8 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .frontend import async_register_frontend, async_unregister_frontend
 from .license import async_start_refresh
+from .maps_view import async_register_maps
+from .renders import async_register_renders
 from .recap import async_start_recap
 from .storage import async_load_config
 from .websocket import async_register_websocket_commands
@@ -20,6 +22,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up HomeDeck and its local WebSocket API."""
     hass.data.setdefault(DOMAIN, {})
     async_register_websocket_commands(hass)
+    async_register_maps(hass)
+    async_register_renders(hass)
     return True
 
 

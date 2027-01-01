@@ -81,7 +81,8 @@ class Diorama {
     }
     const palettes: Record<string, Palette> = { ...PALETTES, accent: cloth(accent[0]), accent2: cloth(accent[1]), bed: { ...WOOD, light: accent[0], soft: "#f3eee6" } };
     for (const piece of pieces) {
-      const mesh = buildPiece(piece, shapes);
+      // A paper model keeps its paper car.
+      const mesh = buildPiece({ ...piece, car: undefined }, shapes);
       if (!mesh) continue;
       mesh.scale.set(piece.sx ?? 1, piece.sy ?? 1, piece.sz ?? 1);
       mesh.geometry = mesh.geometry.clone();

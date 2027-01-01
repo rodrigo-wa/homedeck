@@ -93,7 +93,8 @@ export function planModel(house: House3D, roomId: string, kind: RoomKind, turn =
     if (!edge) return [];
     return [part.type === "window" ? { type: "window", wall: wall_, line: edge.line, at: along, w: Math.min(part.w, 2.2), h: 0.95, y: 1.05 } : { type: "door", wall: wall_, line: edge.line, at: along, w: Math.min(part.w, 1), h: 2.05, y: 0 }];
   });
-  return { floor, walls: edges, ground, lines, wall, height, pieces, onWall, lamps, accent: ACCENTS[turn % ACCENTS.length] };
+  // The colors somebody chose for the room in the 3D plan.
+  return { floor, walls: edges, ground: room.paint?.floor ?? ground, lines, wall: room.paint?.wall ?? wall, height, pieces, onWall, lamps, accent: ACCENTS[turn % ACCENTS.length] };
 }
 
 /** The walls at the back of a room of any shape: the edges of its floor that look north or west with no floor beyond. */

@@ -12,6 +12,9 @@ import { EntityModal } from "./EntityModal";
 import { HDIcon, isIconName, type IconName } from "./HDIcon";
 import { HDSelect, HDSegmented } from "./HDSelect";
 import { PageIconButton } from "./RoomOptions";
+import { carText } from "../plan3d-cars-i18n";
+import { CAR_COLOR, carOf, guessCar } from "../plan3d/car-list";
+import { CarColors, CarModelRows } from "./CarPicker";
 
 // Vehicle cards (Pro): a car or motorbike with its battery or fuel, charging, range and whereabouts.
 // Point the card at the vehicle's device (and, if it has one, the charger's: a wallbox or smart plug)
@@ -89,7 +92,7 @@ export function vehicleEntities(hass: HomeAssistant, vehicle: HomeDeckVehicle): 
 
 const number = (state?: HassEntity) => { const value = Number.parseFloat(state?.state ?? ""); return Number.isFinite(value) ? value : null; };
 
-interface VehicleStatus {
+export interface VehicleStatus {
   level: number | null;
   levelKind: "battery" | "fuel";
   charging: boolean;
@@ -104,7 +107,7 @@ interface VehicleStatus {
   odometer: string | null;
 }
 
-function vehicleStatus(hass: HomeAssistant, vehicle: HomeDeckVehicle, slots: Found, language: string | undefined, t: T): VehicleStatus {
+export function vehicleStatus(hass: HomeAssistant, vehicle: HomeDeckVehicle, slots: Found, language: string | undefined, t: T): VehicleStatus {
   const get = (slot: VehicleSlot) => (slots[slot] ? hass.states[slots[slot]!] : undefined);
   const kind = vehicle.kind ?? "ev";
   const battery = number(get("battery"));
@@ -283,7 +286,7 @@ function slotOptions(hass: HomeAssistant, slot: VehicleSlot, own: string[]): str
 }
 
 /** Edit mode: what the vehicle is and where its readings come from. */
-export function VehicleSheet({ hass, onChange, onClose, t, vehicle }: { hass: HomeAssistant; onChange: (vehicle: HomeDeckVehicle) => void; onClose: () => void; t: T; vehicle: HomeDeckVehicle }) {
+export function VehicleSheet({ hass, language, onChange, onClose, t, vehicle }: { hass: HomeAssistant; language?: string; onChange: (vehicle: HomeDeckVehicle) => void; onClose: () => void; t: T; vehicle: HomeDeckVehicle }) {
   const [name, setName] = useState(vehicle.name);
   useEffect(() => setName(vehicle.name), [vehicle.name]);
   useEscape(onClose);
@@ -291,6 +294,9 @@ export function VehicleSheet({ hass, onChange, onClose, t, vehicle }: { hass: Ho
   const own = [...deviceEntities(hass, vehicle.device), ...deviceEntities(hass, vehicle.charger)];
   const label = (id: string) => String(hass.states[id]?.attributes.friendly_name ?? id);
   const kind = vehicle.kind ?? "ev";
+  /** The car Home Assistant says this device is ("Volkswagen", "ID.3"), when the list has it. */
+  const guess = (id?: string) => { const device = id ? hass.devices?.[id] : undefined; return device && guessCar(device.manufacturer, device.model, device.name_by_user, device.name); };
+  const setCar = (car: string | undefined) => onChange({ ...vehicle, car, ...(car && !vehicle.color ? { color: CAR_COLOR } : {}) });
   const relevant = SLOT_ORDER.filter((slot) => !(kind === "ev" && slot === "fuel") && !(kind === "fuel" && ["battery", "charging", "plug", "power", "time", "charge_switch"].includes(slot)));
   const setSlot = (slot: VehicleSlot, value: string) => {
     const entities = { ...(vehicle.entities ?? {}) };
@@ -306,8 +312,13 @@ export function VehicleSheet({ hass, onChange, onClose, t, vehicle }: { hass: Ho
         <input aria-label={t("vehicleName")} maxLength={60} onBlur={() => { if (name.trim() !== vehicle.name) onChange({ ...vehicle, name: name.trim() }); }} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} placeholder={t("vehicleName")} value={name} />
       </div>
       <div className="hd-vehicle-edit__row hd-vehicle-edit__row--stack"><span>{t("vehicleKind")}</span><HDSegmented ariaLabel={t("vehicleKind")} onChange={(value) => onChange({ ...vehicle, kind: value as VehicleKind })} options={[{ value: "ev", label: t("vehicleEv") }, { value: "phev", label: t("vehiclePhev") }, { value: "fuel", label: t("vehicleCombustion") }, { value: "moto", label: t("vehicleMoto") }]} value={kind} /></div>
-      <div className="hd-vehicle-edit__row"><span>{t("vehicleColor")}</span><div className="hd-vehicle-edit__colors" role="radiogroup" aria-label={t("vehicleColor")}>{VEHICLE_COLORS.map((color) => <button aria-checked={(vehicle.color ?? VEHICLE_COLORS[0]) === color} aria-label={color} key={color} onClick={() => onChange({ ...vehicle, color })} role="radio" style={{ background: color }} type="button" />)}</div></div>
-      <div className="hd-vehicle-edit__row"><span>{t("vehicleDevice")}<small>{t("vehicleDeviceHint")}</small></span><HDSelect ariaLabel={t("vehicleDevice")} onChange={(device) => onChange({ ...vehicle, device: device || undefined, name: vehicle.name || (device ? String(hass.devices?.[device]?.name_by_user || hass.devices?.[device]?.name || "") : "") })} options={[{ value: "", label: t("vehicleNoDevice") }, ...deviceOptions(hass, false)]} value={vehicle.device ?? ""} /></div>
+      {kind !== "moto" && <>
+        <CarModelRows guess={guess(vehicle.device)} language={language} onChange={setCar} row="hd-vehicle-edit__row" value={vehicle.car} />
+        <p className="hd-vehicle-edit__hint">{carText(language)("cardHint")}</p>
+      </>}
+      <div className="hd-vehicle-edit__row"><span>{t("vehicleColor")}</span>{kind !== "moto" && carOf(vehicle.car) ? <CarColors className="hd-vehicle-edit__colors" language={language} onChange={(color) => onChange({ ...vehicle, color })} value={vehicle.color ?? CAR_COLOR} />
+        : <div className="hd-vehicle-edit__colors" role="radiogroup" aria-label={t("vehicleColor")}>{VEHICLE_COLORS.map((color) => <button aria-checked={(vehicle.color ?? VEHICLE_COLORS[0]) === color} aria-label={color} key={color} onClick={() => onChange({ ...vehicle, color })} role="radio" style={{ background: color }} type="button" />)}</div>}</div>
+      <div className="hd-vehicle-edit__row"><span>{t("vehicleDevice")}<small>{t("vehicleDeviceHint")}</small></span><HDSelect ariaLabel={t("vehicleDevice")} onChange={(device) => onChange({ ...vehicle, device: device || undefined, ...(!vehicle.car && kind !== "moto" && guess(device) ? { car: guess(device)!.id, color: vehicle.color ?? CAR_COLOR } : {}), name: vehicle.name || (device ? String(hass.devices?.[device]?.name_by_user || hass.devices?.[device]?.name || "") : "") })} options={[{ value: "", label: t("vehicleNoDevice") }, ...deviceOptions(hass, false)]} value={vehicle.device ?? ""} /></div>
       {kind !== "fuel" && <div className="hd-vehicle-edit__row"><span>{t("vehicleCharger")}<small>{t("vehicleChargerHint")}</small></span><HDSelect ariaLabel={t("vehicleCharger")} onChange={(charger) => onChange({ ...vehicle, charger: charger || undefined })} options={[{ value: "", label: t("vehicleNoCharger") }, ...deviceOptions(hass, true)]} value={vehicle.charger ?? ""} /></div>}
       <h3 className="hd-vehicle-edit__title">{t("vehicleReadings")}</h3>
       <p className="hd-vehicle-edit__hint">{t("vehicleReadingsHint")}</p>

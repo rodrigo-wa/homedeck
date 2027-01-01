@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { carCoat, carSurface } from "./carshape";
 import { MORE } from "./furniture2";
-import { ball, box, type Build, legs, tint, TONES, tube } from "./shapes";
+import { type Facts, isPadded, lookOf, materialOf } from "./choose";
+import { finished, finishMark, furniture } from "./finish";
+import { canFinish, colorOf, type Finish, FINISH_HUE, relief, type Slot, slotOf, SLOTS } from "./slots";
+import { ball, box, type Build, legs, type Shape, tint, TONES, tube } from "./shapes";
 import type { Piece } from "./types";
 
 // Furniture drawn in code: one family of soft lavender shapes, a few kB in all, sized by the piece itself.
@@ -121,33 +125,78 @@ const BUILD: Record<string, Build> = {
   aircon: () => [box(0.95, 0.28, 0.22, 0, 0, 0, "soft", 0.06), box(0.8, 0.03, 0.02, 0, 0.05, 0.11, "mid", 0.008)],
 };
 
-/** Gives a piece the colors of the background: each vertex remembers the tone it was drawn in. */
-export function paintPiece(mesh: THREE.Mesh, inTint: (drawn: string) => string) {
-  const colors = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
+/** What part of a piece each of its shapes is. */
+export function slotsOf(kind: string, parts: Shape[]) {
+  return parts.map((part) => {
+    part.computeBoundingBox();
+    const { max, min } = part.boundingBox!;
+    return slotOf(kind, (part.userData.tone as string | undefined) ?? "body", max.x - min.x, max.y - min.y, max.z - min.z, min.y);
+  });
+}
+
+/** One shape of a piece: what part it is, its material in the render, the side it is longest on, and its points. */
+interface Bit { slot: Slot | null; material: string; along: number; from: number; to: number }
+
+/** Gives a piece the colors of the background: each vertex remembers the tone it was drawn in. The parts that have a
+ * color of their own keep it in any background. `real`: the colors and materials it has in the render instead. */
+export function paintPiece(mesh: THREE.Mesh, inTint: (drawn: string) => string, real = false) {
+  const colors = mesh.geometry.getAttribute("color") as THREE.BufferAttribute | undefined;
+  // A car keeps its own color.
+  if (!colors) return;
   const memory = mesh.geometry.userData;
-  const drawn: string[] = Object.values(TONES);
+  const drawn: string[] = Object.values(TONES); const names = Object.keys(TONES);
   memory.tones ??= (() => {
     const reds = drawn.map((hex) => new THREE.Color(hex).r);
     return Uint8Array.from({ length: colors.count }, (_, i) => { const red = colors.getX(i); return reds.reduce((best, r, at) => (Math.abs(r - red) < Math.abs(reds[best] - red) ? at : best), 0); });
   })();
+  const tones = memory.tones as Uint8Array;
   // Leaves turn a soft green outside the lilac: the hue of the background would make them purple or blue.
   const painted = drawn.map((hex) => new THREE.Color(hex === TONES.water ? hex : hex === TONES.leaf && inTint(hex) !== hex ? "#7d9678" : inTint(hex)));
-  (memory.tones as Uint8Array).forEach((tone, i) => colors.setXYZ(i, painted[tone].r, painted[tone].g, painted[tone].b));
+  const piece = mesh.userData.piece as Piece | undefined; const bits = memory.bits as Bit[] | undefined;
+  if (!piece || !bits) { tones.forEach((tone, i) => { const color = painted[tone]; colors.setXYZ(i, color.r, color.g, color.b); }); colors.needsUpdate = true; return; }
+  const marks = new Float32Array(colors.count); let any = false;
+  for (const { along, from, material, slot, to } of bits) {
+    const chosen = slot && canFinish(piece.kind, slot) ? piece.t?.[slot] as Finish | undefined : undefined;
+    const look = real ? lookOf(chosen ? piece : { ...piece, t: undefined }, slot, material) : null;
+    // Out of the editor, wood nobody gave a color is the brown of wood, and not the color of the background.
+    const own = look?.color ?? colorOf(piece, slot) ?? (chosen && FINISH_HUE[chosen]);
+    const color = own ? new THREE.Color(real ? own : relief(own, names[tones[from]])) : painted[tones[from]];
+    const mark = finishMark(look ? look.finish : chosen ?? null, along); any ||= mark > 0;
+    for (let i = from; i < to; i += 1) colors.setXYZ(i, color.r, color.g, color.b);
+    marks.fill(mark, from, to);
+  }
+  if (any) mesh.geometry.setAttribute("finish", new THREE.BufferAttribute(marks, 1)); else mesh.geometry.deleteAttribute("finish");
   colors.needsUpdate = true;
 }
-
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 });
+/** The surface a piece is drawn with, once it is painted. */
+export const surfaceOf = (mesh: THREE.Mesh) => { if (mesh.geometry.getAttribute("color")) mesh.material = mesh.geometry.getAttribute("finish") ? finished : furniture; };
 
 /** Shapes already made, so moving one piece in the editor doesn't draw the whole house again. */
 export class Shapes {
   private made = new Map<string, THREE.BufferGeometry>();
-  get({ kind, w, d }: Piece): THREE.BufferGeometry | null {
-    const key = [kind, w, d].join();
+  /** A car of a real model, once its file is here. */
+  car(look: NonNullable<Piece["car"]>): THREE.BufferGeometry | null {
+    const key = ["car", look.shape, look.l, look.w, look.h].join();
+    const shape = this.made.get(key) ?? carSurface(look);
+    if (shape) this.made.set(key, shape);
+    return shape;
+  }
+  /** `outdoor`: it stands in a garden, where some are made of something else. */
+  get({ kind, w, d, p, room, t }: Piece, outdoor = false): THREE.BufferGeometry | null {
+    // Two of the same in different colors are two shapes: the colors are in their points.
+    const key = [kind, w, d, p || room || t ? JSON.stringify([p, room, t]) : "", outdoor].join();
     const known = this.made.get(key);
     if (known) return known;
     const parts = BUILD[kind]?.({ w, d });
     if (!parts) return null;
     const shape = mergeGeometries(parts);
+    const slots = slotsOf(kind, parts); let from = 0;
+    const bits = parts.map((part, i): Bit => {
+      const facts = part.userData as Facts & { r?: number }; part.computeBoundingBox(); const { max, min } = part.boundingBox!; const size = [max.x - min.x, max.y - min.y, max.z - min.z];
+      const { d: deep = 0, h: high = 0, r = 0, w: wide = 0 } = facts;
+      return { slot: slots[i], material: materialOf(kind, { ...facts, padded: isPadded(kind, r, wide, high, deep) }, i, outdoor), along: size.indexOf(Math.max(...size)), from, to: from += part.getAttribute("position").count };
+    });
+    shape.userData = { bits };
     parts.forEach((part) => part.dispose());
     shape.computeBoundingBox();
     this.made.set(key, shape);
@@ -157,10 +206,20 @@ export class Shapes {
   trim(used: Set<THREE.BufferGeometry>) { for (const [key, shape] of this.made) if (!used.has(shape)) { shape.dispose(); this.made.delete(key); } }
 }
 
-export function buildPiece(piece: Piece, shapes: Shapes): THREE.Mesh<THREE.BufferGeometry, THREE.Material> | null {
-  const shape = shapes.get(piece);
+/** The parts of a piece that can have a color, in the order they are chosen, with the color each one is made in. */
+export function partsOf(piece: Piece, shapes: Shapes, outdoor: boolean): Array<{ slot: Slot; color?: string; hue: string }> {
+  const bits = (shapes.get({ ...piece, car: undefined }, outdoor)?.userData.bits ?? []) as Bit[]; const size = new Map<string, number>();
+  // Out of several materials in one part, the one there is most of.
+  for (const { from, material, slot, to } of bits) size.set(`${slot}|${material}`, (size.get(`${slot}|${material}`) ?? 0) + to - from);
+  return SLOTS.flatMap((slot) => { const mine = bits.filter((bit) => bit.slot === slot); if (mine.length === 0) return []; const most = mine.reduce((a, b) => (size.get(`${slot}|${b.material}`)! > size.get(`${slot}|${a.material}`)! ? b : a));
+    return [{ slot, color: colorOf(piece, slot), hue: lookOf({ kind: piece.kind, t: piece.t }, slot, most.material).color }]; });
+}
+
+export function buildPiece(piece: Piece, shapes: Shapes, outdoor = false): THREE.Mesh<THREE.BufferGeometry, THREE.Material> | null {
+  const car = piece.car ? shapes.car(piece.car) : null;
+  const shape = car ?? shapes.get(piece, outdoor);
   if (!shape) return null;
-  const mesh = new THREE.Mesh(shape, material);
+  const mesh = new THREE.Mesh(shape, (car && carCoat(piece.car!)) || furniture);
   mesh.userData.piece = piece;
   mesh.position.set(piece.x, piece.y ?? 0, piece.z);
   mesh.rotation.y = piece.turn ?? 0;

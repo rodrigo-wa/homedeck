@@ -1,14 +1,21 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { HomeDeckHouse, HomeDeckHousePart, HomeDeckHousePiece } from "../types/config";
 import type { HouseText } from "../plan3d-house-i18n";
+import { CarColors, CarModelRows, carName } from "../components/CarPicker";
+import { HDSelect } from "../components/HDSelect";
+import { carText } from "../plan3d-cars-i18n";
+import { paintText } from "../plan3d-paint-i18n";
+import { CAR_COLOR, type CarCards, carOf } from "./car-list";
 import { CATALOG, GROUPS, highOf, itemOf, type Group } from "./catalog";
+import { Paints, Palettes } from "./Colors";
 import { clamp, Icon, type PlanIcon } from "./Controls";
 import { COVER_KINDS } from "./covers";
-import { fitWall, keepPart, keepPieces, newPart, ROOM_KINDS, settle } from "./house";
+import { ALL, fitWall, FULL, highOfWall, keepPart, keepPieces, newPart, ROOM_KINDS, settle, WALL_LOOKS } from "./house";
+import { HOUSE_PAINTS, type HousePaint, type PaletteName, PALETTES, ROOM_PAINTS, WHOLE } from "./paint";
 import type { Drop, PlanScene } from "./scene";
-import type { House3D, Part, RoomKind } from "./types";
+import type { House3D, Part, Piece, RoomKind, RoomPaint, WallLook } from "./types";
 
 // Changing the 3D house: furniture, doors, windows, walls and what each room is. What nobody touched stays
 // automatic; a room's furniture (and a floor's doors and walls) become a list of their own at the first change.
@@ -83,7 +90,7 @@ export function useHouseEditor({ active, change, house, onRoom, own, roomId, und
   const setSection = (next: Section) => { setChosen(null); setSectionNow(next); };
 
   const piece = active && section !== "parts" && chosen ? house.pieces.find((item) => item.id === chosen) ?? null : null;
-  const part = active && section === "parts" && chosen ? house.parts.find((item) => item.id === chosen) ?? null : null;
+  const part = active && section === "parts" && chosen ? [...house.parts, ...house.sides].find((item) => item.id === chosen) ?? null : null;
   const splitId = (id: string): [string, number] => { const at = id.lastIndexOf("|"); return [id.slice(0, at), Number(id.slice(at + 1))]; };
   const listOf = (now: HomeDeckHouse, room: string) => now.pieces?.[room] ?? keepPieces(house, room);
   const partsOf = (now: HomeDeckHouse) => now.parts ?? house.parts.map((item) => keepPart(item, house.cell));
@@ -93,7 +100,17 @@ export function useHouseEditor({ active, change, house, onRoom, own, roomId, und
     const [room, index] = splitId(id);
     change(label + id, (now) => withList(now, room, listOf(now, room).map((item, i) => (i === index ? { ...item, ...patch } : item))));
   };
-  const setPart = (id: string, patch: Partial<HomeDeckHousePart>, label: string) => change(label + id, (now) => ({ ...now, parts: partsOf(now).map((item, i) => (String(i) === id ? { ...item, ...patch } : item)) }));
+  const setPart = (id: string, patch: Partial<HomeDeckHousePart>, label: string) => {
+    // A wall that comes from the rooms is kept from its first change on.
+    const side = house.sides.find((item) => item.id === id);
+    if (side) {
+      const index = partsOf(own ?? {}).length;
+      change(label + index, (now) => ({ ...now, parts: [...partsOf(now), { ...keepPart(side, house.cell), ...patch }] }));
+      setChosen(String(index));
+      return;
+    }
+    change(label + id, (now) => ({ ...now, parts: partsOf(now).map((item, i) => (String(i) === id ? { ...item, ...patch } : item)) }));
+  };
 
   const pick = (id: string | null) => { setChosen(id); if (id && section !== "parts") onRoom(splitId(id)[0]); if (id && section === "room") setSectionNow("pieces"); };
   const drop = (id: string, at: Drop) => {
@@ -130,10 +147,22 @@ export function useHouseEditor({ active, change, house, onRoom, own, roomId, und
     setChosen(`${room.id}|${index}`);
     onRoom(room.id);
   };
-  const addPart = (type: Part["type"]) => {
+  /** The same railing or fence on every side of the garden or balcony this one is at. */
+  const allAround = () => {
+    if (!part?.open) return;
+    const here = (item: Part) => house.lines.find((line) => line.open && line.along === item.along && Math.abs(line.at - (item.along === "x" ? item.z : item.x)) < 0.01 && line.from < (item.along === "x" ? item.x : item.z) && line.to > (item.along === "x" ? item.x : item.z));
+    const rooms = here(part)?.rooms ?? [];
+    const lines = house.lines.filter((line) => line.open && line.rooms.some((id) => rooms.includes(id)));
+    const gone = new Set(house.parts.filter((item) => item.type === "line" && lines.includes(here(item)!)).map((item) => item.id));
+    const made = lines.map((line): Part => { const middle = (line.from + line.to) / 2; return { ...part, whole: true, along: line.along, x: line.along === "x" ? middle : line.at, z: line.along === "x" ? line.at : middle }; });
+    const kept = partsOf(own ?? {}).filter((_, i) => !gone.has(String(i)));
+    change(`around${Date.now()}`, (now) => ({ ...now, parts: [...kept, ...made.map((item) => keepPart(item, house.cell))] }));
+    setChosen(String(kept.length + Math.max(0, lines.indexOf(here(part)!))));
+  };
+  const addPart = (type: Part["type"], look: Pick<Part, "look" | "high"> = {}) => {
     const room = house.rooms.find((item) => item.id === roomId) ?? house.rooms[0];
     if (!room) return;
-    const made = keepPart(newPart(house, room, type), house.cell);
+    const made = keepPart({ ...newPart(house, room, type), ...look }, house.cell);
     const index = partsOf(own ?? {}).length;
     change(`add${Date.now()}`, (now) => ({ ...now, parts: [...partsOf(now), made] }));
     setChosen(String(index));
@@ -179,7 +208,32 @@ export function useHouseEditor({ active, change, house, onRoom, own, roomId, und
     return () => window.removeEventListener("keydown", listen);
   }, [active]);
 
-  return { section, setSection, chosen, piece, part, pick, drop, add, addPart, remove, turn, copy, setPiece, setPart, setChosen, undo: undoIt };
+  /* the colors */
+  const paintPart = (slot: string, color: string | undefined) => {
+    if (!piece?.id) return;
+    const { [slot]: _, ...rest } = piece.p ?? {}; const p = color ? { ...rest, [slot]: color } : rest;
+    setPiece(piece.id, { p: Object.keys(p).length > 0 ? p : undefined }, `paint${slot}`);
+  };
+  /** What a part is made of. */
+  const finishPart = (slot: string, finish: string | undefined) => {
+    if (!piece?.id) return;
+    const { [slot]: _, ...rest } = piece.t ?? {}; const t = finish ? { ...rest, [slot]: finish } : rest;
+    setPiece(piece.id, { t: Object.keys(t).length > 0 ? t : undefined }, `finish${slot}`);
+  };
+  /** The other pieces like the one in hand take its colors and materials. */
+  const paintAlike = () => {
+    if (!piece) return;
+    const { kind, p, t } = piece; const rooms = [...new Set(house.pieces.filter((item) => item.kind === kind && item.id).map((item) => splitId(item.id!)[0]))];
+    change(`alike${Date.now()}`, (now) => rooms.reduce((all, room) => withList(all, room, listOf(all, room).map((item) => { if (item.k !== kind) return item; const { p: _, t: _t, ...rest } = item; return { ...rest, ...(p ? { p } : {}), ...(t ? { t } : {}) }; })), now));
+  };
+  /** Colors of a room, or of the whole house (WHOLE). */
+  const paintRoom = (room: string, colors: Partial<Record<HousePaint | "made", string | undefined>>, label: string) => change(label, (now) => {
+    const mine = Object.fromEntries(Object.entries({ ...now.paint?.[room], ...colors }).filter(([, color]) => color));
+    const { [room]: _, ...others } = now.paint ?? {}; const paint = Object.keys(mine).length > 0 ? { ...others, [room]: mine } : others;
+    const { paint: _p, ...rest } = now; return Object.keys(paint).length > 0 ? { ...rest, paint } : rest;
+  });
+
+  return { paintPart, finishPart, paintAlike, paintRoom, section, setSection, chosen, piece, part, pick, drop, add, addPart, allAround, remove, turn, copy, setPiece, setPart, setChosen, undo: undoIt };
 }
 export type HouseEditorState = ReturnType<typeof useHouseEditor>;
 
@@ -190,7 +244,7 @@ const degrees = (turn = 0) => ((Math.round((turn * 180) / Math.PI) % 360) + 360)
 /** The buttons over the selected piece, on the house. */
 export function PieceTools({ editor, h, hold }: { editor: HouseEditorState; h: HouseText; hold: (node: HTMLDivElement | null) => void }) {
   const { part, piece } = editor;
-  if (!piece && !part) return null;
+  if ((!piece && !part) || part?.type === "line") return null;
   const tool = (icon: PlanIcon, label: string, run: () => void) => <button aria-label={label} onClick={run} title={label} type="button"><Icon name={icon} size={19} /></button>;
   return <div className="p3-pieces" ref={hold}><div>
     {(piece || part?.type === "wall") && tool("turn", h("turn"), editor.turn)}
@@ -202,15 +256,15 @@ export function PieceTools({ editor, h, hold }: { editor: HouseEditorState; h: H
 
 /** Pictures of the library, drawn one at a time by the 3D engine and kept for this visit. */
 const pictures = new Map<string, string>();
-function useThumb(kind: string, scene: PlanScene | null, look: string) {
-  const key = `${look}|${kind}`;
+function useThumb(kind: string, scene: PlanScene | null, look: string, colors?: Pick<Piece, "p" | "room" | "t">) {
+  const key = `${look}|${kind}${colors?.p || colors?.room || colors?.t ? JSON.stringify([colors.p, colors.room, colors.t]) : ""}`;
   const [src, setSrc] = useState(() => pictures.get(key) ?? "");
   useEffect(() => {
     const known = pictures.get(key);
     if (known) { setSrc(known); return; }
     if (!scene) return;
     const index = CATALOG.filter((item) => item.group === itemOf(kind).group).findIndex((item) => item.kind === kind);
-    const timer = window.setTimeout(() => { const item = itemOf(kind); const made = scene.thumb(kind, item.w, item.d); pictures.set(key, made); setSrc(made); }, 30 + index * 24);
+    const timer = window.setTimeout(() => { const item = itemOf(kind); const made = scene.thumb(kind, item.w, item.d, colors); pictures.set(key, made); setSrc(made); }, 30 + index * 24);
     return () => window.clearTimeout(timer);
   }, [key, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   return src;
@@ -254,10 +308,12 @@ function Slide({ label, max, min, onChange, step, text, value }: { label: string
     <input max={max} min={min} onChange={(event) => onChange(Number(event.target.value))} step={step} style={{ "--at": `${at}%` } as CSSProperties} type="range" value={value} /></label>;
 }
 
-interface HouseEditorProps { change: Change; covers: (part: Part) => { list: Array<{ id: string; name: string }>; hung: Array<{ id: string; name: string }> }; editor: HouseEditorState; h: HouseText; house: House3D; language?: string; look: string; own: HomeDeckHouse | undefined; root: HTMLElement | null; roomId?: string; scene: PlanScene | null }
+interface HouseEditorProps { cards: CarCards; change: Change; covers: (part: Part) => { list: Array<{ id: string; name: string }>; hung: Array<{ id: string; name: string }> }; editor: HouseEditorState; h: HouseText; house: House3D; language?: string; look: string; /** What the house is seen as from outside, when it is. */ outside?: "house" | "flat"; own: HomeDeckHouse | undefined; root: HTMLElement | null; roomId?: string; scene: PlanScene | null }
 
 /** The panel while the 3D house is being changed. */
-export function HouseEditor({ change, covers, editor, h, house, language, look, own, root, roomId, scene }: HouseEditorProps) {
+export function HouseEditor({ cards, change, covers, editor, h, house, language, look, outside, own, root, roomId, scene }: HouseEditorProps) {
+  const c = useMemo(() => paintText(language), [language]);
+  const [whole, setWhole] = useState(false);
   const { part, piece, section } = editor;
   const room = house.rooms.find((item) => item.id === roomId);
   const [group, setGroup] = useState<Group>(() => groupOf(room?.kind));
@@ -280,11 +336,17 @@ export function HouseEditor({ change, covers, editor, h, house, language, look, 
     const tall = highOf(item, piece.w); const high = piece.h ?? tall; const up = piece.y ?? 0;
     body = <div className="p3-scroll p3-edited" key={id}>
       {back}
-      <Picture kind={piece.kind} look={look} scene={scene} /><h3>{h(`i_${piece.kind}` as Parameters<HouseText>[0])}</h3>
-      <Slide {...range(item.w)} label={h("width")} onChange={(value) => editor.setPiece(id, { w: value }, "w")} text={metres(w)} value={w} />
+      {!piece.car && <Picture look={look} piece={piece} scene={scene} />}<h3>{h(`i_${piece.kind}` as Parameters<HouseText>[0])}</h3>
+      {(piece.kind === "car" || piece.kind === "suv") && <CarChoice cards={cards} language={language} onChange={(patch) => editor.setPiece(id, patch, "car")} piece={piece} />}
+      {!piece.car && scene && (() => { const slots = scene.parts(piece); const alike = house.pieces.filter((other) => other.kind === piece.kind); return slots.length > 0 && <>
+        <Paints c={c} key={piece.kind} onFinish={editor.finishPart} onPick={editor.paintPart} rows={slots.map(({ slot, color, finishes, hue }) => ({ id: slot, label: c(`s_${slot}`), color, hue, own: Boolean(piece.p?.[slot]), finishes, finish: piece.t?.[slot] }))} title={<h3 className="p3-sub">{c("colors")}</h3>} />
+        {alike.some((other) => JSON.stringify([other.p, other.t]) !== JSON.stringify([piece.p, piece.t])) && <Act icon="copy" label={c("sameKind")} run={editor.paintAlike} />}
+      </>; })()}
+      {/* A real model has its own measures. */}
+      {!piece.car && <><Slide {...range(item.w)} label={h("width")} onChange={(value) => editor.setPiece(id, { w: value }, "w")} text={metres(w)} value={w} />
       <Slide {...range(item.d)} label={h("depth")} onChange={(value) => editor.setPiece(id, { d: value }, "d")} text={metres(d)} value={d} />
       {/* A rug is flat. */}
-      {tall > 0.06 && <Slide {...range(tall)} label={h("tall")} onChange={(value) => editor.setPiece(id, { h: value }, "h")} text={metres(high)} value={high} />}
+      {tall > 0.06 && <Slide {...range(tall)} label={h("tall")} onChange={(value) => editor.setPiece(id, { h: value }, "h")} text={metres(high)} value={high} />}</>}
       <Slide label={h("lift")} max={Math.max(2.4, Math.ceil(up * 2) / 2)} min={0} onChange={(value) => editor.setPiece(id, { e: value }, "e")} step={0.05} text={metres(up)} value={up} />
       <Slide label={h("angle")} max={345} min={0} onChange={(value) => editor.setPiece(id, { r: value }, "r")} step={15} text={`${angle}°`} value={angle} />
       <div className="p3-acts"><Act icon="turn" label={h("turn")} run={editor.turn} /><Act icon="copy" label={h("copy")} run={editor.copy} /><Act icon="trash" label={h("remove")} run={editor.remove} /></div>
@@ -305,11 +367,16 @@ export function HouseEditor({ change, covers, editor, h, house, language, look, 
     </>;
   } else if (section === "parts") {
     const choice = part?.type === "window" ? covers(part) : null;
-    const longest = part?.type === "wall" ? 12 : part?.type === "door" ? 2.4 : 6;
-    body = <div className="p3-scroll" key={part?.id ?? "parts"}>
-      {part ? <>{back}<h3>{h(part.type)}</h3>
-        {part.type !== "wall" && <div className="p3-chips p3-chips--wrap" role="group">{(["door", "window", "open"] as const).map((type) => <button aria-pressed={type === part.type} key={type} onClick={() => editor.setPart(part.id, { t: type }, "type")} type="button">{h(type)}</button>)}</div>}
-        <Slide label={h("width")} max={longest} min={0.4} onChange={(value) => editor.setPart(part.id, { w: value }, "w")} step={0.05} text={metres(part.w)} value={Math.min(longest, part.w)} />
+    const line = part?.type === "line"; const wall = line || part?.type === "wall";
+    const mine = line ? house.lines.find((item) => item.along === part.along && Math.abs(item.at - (part.along === "x" ? part.z : part.x)) < 0.01 && item.from < (part.along === "x" ? part.x : part.z) && item.to > (part.along === "x" ? part.x : part.z)) : null;
+    const longest = mine ? mine.to - mine.from : part?.type === "wall" ? 12 : part?.type === "door" ? 2.4 : 6;
+    body = <div className="p3-scroll" key={mine ? `${mine.along}${mine.at}|${mine.from}` : part?.id ?? "parts"}>
+      {part ? <>{back}<h3>{part.look ? h(`w_${part.look}`) : h(part.type === "line" ? "wall" : part.type)}</h3>
+        {wall && <><div className="p3-looks" role="group">{([undefined, ...Object.keys(WALL_LOOKS)] as Array<WallLook | undefined>).map((look) => <button aria-pressed={part.look === look} key={look ?? "wall"} onClick={() => editor.setPart(part.id, { k: look, h: undefined }, "look")} type="button"><Icon name={look ?? "wall"} size={27} /><span>{h(`w_${look ?? "wall"}`)}</span></button>)}</div>
+          <Slide label={h("tall")} max={FULL} min={0.3} onChange={(value) => editor.setPart(part.id, { h: value }, "high")} step={0.05} text={metres(highOfWall(part))} value={highOfWall(part)} />
+          {!part.look && <div className="p3-chips p3-chips--wrap" role="group">{([["whole", FULL], ["half", 1.1], ["low", 0.5]] as const).map(([name, high]) => <button aria-pressed={Math.abs(highOfWall(part) - high) < 0.01} key={name} onClick={() => editor.setPart(part.id, { h: high }, "high")} type="button">{h(name)}</button>)}</div>}</>}
+        {!wall && <div className="p3-chips p3-chips--wrap" role="group">{(["door", "window", "open"] as const).map((type) => <button aria-pressed={type === part.type} key={type} onClick={() => editor.setPart(part.id, { t: type }, "type")} type="button">{h(type)}</button>)}</div>}
+        <Slide label={h("width")} max={longest} min={0.4} onChange={(value) => editor.setPart(part.id, { w: mine && value > longest - 0.08 ? ALL : value }, "w")} step={0.05} text={metres(part.w)} value={Math.min(longest, part.w)} />
         {choice && choice.list.length > 0 && <><h3 className="p3-sub">{h("cover")}</h3><div className="p3-chips p3-chips--wrap" role="group">
           <button aria-pressed={!part.covers} onClick={() => editor.setPart(part.id, { c: undefined }, "cover")} type="button">{h("auto")}{!part.covers && choice.hung.length > 0 && `: ${choice.hung.map((item) => item.name).join(" + ")}`}</button>
           <button aria-pressed={part.covers?.length === 0} onClick={() => editor.setPart(part.id, { c: [] }, "cover")} type="button">{h("none")}</button>
@@ -321,16 +388,25 @@ export function HouseEditor({ change, covers, editor, h, house, language, look, 
           <button aria-pressed={!chosen} onClick={() => change(`model${id}`, (now) => { const { [id]: _, ...covers } = now.covers ?? {}; return { ...now, covers }; })} type="button">{h("auto")}</button>
           {COVER_KINDS.map((kind) => <button aria-pressed={chosen === kind} key={kind} onClick={() => change(`model${id}`, (now) => ({ ...now, covers: { ...now.covers, [id]: kind } }))} type="button">{h(`c_${kind}`)}</button>)}
         </div></div>; })}
-        <div className="p3-acts">{part.type === "door" && <Act icon="flip" label={h("flip")} run={editor.turn} />}{part.type === "wall" && <Act icon="turn" label={h("turn")} run={editor.turn} />}<Act icon="trash" label={h("remove")} run={editor.remove} /></div>
+        <div className="p3-acts">{part.type === "door" && <Act icon="flip" label={h("flip")} run={editor.turn} />}{part.type === "wall" && <Act icon="turn" label={h("turn")} run={editor.turn} />}{!line && <Act icon="trash" label={h("remove")} run={editor.remove} />}</div>
+        {line && <div className="p3-acts p3-acts--tall">{part.open && (part.look || part.high) && <Act icon="copy" label={h("allAround")} run={editor.allAround} />}{!part.id.startsWith("line|") && <Act icon="undo" label={h("plainWall")} run={editor.remove} />}</div>}
       </> : <>
-        <p className="p3-tip">{h("hintWalls")}</p>
-        <div className="p3-adds">{([["door", "door"], ["window", "window"], ["open", "passage"], ["wall", "wall"]] as Array<[Part["type"], PlanIcon]>).map(([type, icon]) => <button aria-label={`${h("add")}: ${h(type)}`} key={type} onClick={() => editor.addPart(type)} type="button"><Icon name={icon} size={30} /><span>{h(type)}</span></button>)}</div>
+        <p className="p3-tip">{h("hintLooks")}</p>
+        <div className="p3-adds">{([["door", "door", "door"], ["window", "window", "window"], ["open", "open", "passage"], ["wall", "wall", "wall"], ["wall", "half", "halfwall", { high: 1.1 }], ["wall", "fence", "bars", { look: "bars" }]] as Array<[Part["type"], Parameters<HouseText>[0], PlanIcon, Pick<Part, "look" | "high">?]>).map(([type, name, icon, look]) => <button aria-label={`${h("add")}: ${h(name)}`} key={name} onClick={() => editor.addPart(type, look)} type="button"><Icon name={icon} size={30} /><span>{h(name)}</span></button>)}</div>
         <Slide label={h("height")} max={1.4} min={0.5} onChange={(value) => change("height", (now) => ({ ...now, height: value }))} step={0.05} text={`${Math.round(house.height * 100)}%`} value={house.height} />
         {own?.parts && <Act icon="magic" label={h("autoParts")} run={() => change("autoparts", ({ parts: _, ...rest }) => rest)} />}
       </>}
     </div>;
   } else {
-    body = room && <div className="p3-scroll"><h3>{h("what")}</h3>
+    const all = own?.paint?.[WHOLE]; const mine = whole ? all : room && own?.paint?.[room.id];
+    const offered = (whole ? HOUSE_PAINTS : ROOM_PAINTS).filter((name) => (name === "wall" ? whole || room?.kind !== "outdoor" : name === "roof" ? outside === "house" : name === "outside" ? Boolean(outside) : true));
+    const hues = room && scene?.hues(whole ? undefined : room.kind, mine?.made ?? (whole ? undefined : room.paint?.made));
+    const chosen = (Object.keys(PALETTES) as PaletteName[]).find((name) => Object.entries(PALETTES[name]).every(([key, color]) => all?.[key as HousePaint] === color));
+    body = room && <div className="p3-scroll"><h3>{c("colors")}</h3>
+      <div className="p3-tabs p3-tabs--scope" style={{ "--at": whole ? 1 : 0 } as CSSProperties}><i />{([false, true] as const).map((on) => <button aria-pressed={whole === on} key={String(on)} onClick={() => setWhole(on)} type="button">{c(on ? "house" : "here")}</button>)}</div>
+      <Paints c={c} key={whole ? "house" : room.id} onFinish={(_, made) => editor.paintRoom(whole ? WHOLE : room.id, { made }, "roommade")} onPick={(name, color) => editor.paintRoom(whole ? WHOLE : room.id, { [name]: color }, `room${name}`)} rows={offered.map((name) => ({ id: name, label: c(`h_${name}`), color: mine?.[name] ?? (whole ? undefined : room.paint?.[name as keyof RoomPaint]), hue: hues?.[name], own: Boolean(mine?.[name]), ...(name === "floor" ? { finishes: scene?.floorings(whole ? undefined : room.kind), finish: mine?.made } : {}) }))} />
+      {whole && <Palettes c={c} chosen={chosen} onPick={(name) => editor.paintRoom(WHOLE, name ? PALETTES[name] : { wall: undefined, floor: undefined, wood: undefined, fabric: undefined, door: undefined }, `palette${Date.now()}`)} />}
+      <h3>{h("what")}</h3>
       <div className="p3-chips p3-chips--wrap" role="group">{ROOM_KINDS.map((kind) => <button aria-pressed={kind === room.kind} key={kind} onClick={() => change(`kind${kind}`, (now) => ({ ...now, kinds: { ...now.kinds, [room.id]: kind } }))} type="button">{h(`k_${kind}`)}</button>)}</div>
       <div className="p3-acts p3-acts--tall">
         {own?.pieces?.[room.id] && <Act icon="magic" label={h("autoPieces")} run={() => change(`auto${Date.now()}`, (now) => { const pieces = { ...now.pieces }; delete pieces[room.id]; return { ...now, pieces }; })} />}
@@ -344,8 +420,27 @@ export function HouseEditor({ change, covers, editor, h, house, language, look, 
   </div>;
 }
 
+/** The car of the garage: the one of a vehicle card, or a brand, a model and a color of its own. */
+function CarChoice({ cards, language, onChange, piece }: { cards: CarCards; language?: string; onChange: (patch: Partial<HomeDeckHousePiece>) => void; piece: Piece }) {
+  const c = carText(language);
+  const card = piece.car?.card;
+  const color = piece.c ?? CAR_COLOR;
+  return <div className="p3-car">
+    {cards.length > 0 && <div className="p3-car__row"><span>{c("car")}</span><HDSelect ariaLabel={c("car")} onChange={(value) => {
+      if (value) { onChange({ v: value, m: undefined, c: undefined }); return; }
+      // Its own from here on, starting as it is.
+      const from = cards.find((item) => item.id === card)?.vehicle;
+      onChange({ v: undefined, m: from?.car ?? "", c: from?.color });
+    }} options={[...cards.map(({ id, vehicle }) => ({ value: id, label: [vehicle.name, carName(carOf(vehicle.car)!, language)].filter(Boolean).join(" · ") })), { value: "", label: c("here") }]} value={card ?? ""} /></div>}
+    {card ? <p className="p3-tip">{c("follows")}</p> : <>
+      <CarModelRows language={language} onChange={(m) => onChange({ v: undefined, m: m ?? "", c: m ? color : undefined })} row="p3-car__row" value={piece.m} />
+      {piece.car && <CarColors className="p3-car__colors" language={language} onChange={(next) => onChange({ c: next })} value={color} />}
+    </>}
+  </div>;
+}
+
 const Act = ({ icon, label, run }: { icon: PlanIcon; label: string; run: () => void }) => <button className="p3-act" onClick={run} type="button"><Icon name={icon} size={20} /><span>{label}</span></button>;
-const Picture = ({ kind, look, scene }: { kind: string; look: string; scene: PlanScene | null }) => { const src = useThumb(kind, scene, look); return src ? <img alt="" className="p3-picture" src={src} /> : null; };
+const Picture = ({ look, piece, scene }: { look: string; piece: Piece; scene: PlanScene | null }) => { const src = useThumb(piece.kind, scene, look, piece); return src ? <img alt="" className="p3-picture" src={src} /> : null; };
 const GROUP_OF: Partial<Record<RoomKind, Group>> = { kitchen: "kitchen", dining: "kitchen", bedroom: "bedroom", kids: "kids", bath: "bath", laundry: "laundry", office: "office", outdoor: "outside", garage: "garage", hall: "decor" };
 const groupOf = (kind?: RoomKind): Group => GROUP_OF[kind ?? "living"] ?? "sofas";
 const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

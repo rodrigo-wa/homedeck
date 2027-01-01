@@ -81,6 +81,8 @@ export interface HomeAssistant {
   user?: { id: string; name?: string; is_admin?: boolean };
   /** REST call through Home Assistant (calendar events). */
   callApi?<T>(method: "GET" | "POST", path: string): Promise<T>;
+  /** The same, for what isn't JSON (the maps of the 3D plan). */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   connection: {
     sendMessagePromise<T>(message: Record<string, unknown>): Promise<T>;
     subscribeMessage?<T>(

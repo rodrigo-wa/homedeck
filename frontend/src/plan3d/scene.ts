@@ -4,9 +4,17 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { buildPiece, paintPiece, Shapes } from "./furniture";
+import { AIRY, fence, net, RAIL, type Stuff } from "./fences";
+import { bringCar, carFiles, carHere } from "./carshape";
+import { floorOf } from "./choose";
+import { finished, floorSlab } from "./finish";
+import type { HousePaint } from "./paint";
+import { buildPiece, paintPiece, partsOf, Shapes, surfaceOf } from "./furniture";
+import { canFinish, type Finish, FINISHES, type Flooring, FLOORING_HUE, FLOORINGS, type Slot } from "./slots";
 import { joinWalls, type Run } from "./joints";
 import type { Picture } from "./lite";
+import { mix, smooth } from "./world/mass";
+import { World, type Going, type Marks, type Sky, type WorldSpec } from "./world/world";
 import type { Box, CoverLook, House3D, Insets, LightLook, LightSource, Part, Piece, Wall } from "./types";
 
 // The house in 3D. It draws only while something moves (camera, lights, the opening), so a wall tablet at
@@ -20,6 +28,9 @@ const TALL = 2.05;
 const LOW = 0.72;
 const INNER = 1.2;
 const FENCE = 0.3;
+/** A whole wall in metres, and how high one that can be seen through is drawn when it is that high. */
+const WHOLE = 2.1;
+const OPEN = 1.6;
 const SHADE = 1.7;
 /** Every wall, while the house is being changed. */
 const EDITED = 0.95;
@@ -30,11 +41,17 @@ const FOV = 31;
 const AZ = -0.36;
 const POL = 0.8;
 const HIDDEN = 1; // Layer of the pieces that only cast shadows.
-/** A frame slower than this, on average, makes the plan simpler; than the second, gives it up at once. */
+/** A frame slower than this, on average, makes the plan simpler. */
 const SLOW = 1000 / 22;
-const TOO_SLOW = 1000 / 7;
 /** Already felt by whoever is looking: counted from the opening on. */
 const HEAVY = 1000 / 12;
+
+/** The colors of the house in daylight, as it is seen from outside: what each one drawn for the stage turns into. */
+/** What the background colors in the lights, and stays white while the house is changed. */
+const REAL: Record<string, string> = { "#a39be0": "#ffffff", "#281f46": "#cfc6b8", "#b2aaf0": "#fff6ea", "#67608c": FLOORING_HUE.wood };
+/** What lies around the house is the background itself. */
+const AROUND = "#4b4673";
+const DAY: Record<string, string> = { "#67608c": "#c39f77", "#4f5a78": "#92a179", "#7871a0": "#e8dfd0", "#d6d1ee": "#fffaf0", "#6f68a0": "#30291f", "#b9c4ff": "#bcd6ea", "#7f8ee8": "#26323c", "#4b4673": "#8b9a72", "#9189bd": "#3c4046", "#8a7a98": "#a67c52", "#6f8f74": "#6d8a4c" };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - (1 - t) ** 4;
@@ -47,12 +64,13 @@ export type EditMode = "pieces" | "parts";
 /** Where something was left: a piece, or a door or wall with the direction of its line. */
 export interface Drop { x: number; z: number; along?: "x" | "z" }
 interface Grab { id: string; dx: number; dz: number; live: boolean; at: Drop }
-const PART_COLORS: Record<Part["type"], string> = { door: "#ffc48f", window: "#9ad6ff", open: "#ffffff", wall: "#cbbcff" };
+const PART_COLORS: Record<Part["type"], string> = { door: "#ffc48f", window: "#9ad6ff", open: "#ffffff", wall: "#cbbcff", line: "#9fe3c0" };
 const PICKED = "#f58b4c";
 /** A curtain or blind as built: `lay` puts it where `now` says (0 closed, 1 open). Seen from the street, over a wall
  * that came down, its window would hide it: then it moves from `off`, inside, to the outer face of the wall. */
 interface CoverPart { key: string; group: THREE.Group; hang: THREE.Group; off: number; inner: boolean; front: number; wall: WallPart; w: number; now: number; goal: number; lay: (height: number, shut: number) => void }
 /** Puts a piece where it goes, at its size. `size`: how much of its height it has, while it appears or sinks with its wall. */
+for (const [path, url] of Object.entries(import.meta.glob<string>("../../cars/*.car", { eager: true, query: "?url", import: "default" }))) carFiles[path.split("/").pop()!.replace(".car", "")] = url;
 const stand = (mesh: THREE.Object3D, size = 1, wide = 1) => { const { sx = 1, sy = 1, sz = 1, y = 0 } = mesh.userData.piece as Piece; mesh.scale.set(wide * sx, Math.max(0.001, size * sy), wide * sz); mesh.position.y = y * size; };
 interface LampPart { light: THREE.PointLight; power: number; goal: number; color: THREE.Color; aim: THREE.Color }
 
@@ -70,10 +88,17 @@ export interface SceneOptions {
   /** While editing: something was tapped (null: nothing there), or dragged to a new place. */
   onPick: (id: string | null) => void;
   onDrop: (id: string, at: Drop) => void;
-  /** The device can't keep up even at the simplest, or lost its graphics for good. */
+  /** The device lost its graphics for good. */
   onGiveUp: () => void;
-  /** Somebody asked for this quality: a slow device is only told about, once. */
+  /** Somebody asked for this quality: it isn't lowered on a slow device. */
+  fixed?: boolean;
+  /** The device can't keep up, even at the simplest where the quality may be lowered: only told, nothing changes. */
   onStruggle?: () => void;
+  /** Seen from outside: which stop the view is at or going to (1 the house, 5 the Earth), and how its maps are coming. */
+  onStop?: (stop: number) => void;
+  onGoing?: (going: Going) => void;
+  /** The street shows around the open house, or stopped. */
+  onAround?: (there: boolean) => void;
   /** Draws nothing by itself: it only takes pictures (see `photograph`), of this size in pixels. */
   studio?: { w: number; h: number; az: number };
   /** The house stands on the page of another layout: a soft shadow around it instead of the dark floor of a stage. */
@@ -111,13 +136,21 @@ export class PlanScene {
   private edit: EditMode | null = null;
   private chosen: string | null = null;
   private grab: Grab | null = null;
+  /** What was under the finger when it came down. */
+  private under: string | null = null;
   private cast = 0;
   private studio?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; target: THREE.WebGLRenderTarget };
   private house?: House3D;
   private floor = new THREE.MeshStandardMaterial({ roughness: 0.7 });
   private grass = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   private side = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  /** The colors somebody chose for walls, floors and doors: the background doesn't change them. */
+  private own = new Map<string, THREE.MeshStandardMaterial>();
   private top = new THREE.MeshStandardMaterial({ roughness: 0.7, emissiveIntensity: 0.3 });
+  private metal = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.25 });
+  private wood = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  private green = new THREE.MeshStandardMaterial({ roughness: 1 });
+  private wire = new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   private walls: WallPart[] = [];
   private posts: Array<{ body: THREE.Mesh; cap: THREE.Mesh; walls: WallPart[] }> = [];
   private pieces: Solid[] = [];
@@ -140,9 +173,23 @@ export class PlanScene {
   private quality: number;
   private pace = { frames: 0, sum: 0, skip: 12 };
   private pointers = new Map<number, { x: number; y: number }>();
+  /** Fingers that came down on a pin: alone they are its own, with another one they pinch. */
+  private others = new Set<number>();
+  private stage: HTMLElement | null = null;
   private gesture = { moved: 0, pinch: 0 };
   private watcher: ResizeObserver;
   private gone = false;
+  private world?: World;
+  private worldKey = ""; private spot = "";
+  private sky: Sky = { condition: "", lit: new Set() };
+  /** How much daylight the house has now, and where its light came from last. */
+  private daylit = 0;
+  private lit = "";
+  private hidden = false;
+  /** The distance that shows the whole house. */
+  private fits = 28;
+  /** The street was slow to draw: fewer pixels from then on. */
+  private coarse = false;
   /** Every color of the house that follows the background, as drawn. */
   private paint: Array<[THREE.Color, string]> = [];
 
@@ -165,7 +212,7 @@ export class PlanScene {
     this.home.add(this.shell, this.drapes, this.stuff, this.lights);
     this.scene.add(air, this.home, this.marks);
     const moon = new THREE.DirectionalLight("#b2aaf0", 1.1);
-    this.paint.push([air.color, "#a39be0"], [air.groundColor, "#281f46"], [moon.color, "#b2aaf0"], [this.floor.color, "#67608c"], [this.grass.color, "#4f5a78"], [this.side.color, "#7871a0"], [this.top.color, "#d6d1ee"], [this.top.emissive, "#6f68a0"], [this.glass.color, "#b9c4ff"], [this.glass.emissive, "#7f8ee8"], [this.leaf.color, "#a9a1d0"], [this.cloth.color, "#d3cbef"], [this.slat.color, "#c3bbe6"], [this.cloth.emissive, "#8b80bd"], [this.voile.color, "#e6e0f7"], [this.voile.emissive, "#8b80bd"], [this.slat.emissive, "#8b80bd"]);
+    this.paint.push([this.metal.color, "#9189bd"], [this.wire.color, "#9189bd"], [this.wood.color, "#8a7a98"], [this.green.color, "#6f8f74"], [air.color, "#a39be0"], [air.groundColor, "#281f46"], [moon.color, "#b2aaf0"], [this.floor.color, "#67608c"], [this.grass.color, "#4f5a78"], [this.side.color, "#7871a0"], [this.top.color, "#d6d1ee"], [this.top.emissive, "#6f68a0"], [this.glass.color, "#b9c4ff"], [this.glass.emissive, "#7f8ee8"], [this.leaf.color, "#a9a1d0"], [this.cloth.color, "#d3cbef"], [this.slat.color, "#c3bbe6"], [this.cloth.emissive, "#8b80bd"], [this.voile.color, "#e6e0f7"], [this.voile.emissive, "#8b80bd"], [this.slat.emissive, "#8b80bd"]);
     moon.castShadow = true;
     moon.shadow.mapSize.setScalar(this.quality > 1 ? 1024 : 2048);
     moon.shadow.radius = 5;
@@ -179,11 +226,13 @@ export class PlanScene {
     this.watcher = new ResizeObserver(() => this.resize());
     if (options.studio) { this.resize(); return; }
 
+    // The pins lie over the canvas: a finger that comes down on one still counts for a pinch.
+    const stage = canvas.parentElement!; this.stage = stage;
     document.addEventListener("visibilitychange", this.seen);
-    canvas.addEventListener("pointerdown", this.down);
-    canvas.addEventListener("pointermove", this.move);
-    canvas.addEventListener("pointerup", this.up);
-    canvas.addEventListener("pointercancel", this.up);
+    stage.addEventListener("pointerdown", this.down);
+    stage.addEventListener("pointermove", this.move);
+    stage.addEventListener("pointerup", this.up);
+    stage.addEventListener("pointercancel", this.up);
     canvas.addEventListener("wheel", this.wheel, { passive: false });
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.restored);
@@ -195,15 +244,16 @@ export class PlanScene {
     this.gone = true;
     cancelAnimationFrame(this.raf);
     this.watcher.disconnect();
-    const { canvas } = this;
+    const { canvas, stage } = this;
     document.removeEventListener("visibilitychange", this.seen);
-    canvas.removeEventListener("pointerdown", this.down);
-    canvas.removeEventListener("pointermove", this.move);
-    canvas.removeEventListener("pointerup", this.up);
-    canvas.removeEventListener("pointercancel", this.up);
+    stage?.removeEventListener("pointerdown", this.down);
+    stage?.removeEventListener("pointermove", this.move);
+    stage?.removeEventListener("pointerup", this.up);
+    stage?.removeEventListener("pointercancel", this.up);
     canvas.removeEventListener("wheel", this.wheel);
     canvas.removeEventListener("webglcontextlost", this.lost);
     canvas.removeEventListener("webglcontextrestored", this.restored);
+    this.world?.dispose();
     this.clear();
     this.empty(this.marks);
     this.shapes.trim(new Set());
@@ -239,7 +289,7 @@ export class PlanScene {
   }
 
   private clear() {
-    this.empty(this.shell); this.walls = []; this.posts = [];
+    this.empty(this.shell); this.walls = []; this.paved = []; this.posts = [];
     this.empty(this.drapes); this.covers = [];
     this.stuff.clear(); this.pieces = []; this.hung = [];
     this.dropLamps();
@@ -261,10 +311,12 @@ export class PlanScene {
     const first = !this.house;
     const again = !first && key === this.key;
     const moved = !again || JSON.stringify(this.house?.bounds) !== JSON.stringify(house.bounds);
-    const shell = JSON.stringify([house.rooms.map((room) => [room.kind, room.floor]), house.walls]);
+    const shell = JSON.stringify([house.paint, house.rooms.map((room) => room.paint), house.rooms.map((room) => [room.kind, room.floor]), house.walls]);
     const lamps = JSON.stringify(sources);
     this.key = key;
     if (!again) this.clear();
+    // The outside was worked out from the plan as it was.
+    if (!again || shell !== this.built.shell) this.world?.renew();
     this.house = house;
     if (!again || shell !== this.built.shell) { this.buildShell(house, again); this.built.shell = shell; }
     this.buildCovers();
@@ -285,45 +337,91 @@ export class PlanScene {
     this.wake();
   }
 
+  private outdoor = ({ x, z }: Piece) => this.house?.roomAt(x, z)?.kind === "outdoor";
+
   private buildPieces(house: House3D) {
     this.stuff.clear(); this.pieces = []; this.hung = [];
     for (const piece of house.pieces) {
-      const mesh = buildPiece(piece, this.shapes);
+      const mesh = buildPiece(piece, this.shapes, this.outdoor(piece));
       if (!mesh) continue;
       stand(mesh);
-      paintPiece(mesh, this.options.tint);
+      paintPiece(mesh, this.options.tint, Boolean(this.edit)); surfaceOf(mesh);
       this.pieces.push(mesh); this.stuff.add(mesh);
       if (!piece.hang) continue;
       let best: WallPart | undefined; let least = 0.5;
       for (const part of this.walls) {
-        const { door, fence, x1, x2, z1, z2 } = part.wall;
-        if (door || fence) continue;
+        const { door, fence, high, x1, x2, z1, z2 } = part.wall;
+        if (door || fence || high) continue;
         const gap = Math.hypot(Math.max(x1 - piece.x, 0, piece.x - x2), Math.max(z1 - piece.z, 0, piece.z - z2));
         if (gap < least) { least = gap; best = part; }
       }
       if (best) this.hung.push({ piece: mesh, wall: best, size: 1, down: 0 });
     }
     this.shapes.trim(new Set(this.pieces.map((piece) => piece.geometry)));
+    this.bringCars(house);
+  }
+
+  /** The cars come from files of their own: until they are here, a plain one stands in their place. */
+  private bringCars(house: House3D) {
+    const away = [...new Set(house.pieces.flatMap((piece) => (piece.car && !carHere(piece.car.shape) ? [piece.car.shape] : [])))];
+    if (away.length === 0) return;
+    void Promise.all(away.map(bringCar)).then((came) => {
+      if (this.gone || this.house !== house || !came.some(Boolean)) return;
+      this.pieces.forEach((old, i) => {
+        const { piece } = old.userData as { piece: Piece };
+        if (!piece.car || !carHere(piece.car.shape) || this.grab) return;
+        const mesh = buildPiece(piece, this.shapes);
+        if (!mesh) return;
+        mesh.position.copy(old.position); mesh.visible = old.visible; mesh.scale.copy(old.scale);
+        this.stuff.remove(old); this.stuff.add(mesh); this.pieces[i] = mesh;
+      });
+      this.shapes.trim(new Set(this.pieces.map((piece) => piece.geometry)));
+      this.mark(); this.shadowsDirty = true; this.wake();
+    });
   }
 
   private buildShell(house: House3D, again: boolean) {
-    this.empty(this.shell); this.walls = [];
+    this.empty(this.shell); this.walls = []; this.paved = [];
     const { bounds } = house;
     const cx = bounds.x + bounds.w / 2; const cz = bounds.z + bounds.d / 2;
     const reach = Math.hypot(bounds.w, bounds.d) / 2 + 2;
-    this.moon.position.set(cx - 2.6, 15, cz - 5.5);
-    this.moon.target.position.set(cx, 0, cz);
-    this.moon.target.updateMatrixWorld();
+    this.sunlight(house, 0); this.lit = "";
     Object.assign(this.moon.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 20 + reach });
     this.moon.shadow.camera.updateProjectionMatrix();
 
     for (const room of house.rooms) for (const part of room.floor) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.w, 0.04, part.d), room.kind === "outdoor" ? this.grass : this.floor);
-      mesh.position.set(part.x + part.w / 2, -0.02, part.z + part.d / 2);
+      const { color, made } = floorOf(room.kind, room.paint);
+      const mesh = new THREE.Mesh(floorSlab(part.w, part.d, part.x + part.w / 2, part.z + part.d / 2, made, color), this.floor);
       mesh.receiveShadow = true;
       this.shell.add(mesh);
+      this.paved.push([mesh, room.paint?.made ? finished : room.paint?.floor ? this.colored(room.paint.floor) : room.kind === "outdoor" ? this.grass : this.floor]);
     }
+    this.pave();
     this.buildWalls(house.walls, again);
+  }
+
+  /** The floors, and how each is drawn. While the house is changed they are all as in the render. */
+  private paved: Array<[THREE.Mesh, THREE.Material]> = [];
+  private pave() { for (const [mesh, look] of this.paved) mesh.material = this.edit ? finished : look; }
+
+  private colored(color: string) {
+    const known = this.own.get(color);
+    if (known) return known;
+    const made = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+    this.own.set(color, made);
+    return made;
+  }
+
+  /** The wall around a point: each of its four faces has the color of the room it looks at. */
+  private faces(x: number, z: number, high = this.side): THREE.Material | THREE.Material[] {
+    const { house } = this;
+    if (!house || (!house.paint?.outside && !house.rooms.some((room) => room.paint?.wall))) return high;
+    const look = (dx: number, dz: number) => {
+      const room = [0, 0.12, -0.12].map((off) => house.roomAt(x + dx + (dx ? 0 : off), z + dz + (dz ? 0 : off))).find(Boolean);
+      const color = room && room.kind !== "outdoor" ? room.paint?.wall : house.paint?.outside;
+      return color ? this.colored(color) : high;
+    };
+    return [look(0.26, 0), look(-0.26, 0), high, high, look(0, 0.26), look(0, -0.26)];
   }
 
   private ground() {
@@ -349,7 +447,7 @@ export class PlanScene {
     const { posts, runs } = joinWalls(walls, THICK, THICK * 0.6);
     const wait = Math.min(0.045, 0.8 / Math.max(1, runs.length));
     const made = new Map<Run, WallPart>();
-    const block = (w: number, h: number, d: number, look: THREE.Material, x: number, z: number) => {
+    const block = (w: number, h: number, d: number, look: THREE.Material | THREE.Material[], x: number, z: number) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), look);
       mesh.position.set(x, 0, z);
       mesh.receiveShadow = look !== glass;
@@ -368,7 +466,7 @@ export class PlanScene {
       const bits: WallPart["bits"] = [];
       // The rooms on its two sides: toward larger x or z, and toward smaller.
       const sides: WallPart["sides"] = [this.house?.roomAt(along ? x : x + 0.3, along ? z + 0.3 : z)?.id, this.house?.roomAt(along ? x : x - 0.3, along ? z - 0.3 : z)?.id];
-      const bit = (low: number, high: number, bw: number, bd: number, look: THREE.Material, px = x, pz = z) => {
+      const bit = (low: number, high: number, bw: number, bd: number, look: THREE.Material | THREE.Material[], px = x, pz = z) => {
         const mesh = block(bw, 1, bd, look, px, pz);
         bits.push({ mesh, from: low, to: high });
         return mesh;
@@ -380,20 +478,34 @@ export class PlanScene {
         const flip = wall.flip ?? 0;
         const end = flip & 1 ? 1 : -1;
         const swing = (wall.out ? 0.5 : 1.15) * (flip & 2 ? 1 : -1) * end;
-        const mesh = bit(0, 0.96, long - 0.04, 0.055, leaf, along ? x + (end * long) / 2 : x, along ? z : z + (end * long) / 2);
+        const mesh = bit(0, 0.96, long - 0.04, 0.055, this.house?.paint?.door ? this.colored(this.house.paint.door) : leaf, along ? x + (end * long) / 2 : x, along ? z : z + (end * long) / 2);
         mesh.geometry.translate((-end * long) / 2, 0, 0);
         mesh.rotation.y = (along ? 0 : -Math.PI / 2) - swing;
         mesh.castShadow = true;
         keep();
         return;
       }
+      if (wall.look) {
+        const { look } = wall; const stuff: Record<Stuff, THREE.Material> = { metal: this.metal, light: top, wood: this.wood, glass, wire: this.wire, green: this.green };
+        if (look === "wire" && !this.wire.alphaMap) { this.wire.alphaMap = net(); this.wire.needsUpdate = true; }
+        for (const part of fence(look, long, (wall.high! / WHOLE) * (AIRY.has(look) ? OPEN : INNER))) {
+          const mesh = new THREE.Mesh(part.shape, stuff[part.stuff]);
+          mesh.position.set(x, 0, z); mesh.rotation.y = along ? 0 : -Math.PI / 2;
+          mesh.receiveShadow = part.stuff !== "glass"; mesh.castShadow = part.stuff !== "glass" && part.stuff !== "wire";
+          this.shell.add(mesh); bits.push({ mesh, from: 0, to: 1 });
+        }
+        const rail = RAIL[look];
+        keep(rail ? block(along ? long : rail, CAP, along ? rail : long, this.metal, x, z) : undefined);
+        return;
+      }
+      const paper = wall.fence ? side : this.faces(x, z);
       if (wall.window) {
-        bit(0, SILL, w, d, side);
-        bit(HEAD, 1, w, d, side);
+        bit(0, SILL, w, d, paper);
+        bit(HEAD, 1, w, d, paper);
         bit(SILL, HEAD, along ? w : 0.05, along ? 0.05 : d, glass);
         const bars = Math.max(1, Math.round(long / 0.9));
         for (let i = 0; i <= bars; i += 1) { const off = -long / 2 + 0.0225 + ((long - 0.045) * i) / bars; bit(SILL, HEAD, along ? 0.045 : 0.075, along ? 0.075 : 0.045, top, along ? x + off : x, along ? z : z + off); }
-      } else bit(0, 1, w, d, side);
+      } else bit(0, 1, w, d, paper);
       keep(block(w, CAP, d, top, x, z));
       if (wall.fence) return;
       // What casts the shadow is a thin core of constant height: the light stays inside the room even when the wall is lowered.
@@ -401,13 +513,13 @@ export class PlanScene {
       const ends = [run.from - (cut[0] ? 0.035 : 0), run.to + (cut[1] ? 0.035 : 0)];
       const core = ends[1] - ends[0]; const mid = (ends[0] + ends[1]) / 2;
       for (const [low, high] of wall.window ? [[0, SILL], [HEAD, 1]] : [[0, 1]]) {
-        const mesh = block(along ? core : 0.07, SHADE * (high - low), along ? 0.07 : core, shade, along ? mid : at, along ? at : mid);
+        const mesh = block(along ? core : 0.07, SHADE * (high - low) * Math.min(1, (wall.high ?? WHOLE) / WHOLE), along ? 0.07 : core, shade, along ? mid : at, along ? at : mid);
         mesh.position.y = SHADE * low;
         mesh.castShadow = true; mesh.receiveShadow = false;
         mesh.layers.set(HIDDEN);
       }
     });
-    this.posts = posts.map((post) => ({ body: block(post.size, 1, post.size, side, post.x, post.z), cap: block(post.size, CAP, post.size, top, post.x, post.z), walls: post.runs.map((run) => made.get(run)!) }));
+    this.posts = posts.map((post) => ({ body: block(post.size, 1, post.size, this.faces(post.x, post.z), post.x, post.z), cap: block(post.size, CAP, post.size, top, post.x, post.z), walls: post.runs.map((run) => made.get(run)!) }));
   }
 
   /* ---------- curtains and blinds ---------- */
@@ -600,17 +712,101 @@ export class PlanScene {
   /* ---------- camera ---------- */
 
   /** Flies to a room (its rectangle), or back to the whole house. */
-  focus(box: Box | null, room: string | null = null) { this.framed = box; this.room = box && room; this.touched = false; this.aim(); this.wake(); }
+  focus(box: Box | null, room: string | null = null) { if (box) this.world?.go(1); this.framed = box; this.room = box && room; this.touched = false; this.aim(); this.wake(); }
 
-  zoom(by: number) { this.goal.dist = clamp(this.goal.dist * by, 5, 70); this.touched = true; this.wake(); }
+  zoom(by: number) {
+    const { world } = this;
+    if (world && !this.edit && world.landing(Math.log(by))) return;
+    // Past the whole house the view goes out, and it comes back the same way.
+    if (world && !this.edit && (world.goal > 1 || (by > 1 && this.goal.dist * by > this.fits * 1.16))) {
+      if (world.goal <= 1) this.focus(null);
+      world.pull(Math.log(by)); this.wake();
+      return;
+    }
+    this.goal.dist = clamp(this.goal.dist * by, 5, 70); this.touched = true; this.wake();
+  }
+
+  /* ---------- outside ---------- */
+
+  /** Where the home is, to see it from outside (null: the plan ends at the house). `key` says when it changed. */
+  setWorld(spec: WorldSpec | null, key: string) {
+    if (key === this.worldKey) return;
+    this.worldKey = key;
+    // The same place with another floor or another building: what is around stays while the new one is made.
+    if (this.world && spec && this.spot === `${spec.lat},${spec.lon}`) { this.world.renew(spec); return; }
+    this.spot = spec ? `${spec.lat},${spec.lon}` : "";
+    this.world?.dispose();
+    this.world = spec ? new World(spec, {
+      light: this.quality > 1, sharp: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), renderer: this.renderer, still: () => this.options.still, house: () => this.house,
+      around: () => !this.edit && (this.opened || Boolean(this.world?.there)), onAround: (there) => this.options.onAround?.(there),
+      outdoors: () => this.quality > 1 ? [] : this.pieces.filter((piece) => this.house?.roomAt(piece.position.x, piece.position.z)?.kind === "outdoor"),
+      wake: () => this.wake(), onGoing: (going) => this.options.onGoing?.(going), onStop: (stop) => this.options.onStop?.(stop),
+    }) : undefined;
+    this.world?.setSky(this.sky);
+    this.wake();
+  }
+
+  setSky(sky: Sky) { this.sky = sky; this.world?.setSky(sky); }
+
+  /** Goes to a stop: 1 the house, 2 its roof or building, 3 the street, 4 the city, 5 the Earth. */
+  travel(stop: number) { if (!this.world || this.edit) return; if (stop > 1) this.focus(null); this.world.go(stop); this.wake(); }
+
+  marksOutside(): Marks | null { return this.world?.marks(this.camera, this.size) ?? null; }
+
+  /** The house takes the light of the street as the view leaves it, and the one of the stage back when it returns. */
+  private daylight() {
+    const { house, moon, world } = this;
+    const day = world?.day ?? 0;
+    if ((day === 0 && this.daylit === 0) || !house) return;
+    this.daylit = day;
+    this.dye();
+    const night = world?.night ?? 0; const grey = world?.grey ?? 0;
+    this.renderer.toneMappingExposure = mix(1.12, 1.05, day);
+    if (world) { moon.color.lerp(world.sunColor, day); this.air.color.lerp(new THREE.Color("#dbe9ff").lerp(new THREE.Color("#6f7bab"), night), day); this.air.groundColor.lerp(new THREE.Color("#b9a78d").lerp(new THREE.Color("#1a1c36"), night), day); }
+    moon.intensity = mix(1.1, mix(2.6, 0.42, night) * mix(1, 0.25, grey), day);
+    const ground = this.scene.getObjectByName("ground") as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+    ground.material.opacity = (this.options.bare ? 0.6 : 1) * (world?.ground ?? 1); ground.visible = ground.material.opacity > 0.01;
+    // Its shadows turn with the sun in a few steps: each one is made again.
+    const part = Math.round(day * 4) / 4; const beam = world?.beam;
+    const key = part && beam ? [part, beam.x.toFixed(1), beam.y.toFixed(1), beam.z.toFixed(1)].join() : "";
+    if (key !== this.lit) { this.lit = key; this.sunlight(house, part); this.castShadows(true); }
+  }
+
+  private sunlight({ bounds }: House3D, day: number) {
+    const { moon } = this; const cx = bounds.x + bounds.w / 2; const cz = bounds.z + bounds.d / 2;
+    moon.position.set(-2.6, 15, -5.5); moon.target.position.set(cx, 0, cz); moon.target.updateMatrixWorld();
+    if (day > 0 && this.world) moon.position.lerp(this.world.beam.clone().multiplyScalar(17), day);
+    moon.position.x += cx; moon.position.z += cz;
+  }
+
+  /** Under a closed roof only what stands outside is drawn. */
+  private roof(closed: boolean) {
+    this.home.visible = !this.world?.closed;
+    if (closed === this.hidden) return;
+    this.hidden = closed;
+    this.drapes.visible = !closed;
+    for (const piece of this.pieces) piece.visible = !closed || this.house?.roomAt(piece.position.x, piece.position.z)?.kind === "outdoor";
+    if (!closed) for (const item of this.hung) item.piece.visible = item.size > 0.02;
+  }
 
   setInsets(insets: Insets) { this.insets = insets; this.aim(); this.wake(); }
 
   setTint(tint: SceneOptions["tint"]) {
     this.options.tint = tint;
-    for (const [color, drawn] of this.paint) color.set(tint(drawn));
-    for (const piece of new Map(this.pieces.map((one) => [one.geometry, one])).values()) paintPiece(piece, tint);
+    this.dye();
+    this.repaint();
     this.wake();
+  }
+  private repaint() {
+    for (const piece of new Map(this.pieces.map((one) => [one.geometry, one])).values()) paintPiece(piece, this.options.tint, Boolean(this.edit));
+    this.pieces.forEach(surfaceOf);
+  }
+
+  private dye() {
+    const { tint } = this.options; const day = new THREE.Color();
+    // While the house is changed it has the colors of the render, under a white light.
+    if (this.edit) { for (const [color, drawn] of this.paint) color.set(drawn === AROUND ? tint(drawn) : REAL[drawn] ?? DAY[drawn] ?? tint(drawn)); return; }
+    for (const [color, drawn] of this.paint) { color.set(tint(drawn)); if (this.daylit > 0 && DAY[drawn]) color.lerp(day.set(DAY[drawn]), this.daylit); }
   }
 
   setStill(still: boolean) { this.options.still = still; }
@@ -620,8 +816,14 @@ export class PlanScene {
   /** Starts changing the furniture or the doors and walls (null ends it): the view goes up and the light comes on. */
   setEdit(mode: EditMode | null) {
     if (mode === this.edit) return;
-    if (!mode !== !this.edit) this.touched = false;
+    if (mode) this.world?.unload();
+    const turned = !mode !== !this.edit;
+    if (turned) this.touched = false;
     this.edit = mode;
+    if (turned) {
+      this.renderer.toneMapping = mode ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+      this.dye(); this.repaint(); this.pave();
+    }
     this.grab = null;
     this.chosen = null;
     this.mark(); this.aim(); this.wake();
@@ -634,10 +836,10 @@ export class PlanScene {
   selectedAt(): { x: number; y: number } | null {
     if (!this.edit || !this.chosen) return null;
     if (this.edit === "pieces") { const piece = this.pieceOf(this.chosen); return piece && this.project(piece.position.x, piece.position.y + (piece.geometry.boundingBox?.max.y ?? 0.5) * piece.scale.y + 0.25, piece.position.z); }
-    const part = this.house?.parts.find((item) => item.id === this.chosen);
+    const part = this.partOf(this.chosen);
     if (!part) return null;
     const at = this.grab?.live ? this.grab.at : part;
-    return this.project(at.x, EDITED * this.house!.height + 0.3, at.z);
+    return this.project(at.x, this.over(part) + 0.3, at.z);
   }
 
   /** The point of the floor under a point of the screen, or null outside the stage. */
@@ -655,6 +857,14 @@ export class PlanScene {
     return ray;
   }
 
+  /** A door, a window or a wall, also one nobody changed yet. */
+  private partOf(id: string | null) { return id ? [...(this.house?.parts ?? []), ...(this.house?.sides ?? [])].find((part) => part.id === id) ?? null : null; }
+  /** How high it stands while the house is being changed. */
+  private over(part: Part) {
+    const tall = part.type === "line" || part.type === "wall" ? this.walls.filter(({ wall }) => !wall.door && (part.along === "x" ? wall.z1 === wall.z2 && Math.abs(wall.z1 - part.z) < 0.02 && (wall.x1 + wall.x2) / 2 > part.x - part.w / 2 && (wall.x1 + wall.x2) / 2 < part.x + part.w / 2 : wall.x1 === wall.x2 && Math.abs(wall.x1 - part.x) < 0.02 && (wall.z1 + wall.z2) / 2 > part.z - part.w / 2 && (wall.z1 + wall.z2) / 2 < part.z + part.w / 2)).map(({ wall }) => this.edited(wall)) : [];
+    return (this.house?.height ?? 1) * (tall.length > 0 ? Math.max(...tall) : EDITED);
+  }
+  private edited(wall: Wall) { return wall.high ? (EDITED * wall.high) / WHOLE : wall.fence ? FENCE : EDITED; }
   private pieceOf(id: string) { return this.pieces.find((piece) => piece.userData.piece.id === id) ?? null; }
   /** Metres under one pixel of the stage. */
   private get grain() { return (2 * this.now.dist * Math.tan((FOV * Math.PI) / 360)) / this.size.h; }
@@ -664,15 +874,17 @@ export class PlanScene {
     const finger = this.grain * (event.pointerType === "mouse" ? 8 : 18);
     const on = (y: number) => ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
     if (this.edit === "parts") {
-      const at = on(EDITED * (this.house?.height ?? 1));
-      if (!at || !this.house) return null;
-      let best: Part | null = null; let least = Math.max(0.3, finger);
-      for (const part of this.house.parts) {
+      if (!this.house) return null;
+      let best: { part: Part; at: THREE.Vector3 } | null = null; let least = Math.max(0.3, finger);
+      for (const part of [...this.house.parts, ...this.house.sides]) {
+        const at = on(this.over(part));
+        if (!at) continue;
         const along = part.along === "x" ? at.x - part.x : at.z - part.z; const off = part.along === "x" ? at.z - part.z : at.x - part.x;
-        const gap = Math.hypot(Math.max(0, Math.abs(along) - part.w / 2), off);
-        if (gap < least) { least = gap; best = part; }
+        // A door comes before the wall it is in, and a stretch of it before all of it.
+        const gap = Math.hypot(Math.max(0, Math.abs(along) - part.w / 2), off) + (part.type !== "line" ? 0 : part.whole ? 0.12 : 0.08);
+        if (gap < least) { least = gap; best = { part, at }; }
       }
-      return best && { id: best.id, x: at.x, z: at.z };
+      return best && { id: best.part.id, x: best.at.x, z: best.at.z };
     }
     // Of what is under the finger, the smallest wins: the chair before its table, the table before its rug.
     let best: Solid | null = null; let least = Infinity;
@@ -719,7 +931,7 @@ export class PlanScene {
   private slideTo(part: Part, x: number, z: number): Drop {
     const { bounds, lines, parts } = this.house!;
     if (part.type === "wall") return { x: clamp(Math.round(x * 20) / 20, bounds.x, bounds.x + bounds.w), z: clamp(Math.round(z * 20) / 20, bounds.z, bounds.z + bounds.d), along: part.along };
-    const all = [...lines, ...parts.filter((item) => item.type === "wall").map((item) => { const middle = item.along === "x" ? item.x : item.z; return { along: item.along, at: item.along === "x" ? item.z : item.x, from: middle - item.w / 2, to: middle + item.w / 2 }; })];
+    const all = [...lines, ...parts.filter((item) => item.type === "wall" && part.type !== "line").map((item) => { const middle = item.along === "x" ? item.x : item.z; return { along: item.along, at: item.along === "x" ? item.z : item.x, from: middle - item.w / 2, to: middle + item.w / 2 }; })];
     let best: Drop = { x: part.x, z: part.z, along: part.along }; let least = Infinity;
     for (const line of all) {
       const half = Math.min(part.w / 2 + 0.1, (line.to - line.from) / 2);
@@ -734,7 +946,7 @@ export class PlanScene {
 
   private drag(event: PointerEvent) {
     const grab = this.grab!;
-    const height = this.edit === "parts" ? EDITED * this.house!.height : this.pieceOf(grab.id)?.userData.piece.y ?? 0;
+    const height = this.edit === "parts" ? this.over(this.partOf(grab.id)!) : this.pieceOf(grab.id)?.userData.piece.y ?? 0;
     const at = this.ray(event.clientX, event.clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
     if (!at) return;
     if (!grab.live) { grab.live = true; if (this.chosen !== grab.id) { this.chosen = grab.id; this.options.onPick(grab.id); } }
@@ -772,7 +984,8 @@ export class PlanScene {
       ring.position.set(piece.position.x, piece.position.y + 0.03, piece.position.z);
       ring.rotation.y = piece.rotation.y;
       const cx = ((box.min.x + box.max.x) / 2) * piece.scale.x; const cz = ((box.min.z + box.max.z) / 2) * piece.scale.z;
-      plate(w, 0.01, d, PICKED, 0.2).position.set(cx, 0, cz);
+      // Under the piece, never over it: its colors are what is being chosen.
+      plate(w, 0.01, d, PICKED, 0.24, true).position.set(cx, 0, cz);
       for (const s of [-1, 1]) { plate(w, 0.02, 0.045, PICKED, 1).position.set(cx, 0, cz + (s * d) / 2); plate(0.045, 0.02, d, PICKED, 1).position.set(cx + (s * w) / 2, 0, cz); }
       // A dot marks the front of the piece.
       plate(0.16, 0.02, 0.16, PICKED, 1).position.set(cx, 0, cz + d / 2 + 0.16);
@@ -780,29 +993,44 @@ export class PlanScene {
       this.marks.add(ring);
       return;
     }
-    for (const part of house.parts) {
+    const side = house.sides.find((item) => item.id === this.chosen);
+    for (const part of side ? [...house.parts, side] : house.parts) {
       const on = part.id === this.chosen;
       const at = on && this.grab?.live ? { ...part, ...this.grab.at } : part;
-      const w = part.w - 0.06; const d = on ? 0.3 : 0.2;
-      plate(at.along === "x" ? w : d, 0.05, at.along === "x" ? d : w, on ? PICKED : PART_COLORS[part.type], on ? 1 : 0.82).position.set(at.x, EDITED * house.height + 0.04, at.z);
+      // Over a railing the mark is a thin line, or it would hide it.
+      const w = part.w - 0.06; const d = part.look ? (on ? 0.14 : 0.07) : on ? 0.3 : 0.2;
+      plate(at.along === "x" ? w : d, 0.05, at.along === "x" ? d : w, on ? PICKED : PART_COLORS[part.type], on ? 1 : 0.82).position.set(at.x, this.over(part) + 0.04, at.z);
     }
   }
 
+  /** What the floor of a room of this kind, or of the whole house, can be made of. */
+  floorings = (kind?: string): readonly Flooring[] => (kind === "outdoor" ? [...FLOORINGS.slice(5), ...FLOORINGS.slice(0, 5)] : FLOORINGS.slice(0, 5));
+
+  /** The colors a room of this kind, or the whole house, has in the render when nobody chose others. */
+  hues(kind?: string, made?: string): Record<HousePaint, string> {
+    return { wall: "#ece7df", floor: floorOf(kind ?? "", { made }).color, wood: "#c39a6b", fabric: "#d5c8b5", door: "#c39a6b", roof: "#b0603f", outside: "#ece7df" };
+  }
+
+  /** The parts of a piece that can have a color, in the order they are chosen, and what each can be made of. */
+  parts(piece: Piece): Array<{ slot: Slot; color?: string; hue: string; finishes: readonly Finish[] }> {
+    return partsOf(piece, this.shapes, this.outdoor(piece)).map((part) => ({ ...part, finishes: canFinish(piece.kind, part.slot) ? FINISHES : [] }));
+  }
+
   /** A small picture of a piece, for the library. */
-  thumb(kind: string, w: number, d: number): string {
+  thumb(kind: string, w: number, d: number, colors?: Pick<Piece, "p" | "room" | "t">): string {
     const size = 144;
     if (!this.studio) {
       const scene = new THREE.Scene();
       const sun = new THREE.DirectionalLight("#ffffff", 2.3);
       sun.position.set(2, 5, 3);
-      scene.add(new THREE.HemisphereLight("#ffffff", "#8d86b8", 1.7), sun);
+      scene.add(new THREE.HemisphereLight("#ffffff", "#b9b2a8", 1.7), sun);
       this.studio = { scene, camera: new THREE.PerspectiveCamera(24, 1, 0.1, 60), target: new THREE.WebGLRenderTarget(size, size, { samples: 4 }) };
     }
     const { camera, scene, target } = this.studio;
     const shapes = new Shapes();
-    const mesh = buildPiece({ kind, x: 0, z: 0, w, d }, shapes);
+    const mesh = buildPiece({ kind, x: 0, z: 0, w, d, p: colors?.p, room: colors?.room, t: colors?.t }, shapes);
     if (!mesh) return "";
-    paintPiece(mesh, this.options.tint);
+    paintPiece(mesh, this.options.tint, true); surfaceOf(mesh);
     scene.add(mesh);
     const ball = mesh.geometry.boundingBox!.getBoundingSphere(new THREE.Sphere());
     camera.position.copy(ball.center).add(new THREE.Vector3(0.62, 0.66, 1).normalize().multiplyScalar((ball.radius * 1.04) / Math.sin((12 * Math.PI) / 180)));
@@ -856,17 +1084,20 @@ export class PlanScene {
     if (!this.framed || turn + az !== this.turned) { this.goal.az = az + turn; this.turned = turn + az; }
     this.goal.pol = this.edit ? 0.36 : this.framed ? 0.68 : POL;
     this.goal.x = box.x + box.w / 2; this.goal.z = box.z + box.d / 2;
-    const { az: side, pol } = this.goal;
-    const tan = Math.tan((FOV * Math.PI) / 360);
-    const back = new THREE.Vector3(Math.sin(pol) * Math.sin(side), Math.cos(pol), Math.sin(pol) * Math.cos(side));
+    const tan = Math.tan((FOV * Math.PI) / 360); const { az: side } = this.goal;
     const across = new THREE.Vector3(Math.cos(side), 0, -Math.sin(side));
-    const up = new THREE.Vector3().crossVectors(back, across);
-    let dist = 5;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, TALL * 0.8]) {
-      const v = new THREE.Vector3((sx * box.w) / 2, y - 0.3, (sz * box.d) / 2);
-      dist = Math.max(dist, v.dot(back) + Math.abs(v.dot(across)) / (tan * (w / h) * freeW), v.dot(back) + Math.abs(v.dot(up)) / (tan * freeH));
-    }
-    this.goal.dist = this.framed ? Math.max(dist * 1.16, 8) : dist * (this.options.bare && !this.edit ? 0.92 : 1.05);
+    const reach = (box: Box, pol: number) => {
+      const back = new THREE.Vector3(Math.sin(pol) * Math.sin(side), Math.cos(pol), Math.sin(pol) * Math.cos(side));
+      const up = new THREE.Vector3().crossVectors(back, across);
+      let dist = 5;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, TALL * 0.8]) {
+        const v = new THREE.Vector3((sx * box.w) / 2, y - 0.3, (sz * box.d) / 2);
+        dist = Math.max(dist, v.dot(back) + Math.abs(v.dot(across)) / (tan * (w / h) * freeW), v.dot(back) + Math.abs(v.dot(up)) / (tan * freeH));
+      }
+      return dist;
+    };
+    this.fits = reach(whole, POL) * (this.options.bare ? 0.92 : 1.05);
+    this.goal.dist = this.framed ? Math.max(reach(box, this.goal.pol) * 1.16, 8) : this.edit ? reach(box, this.goal.pol) * 1.05 : this.fits;
     this.layGround(whole);
   }
 
@@ -928,8 +1159,8 @@ export class PlanScene {
     const w = Math.max(1, this.canvas.parentElement!.clientWidth || Math.round(box.width)); const h = Math.max(1, this.canvas.parentElement!.clientHeight || Math.round(box.height));
     this.size = { w, h };
     const most = [2, 1.25, 1][this.quality] ?? 1;
-    const pixels = [3.2e6, 1.6e6, 9e5][this.quality] ?? 9e5;
-    const ratio = Math.min(window.devicePixelRatio || 1, most, Math.max(0.6, Math.sqrt(pixels / (w * h))));
+    const pixels = ([3.2e6, 1.6e6, 9e5][this.quality] ?? 9e5) * (this.coarse ? 0.5 : 1);
+    const ratio = Math.min(window.devicePixelRatio || 1, most, Math.max(this.coarse ? 0.5 : 0.6, Math.sqrt(pixels / (w * h))));
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(ratio);
@@ -940,6 +1171,11 @@ export class PlanScene {
   }
 
   private down = (event: PointerEvent) => {
+    if (event.target !== this.canvas) {
+      if (event.pointerType !== "touch" || this.edit) return;
+      this.others.add(event.pointerId); this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.gesture.moved = 7; this.gesture.pinch = 0; return;
+    }
     try { this.canvas.setPointerCapture(event.pointerId); } catch { /* a pointer that is already gone */ }
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pointers.size === 1) this.gesture.moved = 0;
@@ -947,7 +1183,10 @@ export class PlanScene {
     if (this.pointers.size > 1) this.drop(false);
     else if (this.edit) {
       const hit = this.hit(event);
-      const from = hit && (this.edit === "pieces" ? this.pieceOf(hit.id)?.position : this.house?.parts.find((part) => part.id === hit.id));
+      this.under = hit?.id ?? null;
+      // A wall between rooms stays where the rooms put it: a finger on it moves the view.
+      const part = hit && this.edit === "parts" ? this.partOf(hit.id) : null;
+      const from = hit && (this.edit === "pieces" ? this.pieceOf(hit.id)?.position : part?.whole ? null : part);
       this.grab = hit && from ? { id: hit.id, dx: from.x - hit.x, dz: from.z - hit.z, live: false, at: { x: from.x, z: from.z } } : null;
     }
   };
@@ -957,12 +1196,16 @@ export class PlanScene {
     if (!before) return;
     const dx = event.clientX - before.x; const dy = event.clientY - before.y;
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pointers.size === 1 && this.others.has(event.pointerId)) return;
     this.gesture.moved += Math.abs(dx) + Math.abs(dy);
+    if (this.pointers.size === 1 && this.world?.turn(dx, dy)) { this.wake(); return; }
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
       const gap = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
       if (this.gesture.pinch) this.zoom(this.gesture.pinch / gap);
       this.gesture.pinch = gap;
+      if (this.world) this.world.busyHands = true;
+      if (this.world && this.world.goal > 1) return;
       // Two fingers also slide the plan.
       this.slide(dx / 2, dy / 2);
     } else if (this.grab) { if (this.gesture.moved > 6) this.drag(event); }
@@ -1000,15 +1243,18 @@ export class PlanScene {
 
   private up = (event: PointerEvent) => {
     const tap = this.pointers.size === 1 && this.pointers.has(event.pointerId) && this.gesture.moved <= 6 && event.type === "pointerup";
-    this.pointers.delete(event.pointerId);
+    if (!this.pointers.has(event.pointerId)) return;
+    this.pointers.delete(event.pointerId); this.others.delete(event.pointerId);
     this.gesture.pinch = 0;
-    const { grab } = this;
+    if (this.world && this.pointers.size < 2) this.world.busyHands = false;
     if (this.edit) {
       this.drop(event.type === "pointerup");
-      if (tap) this.options.onPick(grab?.id ?? null);
+      if (tap) this.options.onPick(this.under);
       return;
     }
     if (!tap) return;
+    // Outside, a tap comes one stop closer.
+    if (this.world?.on) { this.travel(this.world.closer); return; }
     const hit = this.ray(event.clientX, event.clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), new THREE.Vector3());
     this.options.onTap(hit && { x: hit.x, z: hit.z }, this.coverAt(event));
   };
@@ -1075,15 +1321,18 @@ export class PlanScene {
       const gap = this.shift[aim] - this.shift[key];
       if (Math.abs(gap) > 0.0004 && !(age < 0.1)) { this.shift[key] += gap * step; busy = true; } else this.shift[key] = this.shift[aim];
     }
+    if (this.world?.step(dt)) busy = true;
     this.place();
+    this.daylight();
 
     // Walls rise at the start; from then on, the outside ones facing the camera come down to open the view.
     let reshaped = false;
     for (const part of this.walls) {
-      const { out, fence } = part.wall;
+      const { fence, high, look, out } = part.wall;
       const facing = out ? out[0] * Math.sin(this.now.az) + out[1] * Math.cos(this.now.az) : 0;
       part.front = out ? THREE.MathUtils.smoothstep(facing, -0.15, 0.45) : 0;
-      const full = (this.house?.height ?? 1) * (fence ? FENCE : this.edit ? EDITED : out ? THREE.MathUtils.lerp(TALL, LOW, part.front) : this.inside(part));
+      const share = (high ?? WHOLE) / WHOLE;
+      const full = (this.house?.height ?? 1) * (this.edit ? this.edited(part.wall) : look && AIRY.has(look) ? OPEN * share : fence ? (high ? INNER * share : FENCE) : share * (out ? THREE.MathUtils.lerp(TALL, LOW, part.front) : this.inside(part)));
       const want = Math.max(0.01, full * ease(clamp((age - part.delay) / 0.9, 0, 1)));
       const gap = want - part.height;
       if (part.snap) { part.height = want; part.snap = false; reshaped = true; }
@@ -1139,11 +1388,12 @@ export class PlanScene {
     if (reshaped) busy = true;
 
     const glow = still ? 1 : 1 - Math.exp(-dt * 7);
-    const bright = this.edit ? 1.9 : 0.66;
+    const bright = this.edit ? 1.9 : mix(0.66, mix(1.25, 0.8, this.world?.night ?? 0), this.daylit);
     if (Math.abs(bright - this.air.intensity) > 0.005) { this.air.intensity += (bright - this.air.intensity) * glow; busy = true; } else this.air.intensity = bright;
     let lampIndex = 0;
     for (const part of this.lamps.values()) {
-      const goal = age < 1.5 + lampIndex * 0.12 ? 0 : part.goal;
+      // A warm lamp would change the colors somebody is choosing.
+      const goal = age < 1.5 + lampIndex * 0.12 ? 0 : part.goal * (this.edit ? 0.1 : 1);
       lampIndex += 1;
       if (Math.abs(goal - part.power) > 0.01) { part.power += (goal - part.power) * glow; busy = true; } else part.power = goal;
       part.color.lerp(part.aim, glow);
@@ -1155,17 +1405,21 @@ export class PlanScene {
     // The furniture lands under the lights, so its shadows move only until then.
     if (this.shadowsDirty || (age < 2.6 && this.quality < 2)) this.castShadows();
     // While editing, the plain picture: nothing between the finger and what it drags.
-    if (this.composer && !this.edit) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
+    this.roof(Boolean(this.world?.covered));
+    if (this.world?.there) this.world.draw(this.camera, this.size, this.shift, dt, () => this.renderer.render(this.scene, this.camera));
+    else if (this.composer && !this.edit) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     this.options.onFrame();
     if (this.options.studio) return;
     this.measure(raw, age);
     if (this.gone) return;
-    if (busy || age < 3.2 + this.lamps.size * 0.12) this.raf = requestAnimationFrame(this.tick);
+    // A change of quality or size may have asked for the next frame already: a second one would draw everything twice.
+    if (!this.raf && (busy || age < 3.2 + this.lamps.size * 0.12)) this.raf = requestAnimationFrame(this.tick);
   };
 
   /** Watches how long frames take while something moves, and makes the plan lighter on a device that struggles. */
   private measure(raw: number, age: number) {
     if (document.hidden || age < 1.2) return;
+    if (this.world?.there) { this.measureOutside(raw); return; }
     // A very slow frame counts for several: at two a second, nobody waits for a dozen.
     if (this.pace.skip > 0) { this.pace.skip -= raw > HEAVY ? 4 : 1; return; }
     // While the house is put together only a device that is far from keeping up shows.
@@ -1175,8 +1429,7 @@ export class PlanScene {
     const average = this.pace.sum / this.pace.frames;
     this.pace = { frames: 0, sum: 0, skip: 12 };
     if (average < SLOW) return;
-    if (this.options.onStruggle) { this.options.onStruggle(); return; }
-    if (this.quality > 1 || average > TOO_SLOW) { this.options.onGiveUp(); return; }
+    if (this.options.fixed || this.quality > 1) { this.options.onStruggle?.(); return; }
     this.quality = average > HEAVY ? 2 : this.quality + 1;
     this.compose();
     for (const part of this.lamps.values()) if (this.quality > 1 && part.light.castShadow) { part.light.shadow.mapSize.setScalar(256); part.light.shadow.dispose(); part.light.shadow.map = null; }
@@ -1185,17 +1438,36 @@ export class PlanScene {
     this.options.onQuality(this.quality);
   }
 
-  private castShadows() {
-    this.shadowsDirty = false;
+  /** The street asks for more than the house: when it is slow it is drawn with fewer pixels, once. */
+  private measureOutside(raw: number) {
+    if (this.world!.age < 3 || (this.coarse && this.world!.on)) return;
+    if (this.pace.skip > 0) { this.pace.skip -= 1; return; }
+    this.pace.frames += 1; this.pace.sum += Math.min(raw, 1500);
+    if (this.pace.frames < 40) return;
+    const average = this.pace.sum / this.pace.frames;
+    this.pace = { frames: 0, sum: 0, skip: 12 };
+    if (average <= SLOW) return;
+    if (!this.coarse) { this.coarse = true; this.resize(); return; }
+    this.options.onStruggle?.();
+  }
+
+  /** `sun`: only the one light that moves, not the lamps. */
+  private castShadows(sun = false) {
+    if (sun) for (const { light } of this.lamps.values()) light.shadow.autoUpdate = false; else this.shadowsDirty = false;
     this.camera.layers.enable(HIDDEN);
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.setRenderTarget(this.tiny);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     this.camera.layers.disable(HIDDEN);
+    if (sun) for (const { light } of this.lamps.values()) light.shadow.autoUpdate = true;
+    // The street has shadows of its own to make again after these.
+    this.world?.stir();
   }
 
   private place() {
+    if (this.world?.there) { this.world.place(this.camera, this.now, this.size, this.shift, this.turned - AZ); return; }
+    this.camera.near = 1; this.camera.far = 160;
     const { x, z, az, pol, dist } = this.now;
     this.camera.position.set(x + dist * Math.sin(pol) * Math.sin(az), dist * Math.cos(pol) + 0.3, z + dist * Math.sin(pol) * Math.cos(az));
     this.camera.lookAt(x, 0.3, z);
@@ -1238,6 +1510,8 @@ export async function photograph({ bare, full, house, looks, side, sources, tint
   };
   const breathe = () => new Promise((done) => window.setTimeout(done, 16));
   try {
+    await Promise.all(house.pieces.flatMap((piece) => (piece.car ? [bringCar(piece.car.shape)] : [])));
+    if (late()) return null;
     studio.setCovers(looks);
     studio.load(house, [], "picture");
     const matrix = studio.pose(null);
@@ -1273,4 +1547,8 @@ export async function photograph({ bare, full, house, looks, side, sources, tint
 }
 
 // The miniatures of the Maquette layout are drawn by the same engine, in this same file.
+export { PlaceMap } from "./world/picker";
 export { MaquetteStage, MaquetteStudio } from "./maquette";
+export { Flight } from "./render/flight";
+// The virtual assistant shares the 3D engine, so nothing is downloaded twice.
+export { PetScene } from "../pet/pets";

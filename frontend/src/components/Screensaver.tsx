@@ -70,9 +70,11 @@ export function Screensaver({ config, hass, language, onDismiss, rooms, t }: Scr
     const element = stage.current;
     if (!element) return;
     const measure = () => {
-      const room = window.innerHeight - 120;
-      const needed = element.offsetHeight;
-      setFit(needed > room && needed > 0 ? Math.max(0.55, room / needed) : 1);
+      // With the assistant beside it (or below, on a tall screen) the block has less room.
+      const pet = config.companion.enabled && config.companion.clock, tall = window.innerHeight > window.innerWidth;
+      const room = window.innerHeight * (pet && tall ? 0.385 : 1) - (pet && tall ? 0 : 120);
+      const needed = element.offsetHeight, wide = pet && !tall ? Math.min(1, (window.innerWidth * 0.52) / Math.max(1, element.scrollWidth)) : 1;
+      setFit(Math.min(wide, needed > room && needed > 0 ? Math.max(pet && tall ? 0.45 : 0.55, room / needed) : 1));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -82,7 +84,7 @@ export function Screensaver({ config, hass, language, onDismiss, rooms, t }: Scr
   }, []);
   const temperatures = roomTemperatures(config.screensaver.sensors ?? [], hass, rooms ?? [], language);
 
-  return <div aria-label={t("tapToReturn")} className={`hd-saver${large ? " hd-saver--large" : ""}`} onClick={onDismiss} role="button" tabIndex={0}>
+  return <div aria-label={t("tapToReturn")} className={`hd-saver${large ? " hd-saver--large" : ""}${config.companion.enabled && config.companion.clock ? " hd-saver--pet" : ""}`} onClick={onDismiss} role="button" tabIndex={0}>
     {/* The clock, readings and agenda stack in one block that shrinks as a whole when it would not fit. */}
     <div className="hd-saver__stage" ref={stage} style={{ "--saver-fit": fit } as CSSProperties}>
     <div className="hd-saver__clock">

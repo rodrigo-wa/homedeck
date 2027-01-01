@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
+import { renderEngine } from "./render/engine";
 
 // The OFL requires the license text to travel with the bundled fonts.
 function fontLicenses(): Plugin {
@@ -30,6 +31,16 @@ function threeLicense(): Plugin {
   };
 }
 
+// The cars of the 3D plan are CC0: nothing is asked, but where they come from is written beside them.
+function carLicense(): Plugin {
+  return {
+    name: "homedeck-car-license",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "cars/LICENSE.txt", source: "3D cars from https://mint.gg/free-3d-models, dedicated to the public domain under CC0 1.0\n(https://creativecommons.org/publicdomain/zero/1.0/). Repainted, squeezed and without badges for HomeDeck.\nThey are not models of any brand.\n" });
+    },
+  };
+}
+
 // The panel is loaded as homedeck-panel.js?v=…: a file of its own that imported it back without that
 // address would load the whole panel twice, so the build stops if one ever does.
 function chunksStandAlone(): Plugin {
@@ -48,7 +59,8 @@ function chunksStandAlone(): Plugin {
 export default defineConfig({
   // Relative base: fonts resolve next to homedeck-panel.js under /homedeck_static/.
   base: "./",
-  plugins: [react(), fontLicenses(), threeLicense(), chunksStandAlone()],
+  plugins: [react(), fontLicenses(), threeLicense(), carLicense(), renderEngine(), chunksStandAlone()],
+  assetsInclude: ["**/*.car", "**/*.kit"],
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
@@ -68,7 +80,7 @@ export default defineConfig({
       output: {
         format: "es",
         entryFileNames: "homedeck-panel.js",
-        assetFileNames: "fonts/[name]-[hash][extname]",
+        assetFileNames: ({ names }) => (names[0]?.endsWith(".car") ? "cars/[name]-[hash][extname]" : /\.(kit|webp|js)$/.test(names[0] ?? "") ? "render/[name]-[hash][extname]" : "fonts/[name]-[hash][extname]"),
         // The 3D engine is the only file loaded on demand (by the 3D plan layout).
         chunkFileNames: "homedeck-[name]-[hash].js",
       },

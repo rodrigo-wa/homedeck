@@ -110,6 +110,8 @@ export interface HomeDeckVehicle {
   /** Home Assistant device of the vehicle and, optionally, of its charger (wallbox or smart plug). */
   device?: string;
   charger?: string;
+  /** Brand and model ("volkswagen-golf"), for the car in the garage of the 3D plan. */
+  car?: string;
   /** Entities chosen by hand, by slot; "" leaves that slot out. Missing slots are found on their own. */
   entities?: Partial<Record<VehicleSlot, string>>;
 }
@@ -184,6 +186,8 @@ export interface HomeDeckConfig {
   view_mode: HomeDeckViewMode;
   /** How the 3D plan is drawn on devices without a choice of their own: "auto" changes to the pictures of "lite" where the 3D is slow. */
   plan3d_quality?: HomeDeckPlanQuality;
+  /** The 3D plan seen from outside: where the home is. Off until somebody marks it on the map. */
+  plan3d_place?: HomeDeckPlace | null;
   /** Background of the Kids layout (Pro). */
   kids_background?: HomeDeckKidsScene;
   preferences: {
@@ -231,8 +235,8 @@ export interface HomeDeckConfig {
     recap?: boolean;
     /** The floor plan's name, on its tab and its card (default: "Floor plan" / "Home floor plan"). */
     plan_title?: string;
-    /** What its page opens: the simple plan (left out) or the house in 3D, in the same place. */
-    plan_view?: "3d";
+    /** How the plan looks in every layout but Lite. Left out, it is simple, and in 3D in the 3D plan layout (planIn3d). */
+    plan_view?: "simple" | "3d";
     /** The screen the panel opens on and goes back to after a minute idle: a tab or a page id (empty: Home). */
     start?: string;
     /** Tab ids of the bottom bar in the order arranged in Edit mode (Home always comes first). */
@@ -336,6 +340,8 @@ export interface HomeDeckConfig {
     camera: string;
     seconds: number;
   };
+  /** The virtual assistant: a small pet that tells what happens at home. Off by default. */
+  companion: HomeDeckCompanion;
   /** Pro: how cards look. corners 0-150 (% of the default roundness), glass 0 (solid) to 100 (see-through). */
   cards: HomeDeckCardStyle;
 }
@@ -469,7 +475,13 @@ export interface HomeDeckBin {
   match?: string;
 }
 
-export type HomeDeckPlanQuality = "auto" | "full" | "lite";
+/** Where the home is, for the view from its street up to the Earth. */
+export interface HomeDeckPlace {
+  on: boolean; lat: number; lon: number;
+  /** An apartment: how many floors the building has over the ground floor, and which one is the home (0: the ground floor). */
+  flat?: { floors: number; mine: number };
+}
+export type HomeDeckPlanQuality = "auto" | "full" | "lite" | "render";
 
 export interface HomeDeckEnergy {
   /** Power the home is using now (W or kW). */
@@ -498,11 +510,14 @@ export interface HomeDeckRoomPhoto {
 
 export interface HomeDeckFloorplanRect { x: number; y: number; w: number; h: number }
 /** A piece of furniture: its middle in grid cells from the room's top left corner, degrees, and metres when resized. */
+/** A car also has `m`: its model ("volkswagen-golf"; "": as drawn), `c`: its color, or `v`: the vehicle card it follows. */
 /** `h`: its height, and `e`: its height off the floor, in metres, when somebody changed them. */
-export interface HomeDeckHousePiece { k: string; x: number; y: number; r?: number; w?: number; d?: number; h?: number; e?: number }
+export interface HomeDeckHousePiece { k: string; x: number; y: number; r?: number; w?: number; d?: number; h?: number; e?: number; m?: string; c?: string; v?: string; /** The colors of its parts, and what they are made of (plan3d/slots.ts). */ p?: Record<string, string>; t?: Record<string, string> }
 /** A door, window, passage or extra wall: its middle in grid cells, across (0) or down (1) the plan, and metres wide.
- * `c`: the curtains and blinds of a window, when somebody chose them (an empty list: none). */
-export interface HomeDeckHousePart { t: "door" | "window" | "open" | "wall"; x: number; y: number; s: 0 | 1; w: number; f?: number; c?: string[] }
+ * `c`: the curtains and blinds of a window, when somebody chose them (an empty list: none).
+ * A "line" is a wall between rooms (30 wide: all of it) that somebody changed. `k`: a railing or a fence instead of
+ * the wall; `h`: its height in metres. */
+export interface HomeDeckHousePart { t: "door" | "window" | "open" | "wall" | "line"; k?: string; h?: number; x: number; y: number; s: 0 | 1; w: number; f?: number; c?: string[] }
 export interface HomeDeckHouse {
   /** What a room is, when its name doesn't say it. */
   kinds?: Record<string, string>;
@@ -512,6 +527,8 @@ export interface HomeDeckHouse {
   parts?: HomeDeckHousePart[];
   /** Wall height, 1 as drawn. */
   height?: number;
+  /** Colors by room id, and "*" for the whole house: wall, floor, wood, fabric, door, roof, outside. */
+  paint?: Record<string, Partial<Record<"wall" | "floor" | "wood" | "fabric" | "door" | "roof" | "outside" | /** What the floor is made of. */ "made", string>>>;
   /** How each curtain or blind is drawn, by entity, when somebody chose it. */
   covers?: Record<string, string>;
 }
@@ -534,3 +551,31 @@ export interface HomeDeckFloorplan {
   /** The background image on the Home card too (on unless false); without it, the card draws the rooms. */
   card_image?: boolean;
 }
+
+/** The virtual assistant. `off`: what it doesn't tell about. */
+export interface HomeDeckCompanion {
+  enabled: boolean;
+  pet: "waffle" | "mochi" | "pesto" | "nook" | "deck" | "phon";
+  /** The name the family gave it; its own when empty. */
+  name: string;
+  clock: boolean;
+  corner: boolean;
+  side: "right" | "left";
+  /** Minutes a door, a gate or a lock can stay open before it says so. */
+  after: number;
+  /** A button in the notice that closes or locks. It never opens or unlocks. */
+  buttons: boolean;
+  off: string[];
+  /** Hours a light can stay on before it suggests turning it off. */
+  lights: number;
+  /** Minutes before an event of the calendar. */
+  before: number;
+  /** When it says good night ("22:00"). */
+  bed: string;
+  /** How often suggestions may come. */
+  pace: "calm" | "normal" | "lively";
+  reminders: HomeDeckReminder[];
+}
+
+/** A reminder of the family. `when`: "daily", "weekdays", "weekend", a day of the week ("0" is Sunday) or a date. */
+export interface HomeDeckReminder { id: string; text: string; time: string; when: string }

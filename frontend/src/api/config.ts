@@ -25,6 +25,7 @@ function withDefaults(config: HomeDeckConfig): HomeDeckConfig {
     free_rooms: config.free_rooms ?? [],
     view_mode: config.view_mode ?? "grid",
     plan3d_quality: config.plan3d_quality ?? "auto",
+    plan3d_place: config.plan3d_place ?? null,
     kids_background: config.kids_background ?? "sky",
     highlight_color: config.highlight_color ?? "#ffc94d",
     screensaver: { enabled: false, delay: 180, ...(config.screensaver as Partial<HomeDeckConfig["screensaver"]> | undefined) },
@@ -35,6 +36,7 @@ function withDefaults(config: HomeDeckConfig): HomeDeckConfig {
     camera_columns: config.camera_columns ?? 2,
     seasons: { enabled: false, off: [], custom: [], ...(config.seasons as Partial<NonNullable<HomeDeckConfig["seasons"]>> | undefined) },
     doorbell: { enabled: false, trigger: "", camera: "", seconds: 60, ...(config.doorbell as Partial<HomeDeckConfig["doorbell"]> | undefined) },
+    companion: { enabled: false, pet: "deck", name: "", clock: true, corner: true, side: "right", after: 10, buttons: true, off: [], lights: 4, before: 30, bed: "22:00", pace: "normal", reminders: [], ...(config.companion as Partial<HomeDeckConfig["companion"]> | undefined) },
     energy: { ...EMPTY_ENERGY, ...(config.energy as Partial<HomeDeckConfig["energy"]> | undefined) },
     agenda: { show_calendar: true, calendars: [], show_todo: true, todo_entity: "", todo_no_date: false, today_card: false, ...(config.agenda as Partial<HomeDeckConfig["agenda"]> | undefined) },
   };

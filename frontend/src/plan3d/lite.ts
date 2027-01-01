@@ -1,3 +1,4 @@
+import { digest } from "./digest";
 import type { EditMode, SceneOptions } from "./scene";
 import type { Box, CoverLook, House3D, Insets, LightLook, LightSource } from "./types";
 
@@ -15,7 +16,7 @@ const FULL_POWER = 13.7;
 const CURVE = 0.56;
 
 export interface Picture<T> { w: number; h: number; matrix: number[]; base: T; lights: Array<{ id: string; x: number; y: number; w: number; h: number; image: T }> }
-type Drawn = Picture<CanvasImageSource>;
+export type Drawn = Picture<CanvasImageSource>;
 type Saved = Picture<Blob> & { key: string; at: number };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -60,16 +61,9 @@ async function keep(key: string, picture: Picture<HTMLCanvasElement>) {
   } catch { /* private mode or no room left: the pictures last this visit */ }
 }
 
-/** A short name for a long description. */
-function digest(text: string): string {
-  let a = 0xdeadbeef; let b = 0x41c6ce57;
-  for (let i = 0; i < text.length; i += 1) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
-  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${text.length.toString(36)}`;
-}
-
 /* ---------- the plan ---------- */
 
-interface LiteOptions extends Pick<SceneOptions, "bare" | "still" | "tint" | "onFrame" | "onTap"> {
+export interface LiteOptions extends Pick<SceneOptions, "bare" | "still" | "tint" | "onFrame" | "onTap"> {
   /** The pictures are being taken (true), or are on the screen. */
   onBusy: (busy: boolean) => void;
   /** Not even the pictures could be taken. */
@@ -78,41 +72,42 @@ interface LiteOptions extends Pick<SceneOptions, "bare" | "still" | "tint" | "on
 interface View { s: number; x: number; y: number }
 
 export class LitePlan {
-  private ctx: CanvasRenderingContext2D;
-  private stage: HTMLElement;
-  private house?: House3D;
-  private sources: LightSource[] = [];
+  protected ctx: CanvasRenderingContext2D;
+  protected stage: HTMLElement;
+  protected house?: House3D;
+  protected sources: LightSource[] = [];
   private looks: CoverLook[] = [];
-  private floor = "";
-  private picture: Drawn | null = null;
-  private shownFloor = "";
-  private wanted = "";
+  protected floor = "";
+  protected picture: Drawn | null = null;
+  protected shownFloor = "";
+  protected wanted = "";
   private made = new Map<string, Drawn>();
-  private lamps = new Map<string, LightLook>();
+  protected lamps = new Map<string, LightLook>();
   /** Each light in the color it has now. */
-  private tinted = new Map<string, { color: string; canvas: HTMLCanvasElement }>();
-  private side = 0;
-  private turned = false;
+  protected tinted = new Map<string, { color: string; canvas: HTMLCanvasElement }>();
+  protected side = 0;
+  protected turned = false;
   private framed: Box | null = null;
-  private touched = false;
-  private insets: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
-  private now: View = { s: 1, x: 0, y: 0 };
+  protected touched = false;
+  protected insets: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
+  protected now: View = { s: 1, x: 0, y: 0 };
   private from: View = this.now;
-  private goal: View = this.now;
+  protected goal: View = this.now;
   private began = 0;
-  private raf = 0;
+  protected raf = 0;
   private paint = 0;
   private soon = 0;
-  private job = 0;
-  private gone = false;
+  protected job = 0;
+  protected gone = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private gesture = { moved: 0, pinch: 0 };
   private watcher: ResizeObserver;
 
-  constructor(private canvas: HTMLCanvasElement, private options: LiteOptions) {
+  constructor(protected canvas: HTMLCanvasElement, protected options: LiteOptions) {
     this.ctx = canvas.getContext("2d")!;
     this.stage = canvas.parentElement!;
     Object.assign(canvas.style, { position: "absolute", left: "0", top: "0", transformOrigin: "0 0", pointerEvents: "none", visibility: "hidden" });
+    canvas.addEventListener("contextrestored", this.wiped);
     const { stage } = this;
     stage.addEventListener("pointerdown", this.down);
     stage.addEventListener("pointermove", this.move);
@@ -128,6 +123,7 @@ export class LitePlan {
     this.job += 1;
     cancelAnimationFrame(this.raf); cancelAnimationFrame(this.paint); window.clearTimeout(this.soon);
     this.watcher.disconnect();
+    this.canvas.removeEventListener("contextrestored", this.wiped);
     const { stage } = this;
     stage.removeEventListener("pointerdown", this.down);
     stage.removeEventListener("pointermove", this.move);
@@ -174,15 +170,15 @@ export class LitePlan {
   turn() { this.side = (this.side + 1) % 4; this.turned = true; this.touched = false; this.renew(); }
 
   /** News come in groups (the house, its curtains, the colors): the pictures wait for the last one. */
-  private renew() { window.clearTimeout(this.soon); this.soon = window.setTimeout(() => void this.show(), 60); }
+  protected renew() { window.clearTimeout(this.soon); this.soon = window.setTimeout(() => void this.show(), 60); }
 
-  private async show() {
+  protected async show() {
     const { house, looks, sources } = this;
     if (!house || house.rooms.length === 0 || this.gone) return;
     // A wide house on an upright screen turns its long side up the screen.
     if (!this.turned) { const free = this.free(); this.side = free.w / free.h < 0.95 && house.bounds.w > house.bounds.d * 1.25 ? 1 : 0; }
     const { bare, tint } = this.options;
-    const key = digest(JSON.stringify([bare ? `${DRAWN}bare` : DRAWN, this.side, house.height, house.bounds, house.rooms.map((room) => [room.kind, room.floor]), house.walls, house.pieces, house.parts, sources, looks, ["#67608c", "#a39be0", "#d6d1ee", "#4f5a78"].map(tint)]));
+    const key = digest(JSON.stringify([bare ? `${DRAWN}bare` : DRAWN, this.side, house.height, house.bounds, house.rooms.map((room) => [room.kind, room.floor, ...(room.paint ? [room.paint] : [])]), ...(house.paint ? [house.paint] : []), house.walls, house.pieces, house.parts, sources, looks, ["#67608c", "#a39be0", "#d6d1ee", "#4f5a78"].map(tint)]));
     if (key === this.wanted) return;
     this.wanted = key;
     const job = ++this.job;
@@ -218,9 +214,12 @@ export class LitePlan {
     this.options.onBusy(false);
   }
 
-  private draw() { if (!this.paint) this.paint = requestAnimationFrame(() => { this.paint = 0; this.compose(); }); }
+  /** The graphics card started again and took what was drawn with it. */
+  private wiped = () => { this.tinted.clear(); this.draw(); };
 
-  private compose() {
+  protected draw() { if (!this.paint) this.paint = requestAnimationFrame(() => { this.paint = 0; this.compose(); }); }
+
+  protected compose() {
     const { ctx, picture } = this;
     if (!picture || this.gone) return;
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
@@ -272,7 +271,7 @@ export class LitePlan {
     return { x: box.x + box.w / 2, z: box.z + box.d / 2, az: -0.36 + (this.side * Math.PI) / 2 };
   }
 
-  private free() {
+  protected free() {
     const { bottom, left, right, top } = this.insets;
     return { x: left, y: top, w: Math.max(40, this.stage.clientWidth - left - right), h: Math.max(40, this.stage.clientHeight - top - bottom) };
   }
@@ -286,7 +285,9 @@ export class LitePlan {
   }
 
   /** Puts the house, or the open room, in the space the panel leaves free. */
-  private fit(now = false) {
+  /** How large the whole house is drawn when it fits. */
+  protected scope = 1;
+  protected fit(now = false) {
     if (!this.picture || !this.house || this.touched) return;
     const box = this.framed ?? this.house.bounds;
     const high = this.framed ? 1 : 1.64;
@@ -295,6 +296,7 @@ export class LitePlan {
     const y1 = Math.min(...spots.map((spot) => spot.y)); const y2 = Math.max(...spots.map((spot) => spot.y));
     const free = this.free();
     const s = Math.min(free.w / (x2 - x1), free.h / (y2 - y1), this.framed ? 2.4 : Infinity) / (this.framed ? 1.2 : 1.1);
+    if (!this.framed) this.scope = s;
     this.fly({ s, x: free.x + free.w / 2 - ((x1 + x2) / 2) * s, y: free.y + free.h / 2 - ((y1 + y2) / 2) * s }, now);
   }
 
@@ -312,16 +314,16 @@ export class LitePlan {
     this.raf = requestAnimationFrame(step);
   }
 
-  private place(view: View) {
+  protected place(view: View) {
     this.now = view;
     this.canvas.style.transform = `translate(${view.x.toFixed(2)}px, ${view.y.toFixed(2)}px) scale(${view.s.toFixed(4)})`;
     this.options.onFrame();
   }
 
   private scale(by: number, x: number, y: number) {
-    if (!this.picture) return;
+    if (!this.picture || this.beyond(by)) return;
     this.touched = true;
-    const s = clamp(this.goal.s * by, 0.25, 3); const k = s / this.goal.s;
+    const s = clamp(this.goal.s * by, Math.min(0.25, this.scope * 0.6), 3); const k = s / this.goal.s;
     this.fly(this.hold({ s, x: x - (x - this.goal.x) * k, y: y - (y - this.goal.y) * k }));
   }
 
@@ -333,6 +335,13 @@ export class LitePlan {
 
   /* ---------- fingers ---------- */
 
+  // For who has somewhere to go past the picture: true when the gesture was theirs.
+  /** The fingers ask for the house `by` times larger. */
+  protected beyond(_by: number) { return false; }
+  protected dragged(_dx: number, _dy: number) { return false; }
+  protected tapped() { return false; }
+  protected hands(_many: number) { /* how many fingers are on the glass */ }
+
   /** The pins have taps of their own. */
   private mine(event: Event) { const hit = event.composedPath()[0]; return hit === this.stage || hit === this.canvas; }
   private at(event: { clientX: number; clientY: number }) {
@@ -340,12 +349,18 @@ export class LitePlan {
     return { x: ((event.clientX - box.left) / box.width) * this.stage.clientWidth, y: ((event.clientY - box.top) / box.height) * this.stage.clientHeight };
   }
 
+  /** Fingers that came down on a pin: alone they are its own, with another one they pinch. */
+  private others = new Set<number>();
   private down = (event: PointerEvent) => {
-    if (!this.mine(event)) return;
+    if (!this.mine(event)) {
+      if (event.pointerType !== "touch") return;
+      this.others.add(event.pointerId); this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.gesture.moved = 7; this.gesture.pinch = 0; this.hands(this.pointers.size); return;
+    }
     try { this.stage.setPointerCapture(event.pointerId); } catch { /* a pointer that is already gone */ }
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pointers.size === 1) this.gesture.moved = 0;
-    this.gesture.pinch = 0;
+    this.gesture.pinch = 0; this.hands(this.pointers.size);
   };
 
   private move = (event: PointerEvent) => {
@@ -353,8 +368,15 @@ export class LitePlan {
     if (!before || !this.picture) return;
     const dx = event.clientX - before.x; const dy = event.clientY - before.y;
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pointers.size === 1 && this.others.has(event.pointerId)) return;
     this.gesture.moved += Math.abs(dx) + Math.abs(dy);
     if (this.gesture.moved <= 6) return;
+    if (this.pointers.size === 1 && this.dragged(dx, dy)) return;
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()]; const gap = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      // The first of a pinch only tells how far apart the fingers are.
+      if (!this.gesture.pinch || this.beyond(gap / this.gesture.pinch)) { this.gesture.pinch = gap; return; }
+    }
     this.touched = true;
     const share = 1 / this.pointers.size;
     let next: View = { s: this.now.s, x: this.now.x + dx * share, y: this.now.y + dy * share };
@@ -362,7 +384,7 @@ export class LitePlan {
       const [a, b] = [...this.pointers.values()];
       const gap = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
       if (this.gesture.pinch) {
-        const s = clamp((next.s * gap) / this.gesture.pinch, 0.25, 3); const k = s / next.s;
+        const s = clamp((next.s * gap) / this.gesture.pinch, Math.min(0.25, this.scope * 0.6), 3); const k = s / next.s;
         const { x, y } = this.at({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
         next = { s, x: x - (x - next.x) * k, y: y - (y - next.y) * k };
       }
@@ -373,9 +395,9 @@ export class LitePlan {
 
   private up = (event: PointerEvent) => {
     const tap = this.pointers.size === 1 && this.pointers.has(event.pointerId) && this.gesture.moved <= 6 && event.type === "pointerup";
-    this.pointers.delete(event.pointerId);
-    this.gesture.pinch = 0;
-    if (tap) this.options.onTap(this.spot(event));
+    this.pointers.delete(event.pointerId); this.others.delete(event.pointerId);
+    this.gesture.pinch = 0; this.hands(this.pointers.size);
+    if (tap && !this.tapped()) this.options.onTap(this.spot(event));
   };
 
   private wheel = (event: WheelEvent) => { event.preventDefault(); const { x, y } = this.at(event); this.scale(Math.exp(-event.deltaY * 0.0011), x, y); };

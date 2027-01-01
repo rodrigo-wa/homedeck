@@ -20,7 +20,7 @@ const TODAY_REFRESH = 10 * 60 * 1000;
 export interface Calendar { id: string; name: string; color: string }
 export interface CalendarEvent { calendar: string; title: string; start: Date; end: Date; allDay: boolean; location: string; description: string }
 interface RawEvent { summary?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; location?: string; description?: string }
-interface TodoItem { uid: string; summary: string; status: string; due?: string; description?: string }
+export interface TodoItem { uid: string; summary: string; status: string; due?: string; description?: string }
 interface DueItem extends TodoItem { late: boolean; when: string; noDate: boolean; sort: number }
 
 interface AgendaProps {
@@ -114,7 +114,7 @@ export function forgetCalendarColors(): void {
 }
 
 /** The calendars to show: the chosen ones, or every calendar entity, in Home Assistant's colors. */
-function useCalendars(config: HomeDeckConfig, hass: HomeAssistant): Calendar[] {
+export function useCalendars(config: HomeDeckConfig, hass: HomeAssistant): Calendar[] {
   const chosen = config.agenda.calendars;
   const ids = Object.keys(hass.states).filter((id) => id.startsWith("calendar.")).sort().join(",");
   const [colors, setColors] = useState<Record<string, string>>({});
@@ -136,7 +136,7 @@ function useCalendars(config: HomeDeckConfig, hass: HomeAssistant): Calendar[] {
 }
 
 /** The chosen to-do list, or the first one. */
-function todoEntity(config: HomeDeckConfig, hass: HomeAssistant): string | undefined {
+export function todoEntity(config: HomeDeckConfig, hass: HomeAssistant): string | undefined {
   const chosen = config.agenda.todo_entity;
   if (chosen && hass.states[chosen]) return chosen;
   return Object.keys(hass.states).sort().find((id) => id.startsWith("todo."));

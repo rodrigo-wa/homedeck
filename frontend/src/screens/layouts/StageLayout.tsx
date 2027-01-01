@@ -11,6 +11,7 @@ import { useFloorNames } from "../../components/FloorPlan";
 import { HomeStatus } from "../../components/HomeStatus";
 import { SceneStrip } from "../../components/SceneStrip";
 import { hourOptions } from "../../clock";
+import { duringRender } from "../../planFalls";
 import { childLocked, childLockNote, devicePlanQuality, editingLocked, motionPrefs, setStageSlow, stageSlow, useDevicePref } from "../../devicePrefs";
 import { roomKey } from "../../layout";
 import { conditionMet, isRoomLight, roomTemperature, useCustomize, useMinute } from "../../personalize";
@@ -122,13 +123,15 @@ export function StageLayout(props: StageLayoutProps) {
 
   // Automatic: a device that can't keep up with the entrance goes on without what costs it.
   const own = useDevicePref(devicePlanQuality);
-  const quality = own || config.plan3d_quality || "auto";
+  const asked = own || config.plan3d_quality || "auto";
+  // A render is about the house only: the effects of the Stage go by themselves.
+  const quality = asked === "render" ? "auto" : asked;
   const slow = useDevicePref(stageSlow);
   const lite = quality === "lite" || (quality === "auto" && slow);
   useEffect(() => {
     if (quality !== "auto" || still || slow) return;
     let last = 0; let frame = 0; const gaps: number[] = [];
-    const step = (now: number) => { if (last) gaps.push(now - last); last = now; if (gaps.length < 70) frame = requestAnimationFrame(step); else if (!document.hidden && gaps.sort((a, b) => a - b)[35] > 36) setStageSlow(true); };
+    const step = (now: number) => { if (last) gaps.push(now - last); last = now; if (gaps.length < 70) frame = requestAnimationFrame(step); else if (!document.hidden && !duringRender() && gaps.sort((a, b) => a - b)[35] > 36) setStageSlow(true); };
     const timer = window.setTimeout(() => { frame = requestAnimationFrame(step); }, 300);
     return () => { window.clearTimeout(timer); cancelAnimationFrame(frame); };
   }, [quality, still]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,7 +143,9 @@ export function StageLayout(props: StageLayoutProps) {
     if (!header || !box || !unit) return;
     const measure = () => {
       root.current?.style.setProperty("--p3-under", `${Math.ceil(header.offsetTop + header.offsetHeight + unit * (phone ? 10 : 14))}px`);
-      setColumns(phone ? Math.min(4, Math.max(2, Math.floor(box.clientWidth / 170))) : Math.max(2, Math.floor((box.clientWidth + unit * 14) / (unit * 172))));
+      // As many as fit with the cards of Grid (20 units wide there; a hair less here keeps one more column).
+      const style = getComputedStyle(box); const card = (parseFloat(style.scrollPaddingTop) || unit * 7.1) * 19; const gap = unit * 13;
+      setColumns(Math.max(2, Math.floor((box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + gap) / (card + gap))));
     };
     measure();
     const watcher = new ResizeObserver(measure);

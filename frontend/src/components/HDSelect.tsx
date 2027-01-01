@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HDIcon } from "./HDIcon";
@@ -24,6 +24,8 @@ interface Placement { top: number; left: number; width: number; maxHeight: numbe
 const PHONE = "(max-width: 720px)";
 /** Lists longer than this get a search field on top (sensors chosen among hundreds). */
 const SEARCH_FROM = 10;
+/** Settings shows only the options, without the search field, however long the list is. */
+export const SelectSearch = createContext(true);
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 
 /**
@@ -42,7 +44,8 @@ export function HDSelect({ ariaLabel, className = "", disabled = false, onChange
   const listId = useId();
   const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
   const selected = options[selectedIndex];
-  const searchable = options.length > SEARCH_FROM;
+  const long = options.length > SEARCH_FROM;
+  const searchable = useContext(SelectSearch) && long;
   const [query, setQuery] = useState("");
   const needle = query.trim().toLocaleLowerCase();
   // Indexes of the options the search leaves; every option without a search.
@@ -172,7 +175,7 @@ export function HDSelect({ ariaLabel, className = "", disabled = false, onChange
       onPointerMove={() => setActive(index)}
       role="option"
     >
-      {option.thumb && <span aria-hidden="true" className="hdx-thumb">{option.thumb}</span>}{searchable && ENTITY_ID.test(option.value) ? <span className="hdx-select__two"><span>{option.label}</span><small>{option.value}</small></span> : <span>{option.label}</span>}{option.value === value && <HDIcon name="check" size={16} />}
+      {option.thumb && <span aria-hidden="true" className="hdx-thumb">{option.thumb}</span>}{long && ENTITY_ID.test(option.value) ? <span className="hdx-select__two"><span>{option.label}</span><small>{option.value}</small></span> : <span>{option.label}</span>}{option.value === value && <HDIcon name="check" size={16} />}
     </div>; })}
   </div>;
 

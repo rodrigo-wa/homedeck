@@ -3,7 +3,8 @@ export const themeStage = String.raw`
 .app-shell .stg :where(.stg-head__room, .stg-kinds button) { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* The more lamps are on, the warmer the floor of the stage. */
 .app-shell .stg-glow { position: absolute; inset: 35% 20% -30% -10%; background: radial-gradient(50% 50% at 50% 50%, rgba(255,196,120,.16), transparent 100%); opacity: var(--lit); transition: opacity 1.2s; pointer-events: none; }
-.app-shell .stg-scroll { --u: calc(var(--p)*7.1); position: absolute; inset: var(--p3-under, 150px) calc(var(--p)*352) 0 calc(var(--p)*92); padding: calc(var(--p)*14) calc(var(--p)*14) calc(var(--p)*44); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); -webkit-mask: linear-gradient(transparent, #000 calc(var(--p)*16), #000 calc(100% - var(--p)*44), transparent); mask: linear-gradient(transparent, #000 calc(var(--p)*16), #000 calc(100% - var(--p)*44), transparent); }
+/* scroll-padding-top tells StageLayout how large the unit is, to count the columns. */
+.app-shell .stg-scroll { --u: var(--card-u); scroll-padding-top: var(--u); position: absolute; inset: var(--p3-under, 150px) calc(var(--p)*352) 0 calc(var(--p)*92); padding: calc(var(--p)*14) calc(var(--p)*14) calc(var(--p)*44); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 400 calc(var(--u)*2.1)/1.3 var(--f-body); -webkit-mask: linear-gradient(transparent, #000 calc(var(--p)*16), #000 calc(100% - var(--p)*44), transparent); mask: linear-gradient(transparent, #000 calc(var(--p)*16), #000 calc(100% - var(--p)*44), transparent); }
 .app-shell .stg-scroll::-webkit-scrollbar { display: none; }
 .app-shell .stg-scroll .scene-section { margin: 0 0 calc(var(--p)*18); }
 .app-shell .stg-scroll .scene-section > :not(.scene-strip) { display: none; }
@@ -19,7 +20,7 @@ export const themeStage = String.raw`
 .app-shell .stg-floor { position: relative; }
 .app-shell .stg-floor--cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: calc(var(--p)*22) calc(var(--p)*13); align-items: start; }
 .app-shell .stg-room { grid-column: span var(--span); position: relative; min-width: 0; }
-.app-shell .stg-cards { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); grid-auto-rows: minmax(calc(var(--u)*15.6), auto); gap: calc(var(--p)*13); }
+.app-shell .stg-cards { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); grid-auto-rows: minmax(calc(var(--u)*16.5), auto); gap: calc(var(--p)*13); }
 .app-shell .stg-cards:not(.hd-grid--editing) > .hd-item > .device-tile { transition: background .45s, color .35s, box-shadow .45s, transform .25s var(--soft); }
 .app-shell .stg-cards:not(.hd-grid--editing) > .hd-item:active > :first-child { transform: scale(.975); }
 .app-shell .stg-cards > .hd-item[data-here] { z-index: 1; }
@@ -79,7 +80,7 @@ export const themeStage = String.raw`
 .app-shell .stg.p3--lite .stg-plate { transition: none; }
 
 /* ---------- phone: cards on the whole screen; the panel comes up when it is called ---------- */
-.app-shell .p3--phone .stg-scroll { --u: calc(var(--p)*6.5); inset: var(--p3-under, 150px) 0 0; padding: calc(var(--p)*14) calc(var(--p)*16) calc(var(--p)*104 + env(safe-area-inset-bottom)); }
+.app-shell .p3--phone .stg-scroll { inset: var(--p3-under, 150px) 0 0; padding: calc(var(--p)*14) calc(var(--p)*16) calc(var(--p)*104 + env(safe-area-inset-bottom)); }
 .app-shell .stg.p3--phone .p3-hello { left: calc(var(--p)*20); }
 .app-shell .p3--phone .p3-hello .stg-look button { display: grid; width: calc(var(--p)*38); min-height: calc(var(--p)*36); }
 .app-shell .p3--phone .stg-floor--cards { gap: calc(var(--p)*22) calc(var(--p)*12); }
@@ -120,7 +121,7 @@ export const themeStage = String.raw`
 .app-shell .p3--phone .stg-tools .home-status h1 { font-size: calc(var(--p)*12.5); line-height: 1.2; white-space: normal; }
 .app-shell .p3--phone.screen--editing.stg .p3-rail { display: flex; }
 .app-shell .stg-order .stg-chip { padding-left: calc(var(--p)*44); }
-.app-shell .stg-order > .hd-item > .hd-item__badge--remove { top: 50%; left: calc(var(--p)*8); translate: 0 -50%; }
+.app-shell .stg-order > .hd-item > .hd-item__badge--remove { top: 50%; left: calc(var(--p)*8); translate: 0 -50%; width: calc(var(--p)*28); height: calc(var(--p)*28); min-width: 0; min-height: 0; }
 .app-shell .stg.screen--editing .stg-scroll .scene-strip { padding-top: calc(var(--p)*12); padding-left: calc(var(--p)*10); }
 .app-shell .stg.screen--editing .stg-scroll .scene-strip .hd-item__badge--remove { background: #d9534f; color: #fff; opacity: 1; }
 /* Only the cards scroll: a field that gets the focus never moves the stage itself. */

@@ -3,9 +3,11 @@ import { inDesktopApp } from "../desktop";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import { companionText } from "../companion-i18n";
+import { CompanionPanel } from "../components/CompanionPanel";
 import { HDIcon, isIconName, RoomIcon, type IconName } from "../components/HDIcon";
 import { PageIconPicker } from "../components/RoomOptions";
-import { HDSegmented, HDSelect } from "../components/HDSelect";
+import { HDSegmented, HDSelect, SelectSearch } from "../components/HDSelect";
 import { planViewText } from "../plan-view-i18n";
 import { NOTICE_OFF_DOMAINS, NOTICE_RUN_DOMAINS } from "../components/HeaderBadges";
 import { domainLabel, type TranslationKey } from "../i18n";
@@ -31,6 +33,8 @@ import { getDefaultPanel, setSystemDefault, setUserDefault, type DefaultPanelSta
 import { EntityPicker } from "../components/EntityPicker";
 import { FeedbackSheet } from "../components/FeedbackSheet";
 import { HeavyLayoutSheet } from "../components/HeavyLayoutSheet";
+import { planIn3d } from "../plan-view";
+import { PlacePanel } from "../components/PlacePanel";
 import { PLAN_QUALITIES, PlanQuality } from "../components/PlanQuality";
 import { qualityText } from "../plan3d-quality-i18n";
 import { stageQualityText } from "../stage-i18n";
@@ -39,9 +43,9 @@ import { OPEN_METEO } from "../weather";
 import { DEFAULT_ACCENT, DEFAULT_CARDS, DEFAULT_HIGHLIGHT, FREE_BACKGROUNDS, FREE_VIEW_MODES, freeDevices, freeRoomIds, freeUsage, isControllable, panelRoomIds, desktopUrl, SUPPORT_EMAIL, usePlan } from "../plan";
 import { availableSections } from "../security";
 
-type Section = "layout" | "appearance" | "home" | "weather" | "agenda" | "cameras" | "screensaver" | "rooms" | "navigation" | "device" | "plan" | "system";
+type Section = "layout" | "appearance" | "home" | "weather" | "agenda" | "cameras" | "screensaver" | "companion" | "rooms" | "floorplan" | "navigation" | "device" | "plan" | "system";
 
-const SECTIONS: Array<[Section, IconName, TranslationKey]> = [
+const SECTIONS: Array<[Section, IconName, TranslationKey | null]> = [
   ["layout", "layout", "sectionLayout"],
   ["appearance", "palette", "sectionAppearance"],
   ["home", "home", "sectionHome"],
@@ -49,7 +53,9 @@ const SECTIONS: Array<[Section, IconName, TranslationKey]> = [
   ["agenda", "calendar", "sectionAgenda"],
   ["cameras", "camera", "camerasTitle"],
   ["screensaver", "clock", "screensaver"],
+  ["companion", "companion", null],
   ["rooms", "grid", "sectionRooms"],
+  ["floorplan", "plan", "floorplan"],
   ["navigation", "chevron", "sectionNavigation"],
   ["device", "tablet", "sectionDevice"],
   ["plan", "star", "sectionPlan"],
@@ -109,11 +115,11 @@ interface SettingsScreenProps {
   version?: string;
 }
 
-function Row({ children, description, label }: { children: ReactNode; description?: string; label: string }) {
+export function Row({ children, description, label }: { children: ReactNode; description?: string; label: string }) {
   return <div className="st-row"><span><b>{label}</b>{description && <small>{description}</small>}</span>{children}</div>;
 }
 
-function Switch({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
+export function Switch({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
   return <input aria-label={label} checked={checked} className="st-switch" onChange={(event) => onChange(event.target.checked)} type="checkbox" />;
 }
 
@@ -235,7 +241,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
     update({ pages: [...draft.pages, { id: `page-${type}-${Date.now().toString(36)}`, title, type, icon: PAGE_ICONS[type], entity_ids: [] }] });
   };
 
-  return <main className="screen settings-v2">
+  return <SelectSearch.Provider value={false}><main className="screen settings-v2">
     <header className="st-header">
       <div><span className="eyebrow">{t("appName")}</span><h1>{t("settings")}</h1><p>{t("settingsDescription")}</p></div>
       <div className="st-header__actions">
@@ -247,7 +253,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
     <div className="room-workspace">
       <aside className="room-selector st-nav" aria-label={t("settings")}>
         <div className="room-selector__list" ref={sectionList} role="tablist">
-          {SECTIONS.filter(([id]) => id !== "cameras" || Object.keys(hass.states).some((entity) => entity.startsWith("camera."))).map(([id, icon, label]) => <button aria-selected={section === id} key={id} onClick={() => setSection(id)} role="tab" type="button"><span className="room-selector__icon"><HDIcon name={icon} size={18} /></span><span>{t(label)}</span></button>)}
+          {SECTIONS.filter(([id]) => id !== "cameras" || Object.keys(hass.states).some((entity) => entity.startsWith("camera."))).map(([id, icon, label]) => <button aria-selected={section === id} key={id} onClick={() => setSection(id)} role="tab" type="button"><span className="room-selector__icon"><HDIcon name={icon} size={18} /></span><span>{label ? t(label) : companionText(language)("title")}</span></button>)}
         </div>
       </aside>
 
@@ -256,9 +262,10 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           <h2>{t("viewMode")}</h2><p>{t("viewModeHint")}</p>
           <LayoutPicker onChange={(view_mode) => { if (view_mode === "plan3d" && draft.view_mode !== "plan3d") setHeavy(true); else update({ view_mode }); }} t={t} value={plan.pro || FREE_VIEW_MODES.includes(draft.view_mode) ? draft.view_mode : "grid"} />
           {devView && <p className="st-device-note"><HDIcon name="tablet" size={16} />{t("deviceOwnLayout").replace("{layout}", t(VIEW_MODES.find((mode) => mode.id === devView)?.name ?? "viewGrid"))}</p>}
-          {(draft.view_mode === "plan3d" || draft.view_mode === "stage") && plan.pro && <div className="st-quality"><h2>{qualityOf(draft.view_mode, language)("title")}</h2><p>{qualityOf(draft.view_mode, language)("hint")}</p>
-            <PlanQuality language={language} say={qualityOf(draft.view_mode, language)} onChange={(plan3d_quality) => { setPlanPace(""); setStageSlow(false); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
+          {draft.view_mode === "stage" && plan.pro && <div className="st-quality"><h2>{stageQualityText(language)("title")}</h2><p>{stageQualityText(language)("hint")}</p>
+            <PlanQuality language={language} say={stageQualityText(language)} onChange={(plan3d_quality) => { setPlanPace(""); setStageSlow(false); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
           </div>}
+          {draft.view_mode === "plan3d" && plan.pro && <div className="st-actions"><button className="hd-pill" onClick={() => setSection("floorplan")} type="button"><HDIcon name="plan" size={16} />{planViewText(language)("options")}</button></div>}
         </section>}
 
         {section === "appearance" && <>
@@ -307,6 +314,8 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
             {plan.pro && draft.screensaver.enabled && <SaverTemperatures chosen={draft.screensaver.sensors ?? []} hass={hass} onChange={(sensors) => update({ screensaver: { ...draft.screensaver, sensors } })} t={t} />}
             {plan.pro && draft.screensaver.enabled && <Row description={t("saverSizeDescription")} label={t("saverSize")}><HDSelect ariaLabel={t("saverSize")} onChange={(size) => update({ screensaver: { ...draft.screensaver, size: size as "normal" | "large" } })} options={[{ value: "normal", label: t("saverSizeNormal") }, { value: "large", label: t("saverSizeLarge") }]} value={draft.screensaver.size ?? "normal"} /></Row>}
           </section>}
+
+        {section === "companion" && <CompanionPanel draft={draft} language={language} onClock={() => setSection("screensaver")} onUpsell={() => plan.upsell("feature")} pro={plan.pro} t={t} update={update} />}
 
         {section === "home" && <>
           <section className="st-panel">
@@ -383,6 +392,29 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
           <Row description={t("roomsByFloorDescription")} label={t("roomsByFloor")}><Switch checked={Boolean(draft.rooms_by_floor)} label={t("roomsByFloor")} onChange={(rooms_by_floor) => update({ rooms_by_floor })} /></Row>
         </section>}
 
+        {section === "floorplan" && (() => {
+          const view = planViewText(language);
+          const nav = draft.navigation;
+          const setNav = (patch: Partial<typeof nav>) => update({ navigation: { ...nav, ...patch } });
+          const layout3d = draft.view_mode === "plan3d" || devView === "plan3d";
+          // Lite only changes what it opens itself: the choice is for the other layouts.
+          const in3d = planIn3d(nav.plan_view, layout3d ? "plan3d" : "grid");
+          return <section className="st-panel">
+            <h2>{t("floorplan")}</h2><p>{view("intro")}</p>
+            {!plan.pro ? <div className="st-actions"><button className="hd-pill" onClick={() => plan.upsell("feature")} type="button"><HDIcon name="lock" size={14} />Pro</button></div> : <>
+              {!nav.plan && <div className="st-actions"><button className="hd-pill" onClick={() => setSection("navigation")} type="button"><HDIcon name="chevron" size={16} />{view("show")}</button></div>}
+              {nav.plan && <Row label={t("floorplanName")}><input aria-label={t("floorplanName")} className="st-input st-input--framed" maxLength={30} onChange={(event) => setNav({ plan_title: event.target.value })} placeholder={t("floorplanCardLabel")} value={nav.plan_title ?? ""} /></Row>}
+              {(nav.plan || layout3d) && <Row description={in3d ? `${view("hint")} ${view("lite")}` : view("lite")} label={view("title")}><HDSegmented ariaLabel={view("title")} onChange={(to) => setNav({ plan_view: to === "3d" ? "3d" : "simple" })} options={[{ value: "simple", label: view("simple") }, { value: "3d", label: t("viewPlan3d") }]} value={in3d ? "3d" : "simple"} /></Row>}
+              {in3d && (nav.plan || layout3d) && <>
+                <div className="st-quality"><h2>{qualityText(language)("title")}</h2><p>{qualityText(language)("hint")}</p>
+                  <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); setStageSlow(false); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />
+                </div>
+                <PlacePanel hass={hass} language={language} onChange={(plan3d_place) => update({ plan3d_place })} place={draft.plan3d_place} t={t} />
+              </>}
+            </>}
+          </section>;
+        })()}
+
         {section === "navigation" && (() => {
           // A tab only shows when the panel's rooms have something for it: say so under a switch that is on.
           const panelIds = new Set(panelRoomIds(draft, rooms, plan.pro));
@@ -397,11 +429,6 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
             <Row description={missing(draft.navigation.security, found.hasSecurity, "navNoSecurity")} label={t("security")}><Switch checked={draft.navigation.security} label={t("security")} onChange={(security) => update({ navigation: { ...draft.navigation, security } })} /></Row>
             <Row description={missing(Boolean(draft.navigation.cameras), found.hasCameras, "navNoCameras")} label={t("camerasTitle")}><Switch checked={Boolean(draft.navigation.cameras)} label={t("camerasTitle")} onChange={(cameras) => update({ navigation: { ...draft.navigation, cameras } })} /></Row>
             <Row description={t("floorplanDescription")} label={t("floorplan")}>{plan.pro ? <Switch checked={Boolean(draft.navigation.plan)} label={t("floorplan")} onChange={(on) => update({ navigation: { ...draft.navigation, plan: on } })} /> : <button className="hd-pill" onClick={() => plan.upsell("feature")} type="button"><HDIcon name="lock" size={14} />Pro</button>}</Row>
-            {plan.pro && draft.navigation.plan && <div className="st-sub"><label className="st-sub__row"><span>{t("floorplanName")}</span><input aria-label={t("floorplanName")} className="st-input st-input--framed" maxLength={30} onChange={(event) => update({ navigation: { ...draft.navigation, plan_title: event.target.value } })} placeholder={t("floorplanCardLabel")} value={draft.navigation.plan_title ?? ""} /></label>
-              <div className="st-sub__row"><span>{planViewText(language)("title")}</span><HDSegmented ariaLabel={planViewText(language)("title")} onChange={(view) => update({ navigation: { ...draft.navigation, plan_view: view === "3d" ? "3d" : undefined } })} options={[{ value: "", label: planViewText(language)("simple") }, { value: "3d", label: t("viewPlan3d") }]} value={draft.navigation.plan_view ?? ""} /></div>
-              {draft.navigation.plan_view === "3d" && <div className="st-quality st-quality--sub"><p>{planViewText(language)("hint")}</p>
-                {draft.view_mode !== "plan3d" && draft.view_mode !== "stage" && <PlanQuality language={language} onChange={(plan3d_quality) => { setPlanPace(""); update({ plan3d_quality }); }} value={draft.plan3d_quality ?? "auto"} />}
-              </div>}</div>}
             <Row description={recapText(language)("navSettingDescription")} label={recapText(language)("brand")}><Switch checked={Boolean(draft.navigation.recap)} label={recapText(language)("brand")} onChange={(recap) => update({ navigation: { ...draft.navigation, recap } })} /></Row>
           </section>
           <section className="st-panel">
@@ -493,7 +520,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
 
         {section === "device" && <section className="st-panel">
           <h2>{t("sectionDevice")}</h2><p>{t("sectionDeviceDescription")}</p>
-          <DevicePrefsRows language={language} general={draft.view_mode} generalBackground={draft.background.preset} generalKids={draft.kids_background ?? "sky"} hass={hass} onUpsell={() => plan.upsell("feature")} pro={plan.pro} sidebarRow={<Row description={t("hideHaSidebarDescription")} label={t("hideHaSidebar")}><Switch checked={hideHaSidebar} label={t("hideHaSidebar")} onChange={(hidden) => { setHideHaSidebar(hidden); setHideSidebarPreferred(hidden); }} /></Row>} t={t} />
+          <DevicePrefsRows language={language} planOn={draft.navigation.plan} planView={draft.navigation.plan_view} general={draft.view_mode} generalBackground={draft.background.preset} generalKids={draft.kids_background ?? "sky"} hass={hass} onUpsell={() => plan.upsell("feature")} pro={plan.pro} sidebarRow={<Row description={t("hideHaSidebarDescription")} label={t("hideHaSidebar")}><Switch checked={hideHaSidebar} label={t("hideHaSidebar")} onChange={(hidden) => { setHideHaSidebar(hidden); setHideSidebarPreferred(hidden); }} /></Row>} t={t} />
         </section>}
 
         {section === "system" && <StartScreenPanel hass={hass} t={t} />}
@@ -507,7 +534,8 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
         </section>}
       </section>
     </div>
-    {heavy && <HeavyLayoutSheet language={language} onApply={(plan3d_quality) => { setHeavy(false); update({ view_mode: "plan3d", plan3d_quality }); }} onClose={() => setHeavy(false)} onDevice={() => { setHeavy(false); setSection("device"); }} t={t} />}
+    {heavy && <HeavyLayoutSheet language={language} onApply={(plan3d_quality) => { setHeavy(false); // Whoever picks the 3D layout wants it in 3D, whatever was chosen for the page of another layout.
+      update({ view_mode: "plan3d", plan3d_quality, navigation: { ...draft.navigation, plan_view: draft.navigation.plan_view === "simple" ? undefined : draft.navigation.plan_view } }); }} onClose={() => setHeavy(false)} onDevice={() => { setHeavy(false); setSection("device"); }} t={t} />}
     {feedback && <FeedbackSheet hass={hass} language={language} onClose={() => setFeedback(false)} t={t} />}
     {managing && <EntityPicker filter={isControllable} language={language} onClose={() => setManaging(false)} onToggle={(id) => {
       const current = freeDevices(draft, rooms);
@@ -515,7 +543,7 @@ export function SettingsScreen({ config, hass, language, onClose, onDraft, onLic
       else if (current.length >= plan.limits.devices) plan.upsell("devices");
       else update({ free_devices: [...current, id] });
     }} rooms={rooms.filter((room) => freeRoomIds(draft, rooms).includes(room.id))} selected={freeDevices(draft, rooms)} t={t} title={`${t("gateDevices")} · ${freeUsage(draft, rooms).devices} ${t("of")} ${plan.limits.devices}`} />}
-  </main>;
+  </main></SelectSearch.Provider>;
 }
 
 /** A copy of the whole configuration in a file, and putting one back (after a second tap). License keys
@@ -709,10 +737,9 @@ function SeasonsPanel({ draft, hass, onUpsell, pro, t, update }: { draft: HomeDe
   </section>;
 }
 
-const qualityOf = (mode: string, language?: string) => (mode === "stage" ? stageQualityText : qualityText)(language);
 
 /** Choices for this device only: lock editing, and the speaker Spotify starts on from here. */
-function DevicePrefsRows({ language, general, generalBackground, generalKids, hass, onUpsell, pro, sidebarRow, t }: { language?: string; general: HomeDeckConfig["view_mode"]; generalBackground: string; generalKids: string; hass: HomeAssistant; onUpsell: () => void; pro: boolean; sidebarRow: ReactNode; t: (key: TranslationKey) => string }) {
+function DevicePrefsRows({ language, general, generalBackground, generalKids, hass, onUpsell, pro, planOn, planView, sidebarRow, t }: { planOn?: boolean; planView?: HomeDeckConfig["navigation"]["plan_view"]; language?: string; general: HomeDeckConfig["view_mode"]; generalBackground: string; generalKids: string; hass: HomeAssistant; onUpsell: () => void; pro: boolean; sidebarRow: ReactNode; t: (key: TranslationKey) => string }) {
   const motion = useDevicePref(motionPrefs);
   const setMotion = (patch: Partial<typeof motion>) => setMotionPrefs({ ...motion, ...patch });
   const locked = useDevicePref(editingLocked);
@@ -722,7 +749,10 @@ function DevicePrefsRows({ language, general, generalBackground, generalKids, ha
   const view = useDevicePref(deviceViewMode);
   const background = useDevicePref(deviceBackground);
   const planQuality = useDevicePref(devicePlanQuality);
-  const say = qualityOf(view || general, language);
+  // The plan in 3D has its quality in every layout. The Stage, which has the same choice for its own effects, has it even without one.
+  const mode = (view || general) as HomeDeckConfig["view_mode"];
+  const in3d = pro && (planOn || mode === "plan3d") && planIn3d(planView, mode);
+  const say = (in3d ? qualityText : stageQualityText)(language);
   const kidsScene = useDevicePref(deviceKidsScene);
   // The layout this device ends up with decides which background choice makes sense here.
   const kids = (view || general) === "kids";
@@ -741,7 +771,7 @@ function DevicePrefsRows({ language, general, generalBackground, generalKids, ha
   return <>
     <h3 className="st-category">{t("deviceCatLook")}</h3>
     <Row description={t("deviceLayoutDescription")} label={t("deviceLayout")}><HDSelect ariaLabel={t("deviceLayout")} onChange={setDeviceViewMode} options={[{ value: "", label: t("useGeneral"), thumb: layoutThumb(general) }, ...VIEW_MODES.map((mode) => ({ value: mode.id, label: `${t(mode.name)}${pro_(FREE_VIEW_MODES.includes(mode.id))}`, thumb: layoutThumb(mode.id) }))]} value={view} /></Row>
-    {["plan3d", "stage"].includes(view || general) && <Row description={planQuality ? say(`${planQuality as "auto"}Text`) : say("deviceHint")} label={say("title")}><HDSelect ariaLabel={say("title")} onChange={setDevicePlanQuality} options={[{ value: "", label: t("useGeneral") }, ...PLAN_QUALITIES.map((id) => ({ value: id, label: say(id) }))]} value={planQuality} /></Row>}
+    {(in3d || mode === "stage") && <Row description={planQuality ? say(`${planQuality as "auto"}Text`) : say("deviceHint")} label={say("title")}><HDSelect ariaLabel={say("title")} onChange={setDevicePlanQuality} options={[{ value: "", label: t("useGeneral") }, ...PLAN_QUALITIES.map((id) => ({ value: id, label: say(id) }))]} value={planQuality} /></Row>}
     {kids
       ? <Row label={t("deviceKidsScene")}><HDSelect ariaLabel={t("deviceKidsScene")} onChange={setDeviceKidsScene} options={[{ value: "", label: t("useGeneral"), thumb: sceneThumb(generalKids) }, ...KIDS_SCENES.map(([scene, label]) => ({ value: scene, label: t(label), thumb: sceneThumb(scene) }))]} value={kidsScene} /></Row>
       : <Row label={t("deviceBackground")}><HDSelect ariaLabel={t("deviceBackground")} onChange={setDeviceBackground} options={[{ value: "", label: t("useGeneral"), thumb: backgroundThumb(generalBackground) }, ...BACKGROUNDS.map(([preset, label]) => ({ value: preset, label: `${t(label)}${pro_(FREE_BACKGROUNDS.includes(preset))}`, thumb: backgroundThumb(preset) }))]} value={background} /></Row>}

@@ -46,7 +46,7 @@ export function HeavyLayoutSheet({ language, onApply, onClose, onDevice, t }: He
       </> : <>
         <p>{say("why")}</p>
         <p className="hd-heavy__risk">{say("risk")}</p>
-        <PlanQuality language={language} onChange={setQuality} value={quality} />
+        <PlanQuality language={language} offer={["auto", "lite", "full"]} onChange={setQuality} value={quality} />
         <div className="hd-heavy__actions">
           <button className="hd-pill" onClick={() => onApply(quality)} type="button">{say("apply")}</button>
           <button ref={ready} className="hd-detail__primary" onClick={() => setRefused(true)} type="button">{say("no")}</button>

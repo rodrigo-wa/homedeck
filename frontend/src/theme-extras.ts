@@ -1482,6 +1482,9 @@ export const themeExtras = String.raw`
 .app-shell .hd-vehicle-edit__colors { display: flex; flex-wrap: wrap; gap: calc(var(--u)*.8); }
 .app-shell .hd-vehicle-edit__colors button { width: calc(var(--u)*3.6); height: calc(var(--u)*3.6); min-width: 28px; min-height: 28px; border: 0; border-radius: var(--hd-round, 50%); cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); }
 .app-shell .hd-vehicle-edit__colors button[aria-checked="true"] { box-shadow: 0 0 0 3px #fff; }
+.app-shell .hd-car-color { position: relative; overflow: hidden; width: calc(var(--u)*3.6); height: calc(var(--u)*3.6); min-width: 28px; min-height: 28px; border-radius: 50%; background: conic-gradient(#e5484d, #f5a623, #f7d046, #3fb950, #3b82f6, #a855f7, #e5484d); cursor: pointer; }
+.app-shell .hd-car-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.app-shell .hd-vehicle-edit__colors .hd-car-color[data-on] { box-shadow: 0 0 0 3px #fff; }
 .app-shell .hd-vehicle-edit__title { margin: calc(var(--u)*2.4) 0 0; font: 650 calc(var(--u)*1.9)/1.2 var(--f-body); }
 .app-shell .hd-vehicle-edit__hint { margin: calc(var(--u)*.6) 0 calc(var(--u)*1); color: var(--ink-2); font: 500 calc(var(--u)*1.4)/1.45 var(--f-body); }
 /* Appliance cards: the vehicle card's frame, with words where it shows the level. */
@@ -1579,4 +1582,6 @@ export const themeExtras = String.raw`
 .app-shell .st-textcolor__pick { width: calc(var(--u)*4.4); height: calc(var(--u)*4.4); padding: 0; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
 .app-shell .st-textcolor__pick::-webkit-color-swatch-wrapper { padding: 0; }
 .app-shell .st-textcolor__pick::-webkit-color-swatch { border: 0; border-radius: 50%; }
+/* While a render is made the panel stays still, without glass over it. */
+.app-shell.hd-making :is(*, *::before, *::after) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 `;

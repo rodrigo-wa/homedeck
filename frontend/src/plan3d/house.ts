@@ -1,6 +1,8 @@
 import type { HomeDeckFloorplanRect as Rect, HomeDeckHouse, HomeDeckHousePart, HomeDeckHousePiece } from "../types/config";
+import { type CarCards, carLook } from "./car-list";
 import { highOf, itemOf } from "./catalog";
-import type { Box, House3D, House3DRoom, Line, Part, Piece, RoomKind, Wall } from "./types";
+import { outsidePaint, roomPaint } from "./paint";
+import type { Box, House3D, House3DRoom, Line, Part, Piece, RoomKind, Wall, WallLook } from "./types";
 
 // The house of the 3D plan, made from the plan the person drew (or the automatic one): the rooms'
 // rectangles become floors, the lines between them walls, each room gets a door toward the rest of the
@@ -42,12 +44,22 @@ const FLOWS = new Set<RoomKind>(["living", "kitchen", "dining", "hall"]);
 /** How readily a room leads to others: people walk through a hall, not through a bathroom. */
 const THROUGH: Record<RoomKind, number> = { hall: 0, living: 1, dining: 2, kitchen: 3, other: 4, outdoor: 9, office: 6, laundry: 7, garage: 7, bedroom: 7, kids: 8, bath: 10 };
 
+/** A whole wall, in metres, and the low border around a garden. */
+export const FULL = 2.1;
+const BORDER = 0.5;
+/** What can stand in the place of a wall, and how high each one is when nobody says. */
+export const WALL_LOOKS: Record<WallLook, number> = { bars: 1.1, rails: 1.1, picket: 0.9, boards: 1.5, glass: 1.1, wire: 1.8, hedge: 1.2 };
+export const highOfWall = (part: Part) => part.high ?? (part.look ? WALL_LOOKS[part.look] : part.open ? BORDER : FULL);
+const lookOf = (part: Part): Partial<Wall> => (part.look ? { look: part.look, high: highOfWall(part) } : part.high != null && (part.open || part.high < FULL) ? { high: part.high } : {});
+/** The width that says "all of it". */
+export const ALL = 30;
+
 interface Door extends Box { along: "x" | "z" }
 interface Edge { x1: number; z1: number; x2: number; z2: number; a: number; b: number; along: "x" | "z" }
 
 /** `aspect`: how wide a cell of the plan's grid is for its height (a background image can stretch it). */
-/** `own`: the doors, walls and furniture somebody changed; the rest is worked out. */
-export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): House3D {
+/** `own`: the doors, walls and furniture somebody changed; the rest is worked out. `others`: the same of the other floors, for the colors of the outside. */
+export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse, cards: CarCards = [], others: Array<HomeDeckHouse | undefined> = []): House3D {
   const rooms = list.filter((room) => room.rects.length > 0);
   const owner = new Int16Array(COLS * ROWS).fill(-1);
   rooms.forEach((room, index) => {
@@ -80,9 +92,9 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
   const roomOf = (index: number) => (index < 0 ? undefined : made[order.indexOf(index)]);
 
   const edges = edgesOf(at).map((edge) => ({ ...edge, x1: edge.x1 * dx, x2: edge.x2 * dx, z1: edge.z1 * dz, z2: edge.z2 * dz }));
-  const lines: Line[] = edges.map((edge) => ({ along: edge.along, at: edge.along === "x" ? edge.z1 : edge.x1, from: edge.along === "x" ? edge.x1 : edge.z1, to: edge.along === "x" ? edge.x2 : edge.z2, out: edge.a < 0 || edge.b < 0, rooms: [roomOf(edge.a)?.id, roomOf(edge.b)?.id].filter((id): id is string => Boolean(id)) }));
+  const lines: Line[] = edges.map((edge) => ({ along: edge.along, at: edge.along === "x" ? edge.z1 : edge.x1, from: edge.along === "x" ? edge.x1 : edge.z1, to: edge.along === "x" ? edge.x2 : edge.z2, out: edge.a < 0 || edge.b < 0, rooms: [roomOf(edge.a)?.id, roomOf(edge.b)?.id].filter((id): id is string => Boolean(id)), open: [edge.a, edge.b].every((index) => (roomOf(index)?.kind ?? "outdoor") === "outdoor") }));
   const parts: Part[] = [];
-  if (own?.parts) own.parts.forEach((part, i) => parts.push({ id: String(i), type: part.t, x: part.x * dx, z: part.y * dz, along: part.s ? "z" : "x", w: part.w, flip: part.f ?? 0, ...(part.c ? { covers: part.c } : {}) }));
+  if (own?.parts) own.parts.forEach((part, i) => parts.push({ id: String(i), type: part.t, x: part.x * dx, z: part.y * dz, along: part.s ? "z" : "x", w: part.w, flip: part.f ?? 0, ...(part.c ? { covers: part.c } : {}), ...(part.k && Object.hasOwn(WALL_LOOKS, part.k) ? { look: part.k as WallLook } : {}), ...(part.h ? { high: part.h } : {}) }));
   else {
     const doors = new Map<Edge, [number, number]>();
     placeDoors(edges, (index) => roomOf(index)?.kind, order, doors);
@@ -111,7 +123,7 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
       if (spans.some((line) => line.along === part.along && Math.abs(line.at - at) < Math.max(dx, dz) * 0.5 && middle > line.from && middle < line.to)) continue;
       let least = 1.4;
       let spot: Pick<Part, "along" | "x" | "z"> | null = null;
-      for (const line of spans) {
+      for (const line of part.type === "line" ? lines : spans) {
         const half = Math.min(part.w / 2 + 0.1, (line.to - line.from) / 2);
         const along = Math.max(line.from + half, Math.min(line.to - half, line.along === "x" ? part.x : part.z));
         const place = line.along === "x" ? { x: along, z: line.at } : { x: line.at, z: along };
@@ -122,13 +134,24 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
     }
   }
 
+  // A changed wall between rooms lies on its line, all of it or a stretch.
+  for (const part of [...parts]) {
+    if (part.type !== "line") continue;
+    const middle = part.along === "x" ? part.x : part.z; const at = part.along === "x" ? part.z : part.x;
+    const line = lines.find((item) => item.along === part.along && Math.abs(item.at - at) < Math.max(dx, dz) * 0.5 && middle > item.from && middle < item.to);
+    if (!line) { parts.splice(parts.indexOf(part), 1); continue; }
+    const whole = part.w >= ALL - 1 || part.w >= line.to - line.from - 0.08;
+    const from = whole ? line.from : Math.max(line.from, middle - part.w / 2); const to = whole ? line.to : Math.min(line.to, middle + part.w / 2);
+    Object.assign(part, { whole, open: line.open, w: to - from }, line.along === "x" ? { x: (from + to) / 2, z: line.at } : { x: line.at, z: (from + to) / 2 });
+  }
+
   const walls: Wall[] = [];
   const openings: Door[] = [];
   const windows: Box[] = parts.filter((part) => part.type === "window").map((part) => (part.along === "x" ? { x: part.x - part.w / 2, z: part.z - 0.5, w: part.w, d: 1 } : { x: part.x - 0.5, z: part.z - part.w / 2, w: 1, d: part.w }));
   const near = Math.max(dx, dz) * 0.5;
   /** Draws a line of wall with its openings cut out. */
   const build = (along: "x" | "z", at: number, start: number, end: number, look: Partial<Wall>) => {
-    const cuts = parts.filter((part) => part.type !== "wall" && part.along === along && Math.abs((along === "x" ? part.z : part.x) - at) < near)
+    const cuts = parts.filter((part) => part.type !== "wall" && part.type !== "line" && part.along === along && Math.abs((along === "x" ? part.z : part.x) - at) < near)
       .map((part) => { const middle = along === "x" ? part.x : part.z; return { part, from: Math.max(start, middle - part.w / 2), to: Math.min(end, middle + part.w / 2) }; })
       .filter((cut) => cut.to - cut.from > 0.05).sort((a, b) => a.from - b.from);
     const piece = (from: number, to: number, more: Partial<Wall> = {}) => {
@@ -140,7 +163,7 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
       if (to <= done) continue;
       piece(done, from);
       const begin = Math.max(done, from);
-      if (part.type === "window") piece(begin, to, look.fence ? {} : { window: true });
+      if (part.type === "window") piece(begin, to, look.fence || look.look || look.high ? {} : { window: true });
       else {
         if (part.type === "door") walls.push({ ...(along === "x" ? { x1: begin, z1: at, x2: to, z2: at } : { x1: at, z1: begin, x2: at, z2: to }), ...look, door: true, flip: part.flip });
         openings.push(along === "x" ? { x: begin, z: at - 0.75, w: to - begin, d: 1.5, along } : { x: at - 0.75, z: begin, w: 1.5, d: to - begin, along });
@@ -155,7 +178,15 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
     // `a` is the room on the left of (or above) the line, `b` the one on the right (or below).
     const side: [number, number] = edge.along === "x" ? [0, 1] : [1, 0];
     const out = inA === inB ? undefined : inA ? side : ([-side[0], -side[1]] as [number, number]);
-    build(edge.along, lines[i].at, lines[i].from, lines[i].to, { ...(out ? { out } : {}), ...(!inA && !inB ? { fence: true } : {}) });
+    const line = lines[i]; const look: Partial<Wall> = { ...(out ? { out } : {}), ...(!inA && !inB ? { fence: true } : {}) };
+    const changed = parts.filter((part) => part.type === "line" && part.along === line.along && Math.abs((line.along === "x" ? part.z : part.x) - line.at) < 0.001)
+      .map((part) => { const middle = line.along === "x" ? part.x : part.z; return { part, from: middle - part.w / 2, to: middle + part.w / 2 }; }).filter(({ from, to }) => from > line.from - 0.01 && to < line.to + 0.01)
+      // A stretch goes over what covers more.
+      .sort((a, b) => a.part.w - b.part.w);
+    const marks = [line.from, line.to];
+    for (const { from, to } of changed) for (const mark of [from, to]) if (marks.every((known) => Math.abs(known - mark) > 0.08)) marks.push(mark);
+    marks.sort((a, b) => a - b);
+    for (let k = 1; k < marks.length; k += 1) { const middle = (marks[k - 1] + marks[k]) / 2; const over = changed.find(({ from, to }) => middle > from && middle < to); build(line.along, line.at, marks[k - 1], marks[k], { ...look, ...(over ? lookOf(over.part) : {}) }); }
   });
   const extra: Array<Pick<Line, "along" | "at" | "from" | "to">> = [];
   for (const part of parts) {
@@ -167,21 +198,52 @@ export function buildHouse(list: PlanRoom[], aspect = 1, own?: HomeDeckHouse): H
       if (line.along !== part.along || Math.abs(line.at - at) > 0.02) continue;
       spans = spans.flatMap(([from, to]): Array<[number, number]> => (line.to <= from || line.from >= to ? [[from, to]] : ([[from, line.from], [line.to, to]] as Array<[number, number]>).filter(([a, b]) => b - a > 0.05)));
     }
-    for (const [from, to] of spans) build(part.along, at, from, to, {});
+    for (const [from, to] of spans) build(part.along, at, from, to, lookOf(part));
     extra.push({ along: part.along, at, from: middle - part.w / 2, to: middle + part.w / 2 });
   }
 
   const xs = made.flatMap((room) => room.floor.flatMap((part) => [part.x, part.x + part.w]));
   const zs = made.flatMap((room) => room.floor.flatMap((part) => [part.z, part.z + part.d]));
   const bounds = made.length > 0 ? { x: Math.min(...xs), z: Math.min(...zs), w: Math.max(...xs) - Math.min(...xs), d: Math.max(...zs) - Math.min(...zs) } : { x: 0, z: 0, w: 8, d: 6 };
+  for (const room of made) { const paint = roomPaint(own, room); if (paint) room.paint = paint; }
+  const paint = outsidePaint(own, others);
   return {
-    rooms: made, walls, bounds, parts, lines, height: own?.height ?? 1, cell: { x: dx, z: dz },
-    pieces: lift(made.flatMap((room) => {
+    rooms: made, walls, bounds, parts, lines, ...(paint ? { paint } : {}),
+    sides: lines.flatMap((line, i): Part[] => {
+      const middle = (line.from + line.to) / 2; const spot = line.along === "x" ? { x: middle, z: line.at } : { x: line.at, z: middle };
+      if (parts.some((part) => part.type === "line" && part.whole && part.along === line.along && Math.hypot(part.x - spot.x, part.z - spot.z) < 0.01)) return [];
+      return [{ id: `line|${i}`, type: "line", along: line.along, ...spot, w: line.to - line.from, flip: 0, whole: true, open: line.open }];
+    }), height: own?.height ?? 1, cell: { x: dx, z: dz },
+    pieces: lift(withCars(made.flatMap((room) => {
       const mine = own?.pieces?.[room.id];
-      return (mine ? mine.map((piece) => placed(piece, room, dx, dz)) : furnish(room, openings, windows)).map((piece, i) => ({ ...piece, id: `${room.id}|${i}` }));
-    })),
+      return (mine ? mine.map((piece) => placed(piece, room, dx, dz)) : furnish(room, openings, windows)).map((piece, i) => ({ ...piece, id: `${room.id}|${i}`, ...(room.paint?.wood || room.paint?.fabric ? { room: { wood: room.paint.wood, fabric: room.paint.fabric } } : {}) }));
+    }), made, cards)),
     roomAt: (x, z) => roomOf(at(Math.floor(x / dx), Math.floor(z / dz))) ?? null,
   };
+}
+
+/** The cars somebody chose, in their real measures (smaller only when the garage is too small for them). */
+function withCars(pieces: Piece[], rooms: House3DRoom[], cards: CarCards): Piece[] {
+  const followed = new Set(pieces.map((piece) => piece.v));
+  const free = cards.filter((card) => !followed.has(card.id));
+  let turn = 0;
+  return pieces.map((piece) => {
+    if (piece.kind !== "car" && piece.kind !== "suv") return piece;
+    const look = piece.v ? carLook(piece, cards) : carLook(piece, free, piece.m === undefined ? turn++ : 0);
+    if (!look) return piece;
+    const room = rooms.find((item) => piece.id?.startsWith(`${item.id}|`));
+    const size = room && room.kind !== "outdoor" ? Math.min(1, Math.max(0.72, Math.min((Math.max(room.main.w, room.main.d) - 0.3) / look.l, (Math.min(room.main.w, room.main.d) - 0.3) / look.w))) : 1;
+    const { h: _h, sx: _x, sy: _y, sz: _z, ...rest } = piece;
+    const car = { ...look, l: look.l * size, w: look.w * size, h: look.h * size };
+    // A longer car than the one drawn before would go through the wall behind it.
+    const main = room?.main; const turn90 = Math.abs(Math.sin(piece.turn ?? 0));
+    if (main && (turn90 < 0.05 || turn90 > 0.95) && rest.x > main.x && rest.x < main.x + main.w && rest.z > main.z && rest.z < main.z + main.d) {
+      const [w, d] = turn90 > 0.5 ? [car.l, car.w] : [car.w, car.l];
+      const within = (at: number, from: number, long: number, long2: number) => (long < long2 + 0.2 ? from + long / 2 : Math.min(from + long - long2 / 2 - 0.1, Math.max(from + long2 / 2 + 0.1, at)));
+      rest.x = within(rest.x, main.x, main.w, w); rest.z = within(rest.z, main.z, main.d, d);
+    }
+    return { ...rest, car };
+  });
 }
 
 /** How high each piece stands: where somebody put it, on the wall, or on top of what is under it. */
@@ -204,7 +266,7 @@ function lift(pieces: Piece[]): Piece[] {
 function placed(piece: HomeDeckHousePiece, room: House3DRoom, dx: number, dz: number): Piece {
   const item = itemOf(piece.k);
   const w = piece.w ?? item.w; const d = piece.d ?? item.d;
-  return { kind: piece.k, x: room.box.x + piece.x * dx, z: room.box.z + piece.y * dz, turn: ((piece.r ?? 0) * Math.PI) / 180, w, d, ...(item.fit ? {} : { sx: w / item.w }), ...(item.fit === "wd" ? {} : { sz: d / item.d }), ...(piece.h ? { h: piece.h, sy: piece.h / highOf(item, w) } : {}), ...(piece.e == null ? {} : { y: piece.e, raised: true }) };
+  return { kind: piece.k, x: room.box.x + piece.x * dx, z: room.box.z + piece.y * dz, turn: ((piece.r ?? 0) * Math.PI) / 180, w, d, ...(item.fit ? {} : { sx: w / item.w }), ...(item.fit === "wd" ? {} : { sz: d / item.d }), ...(piece.h ? { h: piece.h, sy: piece.h / highOf(item, w) } : {}), ...(piece.e == null ? {} : { y: piece.e, raised: true }), ...(piece.m == null ? {} : { m: piece.m }), ...(piece.c ? { c: piece.c } : {}), ...(piece.v ? { v: piece.v } : {}), ...(piece.p ? { p: piece.p } : {}), ...(piece.t ? { t: piece.t } : {}) };
 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -214,10 +276,10 @@ export function keepPieces(house: House3D, roomId: string): HomeDeckHousePiece[]
   if (!room) return [];
   return house.pieces.filter((piece) => piece.id?.startsWith(`${roomId}|`)).map((piece) => {
     const turn = Math.round(((piece.turn ?? 0) * 180) / Math.PI);
-    return { k: piece.kind, x: round((piece.x - room.box.x) / house.cell.x), y: round((piece.z - room.box.z) / house.cell.z), r: ((turn % 360) + 360) % 360, ...(piece.w ? { w: round(piece.w) } : {}), ...(piece.d ? { d: round(piece.d) } : {}), ...(piece.h ? { h: round(piece.h) } : {}), ...(piece.raised ? { e: round(piece.y ?? 0) } : {}) };
+    return { k: piece.kind, x: round((piece.x - room.box.x) / house.cell.x), y: round((piece.z - room.box.z) / house.cell.z), r: ((turn % 360) + 360) % 360, ...(piece.w ? { w: round(piece.w) } : {}), ...(piece.d ? { d: round(piece.d) } : {}), ...(piece.h ? { h: round(piece.h) } : {}), ...(piece.raised ? { e: round(piece.y ?? 0) } : {}), ...(piece.m == null ? {} : { m: piece.m }), ...(piece.c ? { c: piece.c } : {}), ...(piece.v ? { v: piece.v } : {}), ...(piece.p ? { p: piece.p } : {}), ...(piece.t ? { t: piece.t } : {}) };
   });
 }
-export const keepPart = (part: Part, cell: House3D["cell"]): HomeDeckHousePart => ({ t: part.type, x: round(part.x / cell.x), y: round(part.z / cell.z), s: part.along === "x" ? 0 : 1, w: round(part.w), ...(part.flip ? { f: part.flip } : {}), ...(part.covers ? { c: part.covers } : {}) });
+export const keepPart = (part: Part, cell: House3D["cell"]): HomeDeckHousePart => ({ t: part.type, x: round(part.x / cell.x), y: round(part.z / cell.z), s: part.along === "x" ? 0 : 1, w: part.whole ? ALL : round(part.w), ...(part.look ? { k: part.look } : {}), ...(part.high ? { h: round(part.high) } : {}), ...(part.flip ? { f: part.flip } : {}), ...(part.covers ? { c: part.covers } : {}) });
 
 const WALL = 0.11;
 
@@ -255,7 +317,7 @@ export function settle(house: House3D, room: House3DRoom, kind: string, drop?: {
     for (const spot of inside) { const gap = Math.hypot(spot.x - drop.x, spot.z - drop.z); if (gap < least) { least = gap; best = spot; } }
   } else {
     let most = -1;
-    const busy = [...house.pieces.filter((piece) => !piece.kind.endsWith("rug")).map((piece) => ({ x: piece.x, z: piece.z, r: Math.max(piece.w ?? itemOf(piece.kind).w, piece.d ?? itemOf(piece.kind).d) / 2 })), ...house.parts.filter((part) => part.type !== "wall").map((part) => ({ x: part.x, z: part.z, r: part.w / 2 }))];
+    const busy = [...house.pieces.filter((piece) => !piece.kind.endsWith("rug")).map((piece) => ({ x: piece.x, z: piece.z, r: Math.max(piece.w ?? itemOf(piece.kind).w, piece.d ?? itemOf(piece.kind).d) / 2 })), ...house.parts.filter((part) => part.type !== "wall" && part.type !== "line").map((part) => ({ x: part.x, z: part.z, r: part.w / 2 }))];
     for (const spot of inside) { const gap = Math.min(3, ...busy.map((item) => Math.hypot(item.x - spot.x, item.z - spot.z) - item.r)); if (gap > most + 0.02) { most = gap; best = spot; } }
   }
   return { k: kind, x: round((best.x - room.box.x) / house.cell.x), y: round((best.z - room.box.z) / house.cell.z), ...(best.turn ? { r: best.turn } : {}) };
@@ -280,7 +342,7 @@ export function newPart(house: Pick<House3D, "rooms" | "lines" | "parts">, room:
     const half = wide / 2 + 0.1;
     const along = Math.max(line.from + half, Math.min(line.to - half, line.from + (line.to - line.from) * at));
     const spot = line.along === "x" ? { x: along, z: line.at } : { x: line.at, z: along };
-    const gap = Math.min(4, ...house.parts.map((part) => Math.hypot(part.x - spot.x, part.z - spot.z) - part.w / 2)) + wide - (at === 0.5 ? 0 : 0.2) + (auto && (line.along === "x" ? line.at < room.main.z + 0.5 : line.at > room.main.x + room.main.w - 0.5) ? 1.5 : 0);
+    const gap = Math.min(4, ...house.parts.filter((part) => part.type !== "line").map((part) => Math.hypot(part.x - spot.x, part.z - spot.z) - part.w / 2)) + wide - (at === 0.5 ? 0 : 0.2) + (auto && (line.along === "x" ? line.at < room.main.z + 0.5 : line.at > room.main.x + room.main.w - 0.5) ? 1.5 : 0);
     if (gap > most) { most = gap; best = { id: "", type, along: line.along, ...spot, w: wide, flip: 0 }; }
   }
   return best;

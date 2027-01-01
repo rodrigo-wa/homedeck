@@ -61,7 +61,7 @@ interface RawEvent { summary?: string; start?: { date?: string; dateTime?: strin
 /** Calendar bins with a word to look for ("Carta", "Plastica"): the days until the next event of that
  * calendar whose title has the word, from the next 60 days. Fetched again every 30 minutes and whenever
  * one of the calendars changes; null when nothing matches. */
-function useCalendarDays(hass: HomeAssistant, bins: HomeDeckBin[]): Record<string, number | null> {
+export function useCalendarDays(hass: HomeAssistant, bins: HomeDeckBin[]): Record<string, number | null> {
   const wanted = bins.filter((bin) => bin.entity.startsWith("calendar.") && bin.match?.trim());
   const signature = wanted.map((bin) => `${bin.entity}|${bin.match}|${hass.states[bin.entity]?.last_changed ?? ""}`).join(";");
   const [days, setDays] = useState<Record<string, number | null>>({});

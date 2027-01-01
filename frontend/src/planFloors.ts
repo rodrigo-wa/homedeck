@@ -29,15 +29,16 @@ export function followFloors(plan: HomeDeckFloorplan | undefined, rooms: Array<{
     const from = before.find((key) => key !== floor && (!used.has(key) || (key === NO_FLOOR && !overlap(rects, drawn.get(key) ?? []))));
     if (!from) continue;
     const image = plan.images?.[from];
-    const { covers, height = 1, parts } = plan.house?.[from] ?? {};
+    const { covers, height = 1, paint, parts } = plan.house?.[from] ?? {};
+    const whole = paint?.["*"];
     if (image) images[floor] = image;
-    house[floor] = { height, ...(parts ? { parts } : {}), ...(covers ? { covers } : {}) };
+    house[floor] = { height, ...(parts ? { parts } : {}), ...(covers ? { covers } : {}), ...(whole ? { paint: { "*": whole } } : {}) };
     moved = true;
   }
 
-  // What a room is and its furniture go to the floor the room is on now.
+  // What a room is, its furniture and its colors go to the floor the room is on now.
   for (const key of Object.keys(plan.house ?? {})) {
-    for (const part of ["kinds", "pieces"] as const) {
+    for (const part of ["kinds", "pieces", "paint"] as const) {
       for (const id of Object.keys(plan.house?.[key]?.[part] ?? {})) {
         const floor = floorOf.get(id);
         if (!floor || floor === key || house[floor]?.[part]?.[id] !== undefined) continue;

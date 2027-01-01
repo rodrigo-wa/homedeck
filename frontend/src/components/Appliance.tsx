@@ -30,7 +30,7 @@ const nameOf = (hass: HomeAssistant, id: string) => String(hass.states[id]?.attr
 const languageOf = (hass: HomeAssistant) => hass.locale?.language ?? hass.language;
 
 /** The entity of each slot: the one chosen by hand, else the appliance's own, else the plug's. */
-function applianceEntities(hass: HomeAssistant, appliance: HomeDeckAppliance): { slots: ApplianceFound; auto: ApplianceFound } {
+export function applianceEntities(hass: HomeAssistant, appliance: HomeDeckAppliance): { slots: ApplianceFound; auto: ApplianceFound } {
   const auto = detectAppliance(hass, deviceEntities(hass, appliance.device));
   for (const [slot, id] of Object.entries(detectAppliance(hass, deviceEntities(hass, appliance.plug), true)) as Array<[ApplianceSlot, string | undefined]>) if (id) auto[slot] = id;
   const slots: ApplianceFound = { ...auto };

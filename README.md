@@ -13,19 +13,18 @@
 - **Yours to arrange.** Drag, resize, hide and rename, right on the screen.
 - **In 10 languages**, following Home Assistant.
 
-## New in 0.27: six layouts
+## New in 0.28: a render of your home, and a friend that looks after it
 
 <table>
-<tr><th width="50%">Maquette</th><th width="50%">Prisma</th></tr>
-<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/maquette-live.webp" alt="Maquette in motion: small 3D models of the rooms light up, then the living room opens"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/prisma-live.webp" alt="Prisma in motion: a band of light is dragged to dim the living room"></td></tr>
-<tr><td align="center">A 3D model of each room that lights up with the real one</td><td align="center">Every room is a band of light. Drag it to dim</td></tr>
-<tr><th>Showcase</th><th>Horizon</th></tr>
-<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/showcase-live.webp" alt="Showcase in motion: a carousel of 3D rooms turns and the dining room lights up"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/horizon-live.webp" alt="Horizon in motion: the landscape goes from dawn to noon, sunset, night and rain"></td></tr>
-<tr><td align="center">Your rooms on a carousel. Swipe, light, step inside</td><td align="center">Glass over a landscape that follows your own sky</td></tr>
-<tr><th>Minimalist</th><th>Lite · free</th></tr>
-<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/minimal-live.webp" alt="Minimalist in motion: capsules fill up as the rooms get brighter"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/lite-small.jpg" alt="Lite: the Grid in solid colors, without effects"></td></tr>
-<tr><td align="center">Paper, ink and a large clock. Rooms fill up with light</td><td align="center">No glass, shadows or animations, for slower tablets</td></tr>
+<tr><th width="50%">Your house, no drone</th><th width="50%">A virtual assistant</th></tr>
+<tr><td><a href="https://homedeck.pro/wiki/plan3d/#render"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/render-live.webp" alt="The render in motion: from the street to the roof of a house, which opens to show the furnished rooms"></a></td><td><a href="https://homedeck.pro/wiki/assistant/"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/assistant.webp" alt="Deck, a small robot, says that the garage door has been open for 22 minutes and offers a Close button"></a></td></tr>
+<tr><td align="center">The plan you draw becomes a realistic picture, lit by your real lamps</td><td align="center">It says what needs attention, and one tap takes care of it</td></tr>
+<tr><th>Your colors and materials</th><th>Your car in the garage</th></tr>
+<tr><td><a href="https://homedeck.pro/wiki/plan3d/#colors-and-materials"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-materials.webp" alt="The 3D plan editor with a green sofa selected, and its colors and materials beside it"></a></td><td><a href="https://homedeck.pro/wiki/plan3d/#your-car"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/garage-cars.webp" alt="The same garage with a red pickup, a classic blue car, a yellow coupe and a green off-roader"></a></td></tr>
+<tr><td align="center">Wood, leather, marble and more, piece by piece</td><td align="center">Over 300 models to choose from, in your color</td></tr>
 </table>
+
+<p align="center"><sub>Map data © OpenStreetMap contributors, Overture Maps</sub></p>
 
 ## One home, fifteen ways to see it
 
@@ -39,6 +38,20 @@
 | **Made for** | Lite, Mobile, Kids |
 
 Switch in **Settings → Layout** whenever you like: your order and hidden items come along. Each tablet or phone can have its own. [See them all](https://homedeck.pro/wiki/layouts/)
+
+### Six of them, in motion
+
+<table>
+<tr><th width="50%">Maquette</th><th width="50%">Prisma</th></tr>
+<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/maquette-live.webp" alt="Maquette in motion: small 3D models of the rooms light up, then the living room opens"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/prisma-live.webp" alt="Prisma in motion: a band of light is dragged to dim the living room"></td></tr>
+<tr><td align="center">A 3D model of each room that lights up with the real one</td><td align="center">Every room is a band of light. Drag it to dim</td></tr>
+<tr><th>Showcase</th><th>Horizon</th></tr>
+<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/showcase-live.webp" alt="Showcase in motion: a carousel of 3D rooms turns and the dining room lights up"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/horizon-live.webp" alt="Horizon in motion: the landscape goes from dawn to noon, sunset, night and rain"></td></tr>
+<tr><td align="center">Your rooms on a carousel. Swipe, light, step inside</td><td align="center">Glass over a landscape that follows your own sky</td></tr>
+<tr><th>Minimalist</th><th>Lite · free</th></tr>
+<tr><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/minimal-live.webp" alt="Minimalist in motion: capsules fill up as the rooms get brighter"></td><td><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/lite-small.jpg" alt="Lite: the Grid in solid colors, without effects"></td></tr>
+<tr><td align="center">Paper, ink and a large clock. Rooms fill up with light</td><td align="center">No glass, shadows or animations, for slower tablets</td></tr>
+</table>
 
 ## It builds itself
 
@@ -54,12 +67,19 @@ Already have a dashboard you like? HomeDeck can [bring it over](https://homedeck
 
 <p align="center"><a href="https://homedeck.pro/wiki/plan3d/"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/plan3d-live.webp" alt="The 3D plan: a furnished house turning, its lights coming on room by room and changing color" width="100%"></a></p>
 
-Draw your floor plan and it becomes a furnished house, lit by your real lamps in their brightness and color. Turn it, zoom in and tap a room to control it. There are 200 pieces of furniture, and curtains that move with the real ones. Slower tablets get a **Light** version. [How it works](https://homedeck.pro/wiki/plan3d/) · [Watch the video](https://homedeck.pro/video/homedeck-3d-plan.mp4)
+Draw your floor plan and it becomes a furnished house, lit by your real lamps in their brightness and color. Turn it, zoom in and tap a room to control it. There are 200 pieces of furniture, in the colors and materials you choose, and curtains that move with the real ones.
+
+- **Render** turns it into a picture that looks like a photograph. You make it once in the browser of a recent computer, and every screen shows it.
+- **See the home from outside**, if you like: on its real street, with the sun and weather of now. Houses and apartments, no account needed.
+- **Light** is there for slower tablets.
+
+[How it works](https://homedeck.pro/wiki/plan3d/) · [Watch the video](https://homedeck.pro/video/homedeck-3d-plan.mp4)
 
 ## And there's more
 
 <p align="center"><img src="https://raw.githubusercontent.com/rodrigo-wa/homedeck/main/images/more.webp" alt="More of HomeDeck: Recap, Live sky, Radio, Special dates, Calendar, Screensaver, Vehicles, Music and Floor plan" width="100%"></p>
 
+- **Virtual assistant:** six little friends that tell you about an open garage, rain on the way or the laundry, and help you say good night. Deck is free. [Meet them](https://homedeck.pro/wiki/assistant/)
 - **Recap:** the story of your home's year, from hours of light to the busiest day.
 - **Live sky:** a background that follows the sun and the weather outside.
 - **Radio:** your media player as a radio, from 1948 to Modern.
@@ -71,6 +91,8 @@ Draw your floor plan and it becomes a furnished house, lit by your real lamps in
 <summary><b>Open the full list of features</b></summary>
 <ul>
 <li><b>Fifteen layouts, in four groups:</b> Everyday (Grid, Sidebar, List, Focus), Atmosphere (Prisma, Horizon, Minimalist, Photo), 3D home (3D plan, Stage, Maquette, Showcase) and Made for (Lite, Mobile, Kids). Every screen, including Media, Security, Scenes and your own pages, follows the one you pick, and each tablet or phone can have its own.</li>
+<li><b>Virtual assistant</b> (optional, not a voice assistant): a small character on the clock screen or in a corner of the panel. It tells about smoke and leaks, doors left open, lights left on, finished appliances, low batteries, the weather, your calendar and your own reminders, with a button to close, lock, turn off or mark as done. It never opens or unlocks anything.</li>
+<li><b>3D plan:</b> a furnished house in four qualities (Automatic, Light, Full and Render), with your colors, materials and car, railings and fences, and an optional view from outside. It opens inside any layout except Lite.</li>
 <li><b>Recap:</b> the story of your home's year in animated slides, and a dashboard of its history with an activity map, energy by month, rankings and records, from Home Assistant's own history.</li>
 <li><b>Live sky</b> background, a <b>floor plan</b> of your home drawn from Home Assistant's floors and areas, a <b>vehicle card</b> for EVs and cars, an <b>appliance card</b> for washers, dryers and dishwashers, and <b>list and folder cards</b> to group devices.</li>
 <li><b>Bring your dashboard:</b> import a Home Assistant dashboard you already have, during setup or later. Each tab becomes a HomeDeck screen with the same devices in the same order, and the rooms can show only what's in it.</li>
@@ -123,6 +145,7 @@ Requires Home Assistant 2024.7 or newer. Works on Home Assistant OS, Supervised,
 | Edit mode: move, hide and add | ✓ | ✓ |
 | Large cards and your own pages | | ✓ |
 | 3D home, floor plan and Live sky | | ✓ |
+| Virtual assistant | Deck and the essential notices | All six, every notice and your reminders |
 | Full music player and radio | | ✓ |
 | Screensaver, special dates, doorbell | | ✓ |
 | HomeDeck Desktop for Mac and Windows | | ✓ |
@@ -132,7 +155,7 @@ One license covers one home, with as many tablets and phones as you like (in Bra
 
 ## Privacy
 
-HomeDeck keeps only your interface choices, inside Home Assistant. States, cameras, passwords and tokens are never saved. With Pro, the Recap also keeps a small daily summary there, which you can turn off. The dashboard talks only to your Home Assistant, plus `homedeck.pro` for the Pro license (checked locally, with an online check every 7 days and 30 days of grace without internet) and Open-Meteo when you have no weather service.
+HomeDeck keeps only your interface choices, inside Home Assistant. States, cameras, passwords and tokens are never saved. With Pro, the Recap also keeps a small daily summary there, which you can turn off. The dashboard talks only to your Home Assistant, plus `homedeck.pro` for the Pro license (checked locally, with an online check every 7 days and 30 days of grace without internet) and Open-Meteo when you have no weather service. If you turn on the view from outside, Home Assistant also asks open map services for the area around your home, and for the address you search.
 
 ## Help
 

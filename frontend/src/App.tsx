@@ -10,6 +10,7 @@ import { HDIcon } from "./components/HDIcon";
 import { KeyBar } from "./components/KeyBar";
 import { FloorPlan, planTitle } from "./components/FloorPlan";
 import { liteConfig } from "./lite";
+import { planIn3d } from "./plan-view";
 import { DynamicShell } from "./components/DynamicShell";
 import { pageIcon, NavigationDock, orderTabs, type HomeDeckPage } from "./components/NavigationDock";
 import { ProSheet } from "./components/ProSheet";
@@ -26,7 +27,9 @@ import { MinimalLayout } from "./screens/layouts/MinimalLayout";
 import { ShowcaseLayout } from "./screens/layouts/ShowcaseLayout";
 import { PrismaLayout } from "./screens/layouts/PrismaLayout";
 import { Screensaver } from "./components/Screensaver";
+import { useRenderBusy } from "./plan3d/render/job";
 import { pauseCameras } from "./cameraPause";
+import { Companion } from "./components/Companion";
 import { DoorbellPopup, useDoorbell } from "./components/Doorbell";
 import { forgetCalendarColors, useOccasion } from "./components/Agenda";
 import { childLocked, childLockNote, deviceBackground, deviceKidsScene, deviceViewMode, editingLocked, keepAwakeMode, useChildLockNote, useDevicePref } from "./devicePrefs";
@@ -288,6 +291,8 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
 
   // Screensaver: any touch, click, scroll or key counts as activity.
   const saver = view?.screensaver;
+  // While a render is made the clock waits: it covers how it is going, and both would want the graphics card.
+  const making = useRenderBusy();
   useEffect(() => {
     const touch = () => { lastActivity.current = Date.now(); };
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
@@ -295,13 +300,13 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
     return () => events.forEach((name) => window.removeEventListener(name, touch, { capture: true }));
   }, []);
   useEffect(() => {
-    if (!saver?.enabled || editing || settingsOpen) { setSaverOn(false); return; }
+    if (!saver?.enabled || editing || settingsOpen || making) { setSaverOn(false); return; }
     lastActivity.current = Date.now();
     const timer = window.setInterval(() => {
       if (Date.now() - lastActivity.current >= saver.delay * 1000) setSaverOn(true);
     }, 2_000);
     return () => window.clearInterval(timer);
-  }, [saver?.enabled, saver?.delay, editing, settingsOpen]);
+  }, [saver?.enabled, saver?.delay, editing, settingsOpen, making]);
   const dismissSaver = useCallback(() => { lastActivity.current = Date.now(); setSaverOn(false); }, []);
 
   // Doorbell (Pro): a ring wakes the panel and shows the camera above everything.
@@ -320,7 +325,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   const stopRinging = useCallback(() => { lastActivity.current = Date.now(); setRinging(false); }, []);
   // After a minute with nobody touching the panel, it goes back to Home, in any layout. Not while the
   // screensaver, Edit mode, Settings or the doorbell are up, nor on the cameras, the full-screen player or a
-  // full-screen camera, which are meant to be watched.
+  // full-screen camera, which are meant to be watched, nor while a render is made.
   const probe = useRef<HTMLSpanElement>(null);
   // The start screen chosen in Navigation, while that tab is still on; Home otherwise.
   const startPage = startScreen(view, pro);
@@ -328,7 +333,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   useEffect(() => { if (view && !opened.current) { opened.current = true; if (startPage !== "home") setActivePage(startPage); } }, [view, startPage]);
   const cameraPage = activePage === "cameras" || view?.pages.some((page) => page.id === activePage && page.type === "cameras");
   useEffect(() => {
-    if ((activePage === startPage && !selectedRoomId) || editing || settingsOpen || saverOn || ringing || cameraPage) return;
+    if ((activePage === startPage && !selectedRoomId) || editing || settingsOpen || saverOn || ringing || making || cameraPage) return;
     const timer = window.setInterval(() => {
       if (Date.now() - lastActivity.current < IDLE_HOME_MS) return;
       const root = probe.current?.getRootNode() as Document | ShadowRoot | undefined;
@@ -337,7 +342,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
       setActivePage(startPage);
     }, 5_000);
     return () => window.clearInterval(timer);
-  }, [activePage, startPage, selectedRoomId, editing, settingsOpen, saverOn, ringing, cameraPage]);
+  }, [activePage, startPage, selectedRoomId, editing, settingsOpen, saverOn, ringing, making, cameraPage]);
 
   // Special dates (Pro): the occasion near or happening now, and New Year's fireworks.
   const season = useOccasion(view, hass, t);
@@ -488,11 +493,11 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
   // The floor plan (Pro) is its own screen in every layout; the Sidebar layout shows it beside its menu.
   const planOpen = activePage === "plan" && !selectedRoom && Boolean(view.navigation.plan);
   // Simple, or the house in 3D: either one takes the same place in the layout.
-  const house3d = view.navigation.plan_view === "3d";
+  const house3d = planIn3d(view.navigation.plan_view, mode);
   const planPage = (embedded: boolean) => (house3d ? <HousePlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} /> : <FloorPlan {...screenProps} embedded={embedded} onOpenRoom={openRoom} />);
   let screen;
   if (mode === "mobile") screen = <MobileLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
-  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen && !house3d ? planPage(true) : undefined} roomId={selectedRoomId} />;
+  else if (mode === "plan3d") screen = <Plan3DLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} roomId={selectedRoomId} />;
   else if (mode === "stage") screen = <StageLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
   else if (mode === "prisma") screen = <PrismaLayout {...screenProps} activePage={activePage} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} onRecap={view.home.recap_button || view.navigation.recap ? () => setRecapOpen(true) : undefined} page={pageRef} plan={planOpen ? planPage(true) : undefined} roomId={selectedRoomId} />;
   else if (mode === "maquette") screen = <MaquetteLayout {...screenProps} links={links} onGo={(target, roomId) => { goTo(target, roomId); }} page={pageRef} plan={planOpen ? planPage(true) : undefined} room={selectedRoom} />;
@@ -526,6 +531,7 @@ export function App({ hass: haHass, version }: { hass: HomeAssistant; version?: 
       <span hidden ref={probe} />
       {lockNote && <div className="hd-lock-note" role="status"><HDIcon name="lock" size={16} />{lockNote === "blocked" ? t("childLockBlocked") : childOn ? t("childLockHoldOff") : t("childLockHoldOn")}</div>}
       {saverOn && <Screensaver config={view} hass={hass} language={language} onDismiss={dismissSaver} rooms={data?.rooms} t={t} />}
+      {view.companion.enabled && !editing && !settingsOpen && !making && !ringing && <Companion clock={saverOn} config={view} hass={hass} language={language} onDismiss={dismissSaver} rooms={visibleData.rooms} t={t} />}
       {ringing && <DoorbellPopup camera={view.doorbell.camera} hass={hass} onClose={stopRinging} seconds={view.doorbell.seconds} t={t} />}
     </DynamicShell>,
   );

@@ -32,6 +32,8 @@ from .license import (
     async_refresh,
     async_signed_key,
 )
+from .maps import MapError
+from .maps_view import map_store
 from .notices import SIGNAL_DISMISSED, async_dismiss, async_dismissed
 from .recap import async_catch_up, async_recap_days
 from .frontend import PLANS_DIR, PLANS_URL
@@ -353,6 +355,27 @@ async def websocket_recap_days(
     connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/map/search",
+        vol.Required("words"): vol.All(str, vol.Length(min=2, max=200)),
+        vol.Optional("language", default="en"): vol.Match(r"^[A-Za-z-]{2,12}$"),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_map_search(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Addresses on the map, when somebody looks for the home by its street."""
+    try:
+        connection.send_result(msg["id"], await map_store(hass).search(msg["words"], msg["language"]))
+    except (MapError, ValueError) as err:
+        connection.send_error(msg["id"], "map_failed", str(err))
+
+
 def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register HomeDeck commands once per Home Assistant process."""
     domain_data = hass.data.setdefault(DOMAIN, {})
@@ -374,4 +397,5 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_notices_dismiss)
     websocket_api.async_register_command(hass, websocket_floorplan_upload)
     websocket_api.async_register_command(hass, websocket_recap_days)
+    websocket_api.async_register_command(hass, websocket_map_search)
     domain_data[_COMMANDS_REGISTERED] = True

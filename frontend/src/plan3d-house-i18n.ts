@@ -3,12 +3,13 @@
 import type { Group } from "./plan3d/catalog";
 import type { CoverKind } from "./plan3d/types";
 import { MORE_KEYS, MORE_TEXTS } from "./plan3d-items-i18n";
+import { WALL_KEYS, WALL_TEXTS, type WallKey } from "./plan3d-walls-i18n";
 
 const UI = ["tabRooms", "tabHouse", "pieces", "walls", "room", "undo", "hintPieces", "hintWalls", "turn", "copy", "remove", "width", "depth", "angle", "door", "window", "open", "wall", "flip", "height", "autoParts", "autoPieces", "empty", "what", "back", "add", "invite", "inviteText", "inviteGo", "guideRooms", "guideHouse", "see3d", "ask", "cover", "auto", "none"] as const;
 const KINDS = ["k_living", "k_kitchen", "k_dining", "k_bedroom", "k_kids", "k_bath", "k_office", "k_laundry", "k_garage", "k_hall", "k_outdoor", "k_other"] as const;
 const ITEMS = ["sofa", "corner", "armchair", "pouf", "coffee", "drawers", "tvwall", "shelf", "rug", "roundrug", "floorlamp", "plant", "aircon", "table", "roundtable", "chair", "stool", "counter", "basin", "stove", "island", "uppers", "fridge", "bed", "single", "bunk", "crib", "nightstand", "dresser", "wardrobe", "desk", "plaindesk", "officechair", "toilet", "sink", "shower", "tub", "washer", "tank", "tree", "car", "condenser", "stairs", "block"] as const;
 
-type Key = (typeof UI)[number] | `g_${Group}` | `c_${CoverKind}` | "tall" | "lift" | "find" | "nothing" | "model" | (typeof KINDS)[number] | `i_${(typeof ITEMS)[number]}`;
+type Key = WallKey | (typeof UI)[number] | `g_${Group}` | `c_${CoverKind}` | "tall" | "lift" | "find" | "nothing" | "model" | (typeof KINDS)[number] | `i_${(typeof ITEMS)[number]}`;
 const KEYS: string[] = [...UI, ...KINDS, ...ITEMS.map((item) => `i_${item}`)];
 
 const TEXTS: Record<string, string> = {
@@ -51,7 +52,8 @@ const listOf = (code: string) => {
   if (known) return known;
   const words = TEXTS[code].replace(/\n/g, "").split("|");
   const more = MORE_TEXTS[code].replace(/\n/g, "").split("|");
-  const made = Object.fromEntries([...KEYS.map((key, i) => [key, words[i]]), ...MORE_KEYS.map((key, i) => [key, more[i]])]);
+  const walls = WALL_TEXTS[code].split("|");
+  const made = Object.fromEntries([...WALL_KEYS.map((key, i) => [key, walls[i]]), ...KEYS.map((key, i) => [key, words[i]]), ...MORE_KEYS.map((key, i) => [key, more[i]])]);
   ready.set(code, made);
   return made;
 };

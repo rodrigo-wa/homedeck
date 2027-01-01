@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.28.0
+
+- New **Virtual assistant** (Settings → Virtual assistant, off by default): a little friend that lives on the panel and tells you what needs attention. There are six: Waffle the dog, Mochi the cat, Pesto the parrot, Nook the little house, Deck the robot and Phon the phone. It keeps the clock company, or comes to a corner of the panel only when there is something to say. Deck is free; the others are part of Pro;
+- The assistant, for everyone: smoke, gas and leaks, doors, gates and locks left open (with a button to close or lock), somebody getting home, rain, cold and heat. It never opens or unlocks anything;
+- The assistant, with Pro: lights left on, air conditioning running with a window open, finished appliances, low batteries, a robot vacuum that needs help, a car to charge, thirsty plants, stale air, spare solar energy, a good morning summary, calendar events, tasks due, waste collection and special dates;
+- Good night (Pro): at the time you choose, the assistant shows what is still on or open, with one button that turns off the lights, locks and closes;
+- Your own reminders (Pro): write the text, pick the time and the days, and the assistant tells you, with Done and In 10 min;
+- The assistant learns: a suggestion you close three times rests for two weeks. You choose how often it suggests, and touching it tells how the home is;
+- 3D plan: new **Render** quality (Pro), which looks like a photograph, with real materials and light. An administrator makes it once in the browser of a recent computer, and every device shows it, from four sides, following your lamps and the time of day. You can make it again whenever you like;
+- 3D plan: **See the home from outside** (optional, Settings → Floor plan): mark your home on the map and the plan stands in its real street, with the sun and weather of now. Zoom out to see the roof, the street and the Earth; in Render, the view goes as far as the street. It works for houses and for apartments, with the floors of the building. No account or key is needed;
+- 3D plan: choose the **colors and materials** of each piece of furniture and of the floors, and the colors of the walls, doors and roof. Choose for one room or the whole house (doors and roof are for the whole house), or start from five ready palettes. The editor shows them as they will look;
+- 3D plan: the **car in the garage** can be yours, with more than 300 models to choose from, in your color. The vehicle card uses the same choice;
+- 3D plan: any wall can become a railing, a fence, a hedge or a half wall, and you choose its height;
+- The plan has its own item in Settings: **Floor plan**. Simple or 3D applies to every layout, except Lite, which always shows the simple one. The quality can also be chosen for one screen in Settings → This device;
+- The plan now fills the whole screen in every layout, and pinching, moving and turning with your fingers works in Stage too;
+- Touching a lamp in the plan works as in the cards: a tap switches it and holding opens the details. In the 3D plan layout, the tap opens the lamp in the side panel;
+- On a slow device, Light is now only a suggestion: keep the plan as it is or change to Light, and it doesn't ask again;
+- The cards of Stage and the 3D plan are now the same size as in the Grid;
+- The lists in Settings no longer have a search field.
+
 ## 0.27.0
 
 - New **Prisma** layout (Pro, Settings → Layout): a first screen without cards. Each room is a band of light as tall as the screen: drag it to change the brightness, tap it to open the room among the others, tap its icon to turn it on or off;

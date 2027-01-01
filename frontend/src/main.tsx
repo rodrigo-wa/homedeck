@@ -14,6 +14,8 @@ import { themeSky } from "./theme-sky";
 import { themePhoto } from "./theme-photo";
 import { themeMobile } from "./theme-mobile";
 import { themePlan3d } from "./theme-plan3d";
+import { themeWorld } from "./theme-world";
+import { themePet } from "./theme-pet";
 import { themeStage } from "./theme-stage";
 import { themeMaquette } from "./theme-maquette";
 import { themeLite } from "./theme-lite";
@@ -41,7 +43,7 @@ class HomeDeckPanel extends HTMLElement {
     installFonts();
     const shadow = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeStage}${themePrisma}${themeMaquette}${themeShowcase}${themeHorizon}${themeMinimal}${themeSky}${themeRecap}${themeFamily}${themeLite}`);
+    style.textContent = scaleFonts(`@layer legacy{${styles}}${theme}${themeEditing}${themeExtras}${themePlan}${themeLayouts}${themeKids}${themePhoto}${themeMobile}${themePlan3d}${themeWorld}${themeStage}${themePrisma}${themeMaquette}${themeShowcase}${themeHorizon}${themeMinimal}${themeSky}${themeRecap}${themeFamily}${themePet}${themeLite}`);
     const mount = document.createElement("div");
     shadow.append(style, mount);
     this.root = createRoot(mount);

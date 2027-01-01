@@ -43,8 +43,15 @@ _ALLOWED_BACKGROUNDS = {
 }
 _ALLOWED_FORECAST_TYPES = {"daily", "hourly"}
 _ALLOWED_VIEW_MODES = {"grid", "sidebar", "list", "focus", "kids", "photo", "mobile", "plan3d", "stage", "prisma", "maquette", "showcase", "horizon", "minimal", "lite"}
-_ALLOWED_PLAN_QUALITIES = {"auto", "full", "lite"}
+_ALLOWED_PLAN_QUALITIES = {"auto", "full", "lite", "render"}
 _ALLOWED_KIDS_SCENES = {"sky", "ocean", "space", "candy", "fairy", "road"}
+_COMPANION_PETS = {"waffle", "mochi", "pesto", "nook", "deck", "phon"}
+_COMPANION_NEWS = (
+    "danger", "open", "laundry", "arrive", "rain", "cold", "night", "lights", "ac", "battery", "helper", "car", "plants",
+    "air", "solar", "hot", "morning", "bed", "calendar", "todo", "bins", "dates",
+)
+_COMPANION_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_COMPANION_WHEN = re.compile(r"^(daily|weekdays|weekend|[0-6]|\d{4}-\d{2}-\d{2})$")
 _ALLOWED_PAGE_TYPES = {"favorites", "scenes", "custom", "cameras"}
 _MAX_LAYOUTS = 300
 _MAX_LAYOUT_ITEMS = 500
@@ -186,6 +193,23 @@ def _normalize_hidden_for(value: Any) -> dict[str, list[str]]:
     return result
 
 
+def _normalize_reminders(value: Any) -> list[dict[str, str]]:
+    """The virtual assistant's reminders: what to say, at what time and on which days."""
+    if not isinstance(value, list):
+        return []
+    result: list[dict[str, str]] = []
+    for item in value[:30]:
+        if not isinstance(item, dict):
+            continue
+        key, text, time, when = (item.get(name) for name in ("id", "text", "time", "when"))
+        if not isinstance(key, str) or not re.match(r"^[a-z0-9]{1,16}$", key) or not isinstance(text, str):
+            continue
+        if not isinstance(time, str) or not _COMPANION_TIME.match(time) or not isinstance(when, str) or not _COMPANION_WHEN.match(when):
+            continue
+        result.append({"id": key, "text": text.strip()[:80], "time": time, "when": when})
+    return result
+
+
 def _normalize_bins(value: Any) -> list[dict[str, str]]:
     """The waste collection card: up to four bins, each a sensor (or one of its attributes) with a name and a color."""
     if not isinstance(value, list):
@@ -269,8 +293,16 @@ def _plan_rect(rect: Any) -> dict[str, int] | None:
 
 
 _HOUSE_KINDS = {"living", "kitchen", "dining", "bedroom", "kids", "bath", "office", "laundry", "garage", "hall", "outdoor", "other"}
-_HOUSE_PARTS = {"door", "window", "open", "wall"}
+_HOUSE_PARTS = {"door", "window", "open", "wall", "line"}
+_HOUSE_WALLS = {"bars", "rails", "picket", "boards", "glass", "wire", "hedge"}
+_HOUSE_PAINTS = {"wall", "floor", "wood", "fabric", "door", "roof", "outside"}
+_PIECE_PAINTS = {"fabric", "cushions", "seat", "frame", "sheet", "blanket", "pillows", "rug", "pattern", "top", "doors", "body", "legs", "shade", "pot", "main", "details"}
+_PIECE_FINISHES = {"wood", "metal", "fabric", "boucle", "leather", "stone", "glass", "gloss", "matte"}
+# What a floor is made of.
+_FLOORINGS = {"wood", "tile", "stone", "concrete", "carpet", "grass", "deck", "rock"}
 _HOUSE_COVER = re.compile(r"^cover\.[a-z0-9_]+$")
+# Brand and model of a car, as in the panel's list ("volkswagen-golf").
+_CAR_MODEL = re.compile(r"^[a-z]{1,24}-[a-z0-9]{1,24}$")
 _HOUSE_PIECE = re.compile(r"^[a-z0-9]{2,20}$")
 _HOUSE_COVER_KINDS = {"slats", "vertical", "roller", "zebra", "roman", "shutter", "curtain", "left", "right", "sheer"}
 
@@ -280,6 +312,20 @@ def _between(value: Any, low: float, high: float) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
         return None
     return round(float(value), 3)
+
+
+def _paint(value: Any, names: set[str]) -> dict[str, str]:
+    """Colors somebody chose, by the name of what they are for."""
+    if not isinstance(value, dict):
+        return {}
+    return {name: color.lower() for name, color in value.items() if name in names and isinstance(color, str) and _HEX_COLOR.match(color)}
+
+
+def _room_paint(value: Any) -> dict[str, str]:
+    """The colors of a room or of the whole house, and what its floor is made of."""
+    colors = _paint(value, _HOUSE_PAINTS)
+    made = value.get("made") if isinstance(value, dict) else None
+    return {**colors, "made": made} if isinstance(made, str) and made in _FLOORINGS else colors
 
 
 def _normalize_house(value: Any) -> dict[str, dict[str, Any]]:
@@ -319,9 +365,34 @@ def _normalize_house(value: Any) -> dict[str, dict[str, Any]]:
                     lift = _between(item.get("e"), 0, 5)
                     if lift is not None:
                         piece["e"] = lift
+                    # The car somebody chose: its model ("" keeps it as drawn), color and the vehicle card it follows.
+                    if item["k"] in ("car", "suv"):
+                        model, card = item.get("m"), item.get("v")
+                        if isinstance(model, str) and (model == "" or _CAR_MODEL.match(model)):
+                            piece["m"] = model
+                        if isinstance(item.get("c"), str) and _HEX_COLOR.match(item["c"]):
+                            piece["c"] = item["c"].lower()
+                        if isinstance(card, str) and card.startswith("vehicle:") and len(card) <= _MAX_KEY_LENGTH:
+                            piece["v"] = card
+                    # The colors of its parts (the sheet, the blanket, the cushions...).
+                    colors = _paint(item.get("p"), _PIECE_PAINTS)
+                    if colors:
+                        piece["p"] = colors
+                    # What they are made of.
+                    finishes = item.get("t")
+                    if isinstance(finishes, dict):
+                        made = {name: finish for name, finish in finishes.items() if name in _PIECE_PAINTS and isinstance(finish, str) and finish in _PIECE_FINISHES}
+                        if made:
+                            piece["t"] = made
                     rooms[room].append(piece)
             if rooms:
                 clean["pieces"] = rooms
+        # The colors of each room, and of the whole house ("*").
+        paint = house.get("paint")
+        if isinstance(paint, dict):
+            painted = {room: colors for room, item in list(paint.items())[:_MAX_LAYOUT_ITEMS] if isinstance(room, str) and room and len(room) <= _MAX_KEY_LENGTH and (colors := _room_paint(item))}
+            if painted:
+                clean["paint"] = painted
         parts = house.get("parts")
         if isinstance(parts, list):
             clean["parts"] = []
@@ -335,6 +406,13 @@ def _normalize_house(value: Any) -> dict[str, dict[str, Any]]:
                 flip = item.get("f")
                 if isinstance(flip, int) and not isinstance(flip, bool) and 1 <= flip <= 9:
                     part["f"] = flip
+                if item["t"] in ("wall", "line"):
+                    # A railing or a fence instead of the wall, and its height.
+                    if isinstance(item.get("k"), str) and item["k"] in _HOUSE_WALLS:
+                        part["k"] = item["k"]
+                    tall = _between(item.get("h"), 0.2, 2.1)
+                    if tall is not None:
+                        part["h"] = tall
                 covers = item.get("c")
                 if item["t"] == "window" and isinstance(covers, list):
                     # An empty list stays: that window has no curtain on purpose.
@@ -661,6 +739,9 @@ def _normalize_vehicles(value: Any) -> dict[str, dict[str, Any]]:
         color = item.get("color")
         if isinstance(color, str) and _HEX_COLOR.match(color):
             clean["color"] = color.lower()
+        car = item.get("car")
+        if isinstance(car, str) and _CAR_MODEL.match(car):
+            clean["car"] = car
         entities = item.get("entities")
         if isinstance(entities, dict):
             chosen = {
@@ -820,6 +901,7 @@ def normalize_config(value: Any) -> HomeDeckConfig:
     # How the 3D plan is drawn on devices without a choice of their own.
     if value.get("plan3d_quality") in _ALLOWED_PLAN_QUALITIES:
         config["plan3d_quality"] = value["plan3d_quality"]
+    config["plan3d_place"] = _normalize_place(value.get("plan3d_place"))
     # The background of the Kids layout (its own, so the regular one is kept for the other layouts).
     if value.get("kids_background") in _ALLOWED_KIDS_SCENES:
         config["kids_background"] = value["kids_background"]
@@ -941,9 +1023,9 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         plan_title = navigation.get("plan_title")
         if isinstance(plan_title, str) and plan_title.strip():
             config["navigation"]["plan_title"] = plan_title.strip()[:30]
-        # Which plan its page opens: the simple one (left out) or the house in 3D.
-        if navigation.get("plan_view") == "3d":
-            config["navigation"]["plan_view"] = "3d"
+        # How the plan looks: simple or in 3D. Left out, each layout has its usual one.
+        if navigation.get("plan_view") in ("simple", "3d"):
+            config["navigation"]["plan_view"] = navigation["plan_view"]
 
     layout = value.get("layout")
     if isinstance(layout, dict):
@@ -1094,6 +1176,33 @@ def normalize_config(value: Any) -> HomeDeckConfig:
         if isinstance(seconds, int) and not isinstance(seconds, bool) and seconds in (30, 60, 120, 300):
             config["doorbell"]["seconds"] = seconds
 
+    companion = value.get("companion")
+    if isinstance(companion, dict):
+        for key in ("enabled", "clock", "corner", "buttons"):
+            if isinstance(companion.get(key), bool):
+                config["companion"][key] = companion[key]
+        if isinstance(companion.get("pet"), str) and companion["pet"] in _COMPANION_PETS:
+            config["companion"]["pet"] = companion["pet"]
+        if isinstance(companion.get("name"), str):
+            config["companion"]["name"] = companion["name"].strip()[:20]
+        if companion.get("side") in ("right", "left"):
+            config["companion"]["side"] = companion["side"]
+        after = companion.get("after")
+        if isinstance(after, int) and not isinstance(after, bool) and after in (2, 5, 10, 15, 30, 60):
+            config["companion"]["after"] = after
+        off = _unique_strings(companion.get("off"))
+        config["companion"]["off"] = [item for item in _COMPANION_NEWS if item in off]
+        for key, allowed in (("lights", (1, 2, 3, 4, 6, 8, 12)), ("before", (10, 15, 30, 60, 120))):
+            number = companion.get(key)
+            if isinstance(number, int) and not isinstance(number, bool) and number in allowed:
+                config["companion"][key] = number
+        bed = companion.get("bed")
+        if isinstance(bed, str) and _COMPANION_TIME.match(bed):
+            config["companion"]["bed"] = bed
+        if companion.get("pace") in ("calm", "normal", "lively"):
+            config["companion"]["pace"] = companion["pace"]
+        config["companion"]["reminders"] = _normalize_reminders(companion.get("reminders"))
+
     return config
 
 
@@ -1108,6 +1217,23 @@ def _store(hass: HomeAssistant) -> Store[dict[str, Any]]:
             minor_version=0,
         )
     return domain_data[_STORE_DATA]
+
+
+def _normalize_place(value: Any) -> dict[str, Any] | None:
+    """Where the home is on the map, for the 3D plan seen from outside (off until somebody marks it)."""
+    if not isinstance(value, dict):
+        return None
+    lat, lon = value.get("lat"), value.get("lon")
+    for number, most in ((lat, 85), (lon, 180)):
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not -most <= number <= most:
+            return None
+    place: dict[str, Any] = {"on": value.get("on") is not False, "lat": round(float(lat), 6), "lon": round(float(lon), 6)}
+    flat = value.get("flat")
+    if isinstance(flat, dict):
+        floors, mine = flat.get("floors"), flat.get("mine")
+        if type(floors) is int and type(mine) is int and 1 <= floors <= 80 and 0 <= mine <= floors:
+            place["flat"] = {"floors": floors, "mine": mine}
+    return place
 
 
 async def async_load_config(hass: HomeAssistant) -> HomeDeckConfig:
